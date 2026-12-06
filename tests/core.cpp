@@ -2,6 +2,7 @@
 #define hyper __int64
 #include "runtime.hpp"
 #include "ui_math.hpp"
+#include <vector>
 #undef hyper
 #include <limits>
 #include <iostream>
@@ -35,5 +36,8 @@ int main(){
  auto p3=hypermenu::finishOrb({999,-10},440,250,16,false);CHECK(p3.x==424 && p3.y==16);
  CHECK(hypermenu::panelScale(440,245,440,245,false)==.80f);
  CHECK(hypermenu::panelScale(440,245,440,245,true)>.95f);
+ std::vector<unsigned char> png(33);unsigned char header[]={137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,32,0,0,0,32};
+ std::copy(std::begin(header),std::end(header),png.begin());
+ CHECK(hypermenu::validAvatarPng(png));png[16]=1;CHECK(!hypermenu::validAvatarPng(png));
  std::cout << "All core checks passed\n";
 }

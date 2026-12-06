@@ -3,6 +3,8 @@
 #include <Geode/modify/PauseLayer.hpp>
 #include <Geode/modify/EditorUI.hpp>
 #include <Geode/modify/PlayLayer.hpp>
+#include <Geode/utils/file.hpp>
+#include <Geode/utils/async.hpp>
 #include "runtime.hpp"
 #include "ui_math.hpp"
 #include <algorithm>
@@ -96,6 +98,7 @@ class HyperPanel final:public CCLayer {
     float width=440,height=245;
     int page=0,cheat=0,extension=0,detail=-1,studio=0;
     bool expanded=false,favourites=false;
+    bool pickingAvatar=false;std::string profileNotice;int catalogueFilter=0;
     CCPoint start{};
     CCTouch* active=nullptr;
     std::chrono::steady_clock::time_point pressed;
@@ -159,17 +162,55 @@ class HyperPanel final:public CCLayer {
         label(extName(i),x+7,y+h-29,selected?12:10,white,w-14);
         button(extInstalled(i)?"Applied":"Apply",x+7,y+3,w-14,15,810+i,extInstalled(i));
     }
+    void pickAvatar(){
+        if(pickingAvatar)return;pickingAvatar=true;
+        geode::utils::file::FilePickOptions options;options.filters.push_back({"PNG image",{"*.png"}});
+        geode::async::spawn(geode::utils::file::pick(geode::utils::file::PickMode::OpenFile,std::move(options)),[](geode::utils::file::PickResult result){
+            std::string notice;
+            if(result.isOk()){
+                auto chosen=std::move(result).unwrap();
+                if(chosen){
+                    auto bytes=geode::utils::file::readBinary(*chosen);
+                    if(bytes.isOk()){
+                        auto data=std::move(bytes).unwrap();
+                        if(hypermenu::validAvatarPng(data)){
+                            int n=std::clamp(mod()->getSavedValue<int>("avatar-generation",0),0,1000000);
+                            n=n>=1000000?1:n+1;
+                            auto dest=mod()->getSaveDir()/("avatar-"+std::to_string(n)+".png");
+                            auto written=geode::utils::file::writeBinary(dest,data);
+                            if(written.isOk()){
+                                std::string path=dest.string();
+                                if(CCSprite::create(path.c_str())){
+                                    mod()->setSavedValue("avatar-path",path);mod()->setSavedValue("avatar-generation",n);notice="Profile updated";
+                                }else notice="PNG could not be decoded";
+                            }else notice="Could not save image";
+                        }else notice="Use PNG: 2 MB / 1024 px max";
+                    }else notice="Could not read image";
+                }
+            }else notice="Image picker unavailable";
+            auto scene=CCDirector::sharedDirector()->getRunningScene();
+            if(scene)if(auto node=scene->getChildByID(PANEL_ID)){
+                auto p=static_cast<HyperPanel*>(node);p->pickingAvatar=false;p->profileNotice=notice;p->render();
+            }
+        });
+    }
     void home(float top){
         float y=top-33;box(8,8,124,y-8);
         box(14,y-51,112,45,rgba(.18f,.14f,.26f,.98f));
-        rect(draw,19,y-44,35,35,6,rgba(.29f,.22f,.43f),accent());mark(draw,36.5f,y-26.5f,1.05f);
+        rect(draw,19,y-44,35,35,6,rgba(.29f,.22f,.43f),accent());
+        auto path=mod()->getSavedValue<std::string>("avatar-path","");
+        auto avatar=path.empty()?nullptr:CCSprite::create(path.c_str());
+        if(avatar){auto sz=avatar->getContentSize();avatar->setScale(32.f/std::max(1.f,std::max(sz.width,sz.height)));avatar->setPosition({36.5f,y-26.5f});canvas->addChild(avatar,2);}
+        else mark(draw,36.5f,y-26.5f,1.05f);
+        actions.push_back({CCRect(19,y-44,35,35),620});
+        button("Edit",39,y-45,18,11,620);
         label("Welcome",60,y-17,9,muted);label("Player",60,y-31,15,white,61);label("v1.00 | FREE",60,y-43,8,purple,61);
         box(14,y-83,112,27);icon(1,25,y-69);label("FPS display",36,y-65,10);label("Diagnostics",36,y-76,7.5f,muted);
         switcher(98,y-76,302,flag("fps-display"));
         box(14,y-115,112,27);icon(4,25,y-101);label("Speed",36,y-96,10);label("Not active",36,y-107,8,muted);label("1x",105,y-101,11,purple);
         box(14,y-147,112,27);icon(2,25,y-133);label("Total attempts",36,y-128,9,white,83);label(std::to_string(totalAttempts()),36,y-140,12,purple,83);
         button("Favourites",14,43,112,17,180,favourites);
-        box(14,14,112,25);draw->drawDot({24,26},3.5f,rgba(.30f,.81f,.51f));label("Free / Local",34,27,10);label("No account needed",34,18,7.5f,muted,88);
+        box(14,14,112,25);draw->drawDot({24,26},3.5f,rgba(.30f,.81f,.51f));label("Free / Local",34,27,10);label(profileNotice.empty()?"No account needed":profileNotice,34,18,7.5f,muted,88);
         float x=140,w=width-x-8;
         box(x,y-93,w,93,rgba(.11f,.11f,.16f,.72f));
         label("Popular Cheats",x+8,y-11,13);button("<",width-57,y-20,22,16,170);button(">",width-32,y-20,22,16,171);
@@ -203,8 +244,9 @@ class HyperPanel final:public CCLayer {
     }
     void catalogue(float top){
         label("Hyper Catalogue",14,top-40,17);
-        label("Local examples  /  Extensions",14,top-59,11,muted);
-        for(int i=0;i<3;++i){static const std::array<std::string,3> names={"Violet Accent","Compact HUD","Label Presets"};button(names[i],14,top-95-i*32,width-28,25,500+i);}
+        for(int i=0;i<3;++i){static const std::array<std::string,3> tabs={"All","Cheats","Extensions"};button(tabs[i],14+i*90,top-73,85,20,830+i,catalogueFilter==i);}
+        if(catalogueFilter==1){label("Built-in tools are in the Cheats page.",14,top-97,12,muted);button("Open cheats",14,top-128,120,22,101);}
+        else for(int i=0;i<3;++i){float y=top-115-i*30;box(14,y,width-28,26);label(extName(i),23,y+13,11);label(extDesc(i),145,y+13,9,muted);button(extInstalled(i)?"Applied":"Apply",width-91,y+4,55,18,810+i,extInstalled(i));star(draw,width-25,y+13,5,flag("ext-fav-"+std::to_string(i)));actions.push_back({CCRect(width-34,y+3,18,20),800+i});}
         label("Online catalogue and community publishing not connected.",14,15,10,muted,width-28);
     }
     void formatting(float top){
@@ -243,7 +285,8 @@ class HyperPanel final:public CCLayer {
         button(flag("orb-small")?"Orb: compact":"Orb: normal",width/2+4,top-129,(width-36)/2,24,611,flag("orb-small"));
         button(flag("orb-snap")?"Edge snap: ON":"Edge snap: OFF",14,top-159,(width-36)/2,24,614,flag("orb-snap"));
         button("Reset orb position",width/2+4,top-159,(width-36)/2,24,615);
-        button("Reset observed retries",14,top-189,width-28,24,612);
+        button("Change profile PNG",14,top-189,(width-36)/2,24,620);
+        button("Reset profile image",width/2+4,top-189,(width-36)/2,24,621);
         label("Orb appearance and reset apply when reopening the game screen.",14,12,9,muted,width-28);
     }
     void details(float top){
@@ -288,11 +331,14 @@ class HyperPanel final:public CCLayer {
         else if(id==610)toggle("orb-lock");
         else if(id==611)toggle("orb-small");
         else if(id==612){mod()->setSavedValue("observed-retries",0);refreshHUD(PlayLayer::get());}
+        else if(id==620){pickAvatar();return;}
+        else if(id==621){mod()->setSavedValue("avatar-path",std::string{});profileNotice="Profile reset";}
         else if(id==613)toggle("no-glow");
         else if(id==614)toggle("orb-snap");
         else if(id==615){for(auto ctx:{"main","pause","editor"}){mod()->setSavedValue(std::string("orb-")+ctx+"-x",.94f);mod()->setSavedValue(std::string("orb-")+ctx+"-y",.72f);}}
         else if(id>=800&&id<803)toggle("ext-fav-"+std::to_string(id-800));
         else if(id>=810&&id<813){int i=id-810;if(i==0)mod()->setSavedValue("accent-index",0);if(i==1){mod()->setSavedValue("compact",true);mod()->setSavedValue("hud",true);}if(i==2)mod()->setSavedValue("native-label-format",std::string("Session resets: {resets}"));mod()->setSavedValue("ext-installed-"+std::to_string(i),true);refreshHUD(PlayLayer::get());}
+        else if(id>=830&&id<833)catalogueFilter=id-830;
         else if(id>=840&&id<844)mod()->setSavedValue("accent-index",id-840);
         else if(id>=700&&id<704)studio=id-700;
         render();

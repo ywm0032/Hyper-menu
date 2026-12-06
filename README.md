@@ -17,3 +17,6 @@ Run the existing C++ and JavaScript core tests, then GitHub Actions for both tar
 
 ## v1.00 polish revision
 Compact default panel (80% viewport fit), expanded 96.5%, layered purple outlines, centred carousels, star favourites for tools and community items, local preset application and theme colour selection. Total attempts reads GD stat 2; it is not modified. Orb uses screen coordinates, saves interrupted drags, and edge snapping defaults off. Orb size, colour, glow and reset apply on next screen entry. No real blur, remote catalogue or full Studio runtime yet. FPS display is diagnostic, not bypass; speed remains inactive. New source requires native build/device verification.
+
+### Native profile and catalogue controls
+PNG import via Geode's native file picker, local-only copied image, maximum 2 MB and 1024 px per dimension, reset from Appearance. The header is validated before Cocos decoding; native picker/device behavior remains untested. Catalogue offers All/Cheats/Extensions tabs; entries are local presets only. Applying copies settings and does not install executable extensions.

@@ -10,3 +10,5 @@
 - Free drag and persistent position on release/cancellation; optional snap.
 - Compact default layout, layered glow, accent colours, centred carousels, favourite stars and local presets.
 - Read-only total attempts stat and geometry regression tests.
+
+- Native PNG profile picker and local catalogue filters; PNG header checks.
