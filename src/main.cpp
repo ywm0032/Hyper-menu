@@ -37,7 +37,7 @@ void rect(CCDrawNode* d,float x,float y,float w,float h,float radius,ccColor4F f
     const std::array<CCPoint,4> centers{{{x+w-radius,y+radius},{x+w-radius,y+h-radius},{x+radius,y+h-radius},{x+radius,y+radius}}};
     for(int c=0;c<4;++c)for(int i=0;i<6;++i){
         float a=(-90.f+c*90.f+i*18.f)*.01745329252f;
-        p[c*6+i]={centers[c].x+radius*std::cos(a),centers[c].y+radius*std::sin(a)};
+        p[c*6+i]=CCPoint(centers[c].x+radius*std::cos(a),centers[c].y+radius*std::sin(a));
     }
     d->drawPolygon(p.data(),static_cast<unsigned>(p.size()),fill,border.a>0?.45f:0.f,border);
 }
@@ -240,7 +240,7 @@ class HyperPanel final:public CCLayer {
     }
 public:
     static HyperPanel* create(){auto p=new HyperPanel;if(p->init()){p->autorelease();return p;}delete p;return nullptr;}
-    void registerWithTouchDispatcher()override{CCTouchDispatcher::sharedDispatcher()->addTargetedDelegate(this,-2000,true);}
+    void registerWithTouchDispatcher()override{CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this,-2000,true);}
     bool ccTouchBegan(CCTouch* touch,CCEvent*)override{if(active)return true;active=touch;start=canvas->convertToNodeSpace(touch->getLocation());pressed=std::chrono::steady_clock::now();return true;}
     void ccTouchEnded(CCTouch* touch,CCEvent*)override{
         if(active!=touch)return;active=nullptr;auto end=canvas->convertToNodeSpace(touch->getLocation());
@@ -280,7 +280,7 @@ class HyperOrb final:public CCLayer{
     }
 public:
     static HyperOrb* create(std::string const& ctx){auto p=new HyperOrb;if(p->init(ctx)){p->autorelease();return p;}delete p;return nullptr;}
-    void registerWithTouchDispatcher()override{CCTouchDispatcher::sharedDispatcher()->addTargetedDelegate(this,-1000,true);}
+    void registerWithTouchDispatcher()override{CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this,-1000,true);}
     bool ccTouchBegan(CCTouch* t,CCEvent*)override{
         auto scene=CCDirector::sharedDirector()->getRunningScene();if(active||(scene&&scene->getChildByID(PANEL_ID))||!isVisible())return false;
         auto p=convertToNodeSpace(t->getLocation());if(std::hypot(p.x-center.x,p.y-center.y)>radius+5)return false;
