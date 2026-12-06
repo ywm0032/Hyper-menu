@@ -244,14 +244,9 @@ class HyperPanel final:public CCLayer {
         featureCard((cheat+2)%4,inset+edge+2*side+mid+4*gap,cy+5,edge,47,true);
         for(int i=0;i<4;++i)draw->drawDot({x+w/2-12+i*8,y-86},i==cheat?2.f:1.25f,i==cheat?accent():line);
         float eh=y-101;box(x,8,w,eh-8,rgba(.11f,.11f,.16f,.72f));
-        label("Featured Community",x+8,eh-10,12);button("+ Create",width-117,eh-19,55,16,104);button("<",width-57,eh-19,22,16,172);button(">",width-32,eh-19,22,16,173);
-        float cardY=20,cardH=eh-44;
-        extensionCard((extension+2)%3,inset,cardY+4,edge,cardH-8,false);
-        extensionCard((extension+2)%3,inset+edge+gap,cardY+2,side,cardH-4,false);
-        extensionCard(extension,inset+edge+side+2*gap,cardY,mid,cardH,true);
-        extensionCard((extension+1)%3,inset+edge+side+mid+3*gap,cardY+2,side,cardH-4,false);
-        extensionCard((extension+1)%3,inset+edge+2*side+mid+4*gap,cardY+4,edge,cardH-8,false);
-        for(int i=0;i<3;++i)draw->drawDot({x+w/2-8+i*8,13},i==extension?2.f:1.25f,i==extension?accent():line);
+        label("Hyper Studio",x+10,eh-14,14,purple);
+        label("Create local interfaces, labels and events.",x+10,eh-30,10,muted,w-20);
+        button("Open Studio",x+10,16,w-20,22,104,true);
     }
     void tools(float top){
         label(favourites?"Favourite Cheats":"Cheats and utilities",14,top-40,17);
@@ -265,10 +260,13 @@ class HyperPanel final:public CCLayer {
     }
     void catalogue(float top){
         label("Hyper Catalogue",14,top-40,17);
-        for(int i=0;i<3;++i){static const std::array<std::string,3> tabs={"All","Cheats","Extensions"};button(tabs[i],14+i*90,top-73,85,20,830+i,catalogueFilter==i);}
-        if(catalogueFilter==1){label("Built-in tools are in the Cheats page.",14,top-97,12,muted);button("Open cheats",14,top-128,120,22,101);}
-        else for(int i=0;i<3;++i){float y=top-115-i*30;box(14,y,width-28,26);label(extName(i),23,y+13,11);label(extDesc(i),145,y+13,9,muted);button(extInstalled(i)?"Applied":"Apply",width-91,y+4,55,18,810+i,extInstalled(i));star(draw,width-25,y+13,5,flag("ext-fav-"+std::to_string(i)));actions.push_back({CCRect(width-34,y+3,18,20),800+i});}
-        label("Online catalogue and community publishing not connected.",14,15,10,muted,width-28);
+        float cx=width/2;
+        box(cx-19,top-96,38,32,rgba(.23f,.16f,.35f),9);
+        icon(2,cx,top-80);
+        text(canvas,"Coming in v1.50",cx,top-122,21,purple,false);
+        text(canvas,"Community cheats and extensions will arrive in v1.50.",cx,top-146,11,muted,false,width-36);
+        text(canvas,"Local creation is available in Hyper Studio.",cx,top-162,10,muted,false,width-36);
+        button("Open Hyper Studio",cx-67,28,134,23,104);
     }
     void formatting(float top){
         label("Formatting and labels",14,top-40,17);
@@ -402,7 +400,7 @@ class HyperPanel final:public CCLayer {
         label("Custom panels, icons and system sans-serif type.",14,top-86,11,white,width-28);
         label("Gradient orb in menu, pause and editor.",14,top-105,11,white,width-28);
         label("Persistent favourites and native label presets.",14,top-124,11,white,width-28);
-        label("Native compilation and device QA required.",14,top-146,11,muted,width-28);
+        label("Community Catalogue arrives in v1.50.",14,top-146,11,muted,width-28);
     }
     void settings(float top){
         label("Appearance",14,top-40,17);
@@ -446,6 +444,8 @@ class HyperPanel final:public CCLayer {
     }
     void close(){retain();removeFromParent();autorelease();}
     void invoke(int id,bool held){
+        // Community catalogue is deliberately unavailable in v1.00.
+        if(id==172||id==173||(id>=500&&id<503)||(id>=800&&id<803)||(id>=810&&id<813)||(id>=830&&id<833))return;
         if(id==191){close();return;}
         if(id==190)expanded=!expanded;
         else if(id==192)detail=-1;
@@ -488,7 +488,7 @@ public:
         if(active!=touch)return;active=nullptr;auto end=canvas->convertToNodeSpace(touch->getLocation());
         float dx=end.x-start.x,dy=end.y-start.y;
         if(page==0&&detail<0&&std::abs(dx)>25&&std::abs(dx)>std::abs(dy)&&start.x>140){
-            if(start.y>height-135)cheat=(cheat+(dx>0?3:1))%4;else extension=(extension+(dx>0?2:1))%3;render();return;
+            if(start.y>height-135){cheat=(cheat+(dx>0?3:1))%4;render();}return;
         }
         if(std::abs(dx)>12||std::abs(dy)>12)return;
         int id=hit(start);if(id!=hit(end))return;

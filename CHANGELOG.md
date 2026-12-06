@@ -16,3 +16,7 @@
 ### v1.00 Studio revision
 - Native multiline Code editor, local file manager, validated HyperScript UI runtime, Design/Logic controls and Preview/Apply.
 - Custom monospaced editor font and bounded parser tests.
+
+### v1.00 catalogue release gate
+- Retained Catalogue navigation; community cheats/extensions coming in v1.50.
+- Home features local Hyper Studio instead of community carousel; community actions disabled.
