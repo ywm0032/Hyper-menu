@@ -94,5 +94,38 @@ def starpoints():
     return [(12+(9 if i%2==0 else 4.2)*cos(-pi/2+i*pi/5),12+(9 if i%2==0 else 4.2)*sin(-pi/2+i*pi/5)) for i in range(10)]
 icon("star",lambda l,c,b,a,p:l(starpoints()+[starpoints()[0]],1.6))
 icon("star-fill",lambda l,c,b,a,p:p(starpoints()))
-# Original compact angular H mark, readable at orb size.
-icon("brand",lambda l,c,b,a,p:(p([(4,4),(9,4),(7,10),(17,10),(19,4),(22,4),(16,20),(11,20),(14,14),(5,14),(3,20),(0,20)])))
+
+# Native UI branding is the exact existing mod logo, not a redrawn variant.
+from shutil import copyfile
+copyfile(out.parent / "logo.png", out / "hm-brand.png")
+
+# Matte, gently shaded surfaces: no reflections, streaks, liquid glass or fake shine.
+def matte(name,w,h,r,top,bottom,border=(75,69,95,105)):
+    k=3
+    size=(w*k,h*k)
+    im=Image.new("RGBA",size)
+    d=ImageDraw.Draw(im)
+    for y in range(size[1]):
+        t=y/max(1,size[1]-1)
+        c=tuple(round(a+(b-a)*t) for a,b in zip(top,bottom))
+        d.line((0,y,size[0]-1,y),fill=c)
+    mask=Image.new("L",size)
+    ImageDraw.Draw(mask).rounded_rectangle((0,0,size[0]-1,size[1]-1),r*k,fill=255)
+    im.putalpha(ImageChops.multiply(im.getchannel("A"),mask))
+    if border:
+        edge=Image.new("RGBA",size)
+        ImageDraw.Draw(edge).rounded_rectangle((1,1,size[0]-2,size[1]-2),r*k,outline=border,width=k)
+        im=Image.alpha_composite(im,edge)
+    save(name,im.resize((w*2,h*2),Image.Resampling.LANCZOS))
+matte("profile",130,45,8,(47,39,64,255),(29,26,42,255))
+matte("log",130,148,8,(34,32,47,255),(24,23,34,255))
+matte("rail",280,112,9,(30,28,43,255),(22,21,32,255))
+matte("studio",280,74,9,(40,34,55,255),(27,25,39,255))
+# Selected card is tinted by the selected accent in Cocos, side cards are muted.
+matte("feature",180,61,9,(168,154,192,255),(72,60,104,255),(240,232,255,145))
+matte("feature-side",180,61,9,(66,61,84,255),(37,35,53,255),(140,128,177,125))
+matte("switch-on",23,12,6,(242,242,242,255),(185,185,185,255),None)
+matte("switch-off",23,12,6,(89,86,106,255),(66,64,83,255),None)
+knob=Image.new("RGBA",(72,72))
+ImageDraw.Draw(knob).ellipse((2,2,69,69),fill=(246,244,252,255))
+save("knob",knob.resize((36,36),Image.Resampling.LANCZOS))

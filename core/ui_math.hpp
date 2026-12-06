@@ -26,4 +26,13 @@ template<class Bytes>bool validAvatarPng(Bytes const& data){
     if(u32(8)!=13||byte(12)!='I'||byte(13)!='H'||byte(14)!='D'||byte(15)!='R')return false;
     auto w=u32(16),h=u32(20);return w>0&&h>0&&w<=1024&&h<=1024;
 }
+
+// Geometry shared with the native home renderer.
+struct HomeLayout {float left,leftWidth,right,rightWidth,railBottom,railTop,cardWidth,cardHeight;};
+inline HomeLayout homeLayout(float w,float h){
+    constexpr float left=8, gap=8;
+    float lw=std::clamp(w*.305f,128.f,146.f),right=left+lw+gap,rw=w-right-8;
+    float rb=87.f,rt=h-38.f;
+    return {left,lw,right,rw,rb,rt,rw*.70f,61.f};
+}
 }

@@ -25,3 +25,9 @@
 - Replaced layered outline glow with true Gaussian-soft alpha textures and continuous orb shading.
 - Original antialiased icon set; refreshed navigation, detail pages, favourites, Studio shortcuts and toolbar.
 - Retained compact sizing and Catalogue v1.50 gate. No version bump.
+
+### v1.0 approved home layout
+- Original mod logo and local GD account name; compact release summary replaces old shortcuts and Free/Local.
+- Long clipped carousel cards with arrows, dots, stars, toggles and animated slide.
+- Matte surfaces, reduced glow and rounded switches; Studio shortcuts retained.
+- Catalogue remains scheduled for v1.50; no version bump.

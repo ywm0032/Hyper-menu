@@ -53,5 +53,12 @@ int main(){
  CHECK(!hypermenu::studio::validName("../file"));
  CHECK(hypermenu::studio::validName("My HUD.hui"));
  CHECK(!hypermenu::studio::parse("on manual\nlabel A").onReset);
+ for(float w:{440.f,480.f}){auto l=hypermenu::homeLayout(w,245.f);
+ CHECK(l.left+l.leftWidth<l.right);
+ CHECK(l.right+l.rightWidth<=w);
+ CHECK(l.cardWidth>2*l.cardHeight);
+ CHECK(l.cardWidth<l.rightWidth-20);
+ CHECK(l.railBottom+18+l.cardHeight<l.railTop-23);
+ }
  std::cout << "All core checks passed\n";
 }

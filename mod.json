@@ -44,7 +44,16 @@
       "resources/hm-search.png",
       "resources/hm-star.png",
       "resources/hm-star-fill.png",
-      "resources/hm-brand.png"
+      "resources/hm-brand.png",
+      "resources/hm-profile.png",
+      "resources/hm-log.png",
+      "resources/hm-rail.png",
+      "resources/hm-studio.png",
+      "resources/hm-feature.png",
+      "resources/hm-feature-side.png",
+      "resources/hm-switch-on.png",
+      "resources/hm-switch-off.png",
+      "resources/hm-knob.png"
     ]
   }
 }
