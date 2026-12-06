@@ -1,0 +1,12 @@
+{
+  "geode": "6.0.0",
+  "gd": {
+    "win": "2.2091",
+    "android": "2.2091"
+  },
+  "id": "ywm0032.hyper-menu",
+  "name": "Hyper Menu",
+  "version": "v0.2.0",
+  "developer": "Ywm03",
+  "description": "Free Geometry Dash practice, HUD and customization utilities. Development build."
+}

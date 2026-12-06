@@ -1,0 +1,11 @@
+const test=require('node:test');const assert=require('node:assert/strict');const x=require('../preview/extensions.js');
+const t={schema:1,name:'Violet',desc:'Violet accent',kind:'Theme',payload:{accent:'#aa77ff'}};
+test('theme applies only allowed setting',()=>{let state={speed:1};x.apply({...t,payload:{accent:'#aa77ff',code:'ignored'}},state);assert.deepEqual(state,{speed:1,accent:'#aa77ff'});});
+test('rejects invalid colour',()=>assert.throws(()=>x.validate({...t,payload:{accent:'url(evil)'}})));
+test('rejects arbitrary script type',()=>assert.throws(()=>x.validate({...t,kind:'script'})));
+test('rejects empty title',()=>assert.throws(()=>x.validate({...t,name:' '})));
+test('rejects unsupported schema',()=>assert.throws(()=>x.validate({...t,schema:2})));
+test('rejects huge speed and non-finite speed',()=>{for(const speed of [100,Infinity,NaN,'1'])assert.throws(()=>x.validate({...t,kind:'Practice preset',payload:{speed}}));});
+test('valid practice preset',()=>assert.equal(x.apply({...t,kind:'Practice preset',payload:{speed:.5}},{}).speed,.5));
+test('valid label',()=>assert.deepEqual(x.apply({...t,kind:'HUD label',payload:{text:'Attempt {attempts}',color:'#ffffff'}},{}),{labelText:'Attempt {attempts}',labelColor:'#ffffff'}));
+test('format preserves unknown tokens',()=>assert.equal(x.format('{attempts} / {fps} / {test}',{attempts:3}),'3 / — / {test}'));

@@ -1,0 +1,2 @@
+const fs=require('node:fs');const x=require('../preview/extensions.js');
+try{const filename=process.argv[2];if(!filename)throw Error('Usage: node community/review.cjs extension.json');if(fs.statSync(filename).size>16384)throw Error('Extension too large');console.log(JSON.stringify(x.validate(JSON.parse(fs.readFileSync(filename,'utf8'))),null,2));}catch(e){console.error(e.message);process.exitCode=1;}
