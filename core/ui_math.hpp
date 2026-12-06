@@ -33,6 +33,12 @@ inline HomeLayout homeLayout(float w,float h){
     constexpr float left=8, gap=8;
     float lw=std::clamp(w*.305f,128.f,146.f),right=left+lw+gap,rw=w-right-8;
     float rb=87.f,rt=h-38.f;
-    return {left,lw,right,rw,rb,rt,rw*.70f,61.f};
+    return {left,lw,right,rw,rb,rt,rw*.64f,61.f};
+}
+
+struct CarouselGeometry{float leftX,centerX,rightX,peekWidth,cardWidth,cardY,cardHeight;};
+inline CarouselGeometry carouselGeometry(float x,float w,float bottom){
+    const float margin=5.f,gap=5.f,card=w*.64f,peek=(w-2*margin-2*gap-card)/2;
+    return {x+margin,x+margin+peek+gap,x+w-margin-peek,peek,card,bottom+21.f,61.f};
 }
 }

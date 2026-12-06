@@ -31,3 +31,8 @@
 - Long clipped carousel cards with arrows, dots, stars, toggles and animated slide.
 - Matte surfaces, reduced glow and rounded switches; Studio shortcuts retained.
 - Catalogue remains scheduled for v1.50; no version bump.
+
+### v1.0 in-game visual repair
+- Remove stencil-based carousel rendering; bounded centre and side preview cards with short transitions.
+- Inter regular/semibold UI fonts, textured matte buttons, clearer changelog groups, Studio icons and stronger accent contrast.
+- Asset integrity checks, no liquid-glass overlays, original logo and account username retained.

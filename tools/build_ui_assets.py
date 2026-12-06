@@ -117,15 +117,29 @@ def matte(name,w,h,r,top,bottom,border=(75,69,95,105)):
         ImageDraw.Draw(edge).rounded_rectangle((1,1,size[0]-2,size[1]-2),r*k,outline=border,width=k)
         im=Image.alpha_composite(im,edge)
     save(name,im.resize((w*2,h*2),Image.Resampling.LANCZOS))
-matte("profile",130,45,8,(47,39,64,255),(29,26,42,255))
-matte("log",130,148,8,(34,32,47,255),(24,23,34,255))
-matte("rail",280,112,9,(30,28,43,255),(22,21,32,255))
-matte("studio",280,74,9,(40,34,55,255),(27,25,39,255))
+matte("profile",130,45,8,(53,38,76,255),(28,25,43,255),(99,70,142,100))
+matte("log",130,148,8,(32,29,44,255),(22,21,32,255),(73,66,94,90))
+matte("rail",280,112,9,(28,26,40,255),(17,16,25,255),(73,66,94,90))
+matte("studio",280,74,9,(44,35,59,255),(25,23,37,255),(92,76,119,100))
 # Selected card is tinted by the selected accent in Cocos, side cards are muted.
-matte("feature",180,61,9,(168,154,192,255),(72,60,104,255),(240,232,255,145))
+matte("feature",180,61,9,(244,183,255,255),(111,70,165,255),(247,222,255,200))
 matte("feature-side",180,61,9,(66,61,84,255),(37,35,53,255),(140,128,177,125))
 matte("switch-on",23,12,6,(242,242,242,255),(185,185,185,255),None)
 matte("switch-off",23,12,6,(89,86,106,255),(66,64,83,255),None)
 knob=Image.new("RGBA",(72,72))
 ImageDraw.Draw(knob).ellipse((2,2,69,69),fill=(246,244,252,255))
 save("knob",knob.resize((36,36),Image.Resampling.LANCZOS))
+
+matte("nav",228,27,8,(33,30,45,255),(25,23,35,255),(78,72,99,90))
+matte("button",96,24,6,(49,45,66,255),(32,30,45,255),(110,102,139,90))
+matte("button-active",96,24,6,(245,199,255,255),(152,95,201,255),(244,224,255,150))
+matte("icon-tile",28,28,7,(237,198,255,255),(131,91,184,255),(232,213,255,110))
+# Side previews are pre-cropped from a full rounded card. No stencil buffer needed.
+with Image.open(out / "hm-feature-side.png") as side:
+    width,height=side.size
+    span=94
+    save("peek-left",side.crop((width-span,0,width,height)))
+    save("peek-right",side.crop((0,0,span,height)))
+icon("flame",lambda l,c,b,a,p:p([(13,1),(15,7),(19,5),(22,13),(20,19),(16,22),(9,22),(4,19),(2,14),(5,8),(8,12),(10,5),(11,10)]))
+icon("design",lambda l,c,b,a,p:(b(3,3,18,18,2),l([(12,3),(12,21)]),l([(3,10),(21,10)])))
+icon("logic",lambda l,c,b,a,p:(c(12,5,3),c(5,19,3),c(19,19,3),l([(12,8),(12,12),(5,12),(5,16)]),l([(12,12),(19,12),(19,16)])))

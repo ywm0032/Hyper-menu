@@ -59,6 +59,13 @@ int main(){
  CHECK(l.cardWidth>2*l.cardHeight);
  CHECK(l.cardWidth<l.rightWidth-20);
  CHECK(l.railBottom+18+l.cardHeight<l.railTop-23);
+ auto g=hypermenu::carouselGeometry(l.right,l.rightWidth,l.railBottom);
+ CHECK(g.peekWidth>=33);
+ CHECK(g.leftX>=l.right && g.leftX+g.peekWidth+4<=g.centerX);
+ CHECK(g.centerX+g.cardWidth+4<=g.rightX);
+ CHECK(g.rightX+g.peekWidth<=l.right+l.rightWidth);
+ CHECK(g.cardWidth>2.5f*g.cardHeight);
+ CHECK(g.cardY+g.cardHeight<=l.railTop-23);
  }
  std::cout << "All core checks passed\n";
 }

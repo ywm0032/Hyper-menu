@@ -32,6 +32,7 @@ jobs:
       - run: python -m pip install Pillow==11.3.0
       - run: python tools/build_font.py
       - run: python tools/build_ui_assets.py
+      - run: python tools/verify_ui_assets.py
       - uses: geode-sdk/build-geode-mod@main
         with:
           sdk: given
