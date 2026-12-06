@@ -20,3 +20,8 @@
 ### v1.00 catalogue release gate
 - Retained Catalogue navigation; community cheats/extensions coming in v1.50.
 - Home features local Hyper Studio instead of community carousel; community actions disabled.
+
+### v1.0 visual refinement
+- Replaced layered outline glow with true Gaussian-soft alpha textures and continuous orb shading.
+- Original antialiased icon set; refreshed navigation, detail pages, favourites, Studio shortcuts and toolbar.
+- Retained compact sizing and Catalogue v1.50 gate. No version bump.

@@ -26,3 +26,6 @@ The native Studio now supports local .hui script files (8 slots), multiline sour
 
 ## Catalogue release policy
 Community cheats and extensions are reserved for v1.50 (not v2.00). v1.00 retains the Catalogue navigation icon, but shows only a coming-soon screen. Native community listing, apply and favourite actions are disabled; local Studio creation, export and HUD application, built-in cheats and their favourites remain available. The browser preview also hides catalogue items and import controls. Existing community-related stored preferences are retained for compatibility but not exposed through the Catalogue.
+
+## v1.0 visual refinement
+Native rendering now uses generated Gaussian-blurred alpha textures for the panel and selected cards, plus continuous radial orb shading and a separate soft halo. It uses cached sprites rather than repeated outlined geometry or runtime framebuffer blur. `tools/build_ui_assets.py` generates the original antialiased icon set and texture resources on both CI build targets; all assets are packaged. Navigation, arrows, favourite stars, Studio toolbar, detail rows and branding have been refined. Default compact size, colour preferences, local scripts, orb behaviour, and Catalogue v1.50 release gate remain. Version package remains v1.0.0 (display v1.0). Native build and visual/device QA are required for this revision.

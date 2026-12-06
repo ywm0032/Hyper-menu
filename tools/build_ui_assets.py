@@ -1,0 +1,98 @@
+"""Generate original, antialiased Hyper UI assets. No external runtime rendering."""
+from pathlib import Path
+from math import sin, cos, pi, hypot
+from PIL import Image, ImageDraw, ImageFilter, ImageChops
+out = Path(__file__).resolve().parents[1] / "resources"
+out.mkdir(exist_ok=True)
+def save(name, image):
+    image.save(out / ("hm-" + name + ".png"), optimize=True)
+
+# A continuous Gaussian alpha falloff, not a series of visible outlines.
+# The mask is hollowed to keep the centre transparent and preserve text contrast.
+for name, w, h, radius, padding, sigma in [
+    ("glow-panel", 440, 245, 11, 18, 5.0),
+    ("glow-wide", 480, 245, 11, 18, 5.0),
+    ("glow-card", 120, 57, 7, 18, 4.0),
+]:
+    k=2
+    sz=((w+2*padding)*k,(h+2*padding)*k)
+    shape=Image.new("L",sz)
+    ImageDraw.Draw(shape).rounded_rectangle((padding*k,padding*k,(padding+w)*k-1,(padding+h)*k-1),radius*k,fill=255)
+    blurred=shape.filter(ImageFilter.GaussianBlur(sigma*k))
+    # Preserve an airy inner fringe, but not an opaque coloured rectangle.
+    alpha=ImageChops.subtract(blurred,shape.point(lambda a: int(a*.80))).point(lambda a:min(255,int(a*1.55)))
+    image=Image.new("RGBA",sz,(255,255,255,0));image.putalpha(alpha)
+    assert 0<alpha.getextrema()[1]<=255 and alpha.getpixel((0,0))==0
+    save(name,image)
+
+# A smooth shaded orb and a separate radial Gaussian halo.
+n=128
+orb=Image.new("RGBA",(n,n)); halo=Image.new("RGBA",(n,n))
+for y in range(n):
+    for x in range(n):
+        dx=(x+0.5-n/2)/(n/2);dy=(y+0.5-n/2)/(n/2);r=hypot(dx,dy)
+        a=max(0,min(1,(1-r)*n/2))
+        if a:
+            shade=max(0,min(1,.38+.47*(1-dy)/2+.18*max(0,1-hypot(dx+.34,dy+.40)*1.35)))
+            v=int(255*shade);orb.putpixel((x,y),(v,v,v,int(255*a)))
+        # Fade completely at the canvas edge.
+        alpha=int(145*pow(2.718281828,-5.8*r*r)*max(0,min(1,(1-r)*10)))
+        halo.putpixel((x,y),(255,255,255,alpha))
+save("orb",orb);save("orb-halo",halo)
+
+# Consistent rounded stroke icons, original paths on a 24-unit grid.
+S=8
+def icon(name, fn):
+    im=Image.new("RGBA",(24*S,24*S));d=ImageDraw.Draw(im)
+    ink=(255,255,255,255)
+    def line(points,width=1.8):
+        pts=[(round(x*S),round(y*S)) for x,y in points];w=round(width*S)
+        d.line(pts,fill=ink,width=w,joint="curve")
+        rad=w/2
+        for x,y in (pts[0],pts[-1]):d.ellipse((x-rad,y-rad,x+rad,y+rad),fill=ink)
+    def ring(x,y,r,width=1.8):
+        d.ellipse(((x-r)*S,(y-r)*S,(x+r)*S,(y+r)*S),outline=ink,width=round(width*S))
+    def rounded(x,y,w,h,r=2):
+        d.rounded_rectangle((x*S,y*S,(x+w)*S,(y+h)*S),r*S,outline=ink,width=round(1.8*S))
+    def arc(x,y,r,a,b,width=1.8):
+        pts=[(x+r*cos(t*pi/180),y+r*sin(t*pi/180)) for t in [a+(b-a)*i/36 for i in range(37)]]
+        line(pts,width)
+    def poly(points):
+        d.polygon([(round(x*S),round(y*S)) for x,y in points],fill=ink)
+    fn(line,ring,rounded,arc,poly)
+    save(name,im.resize((72,72),Image.Resampling.LANCZOS))
+icon("home",lambda l,c,b,a,p:(l([(3,10),(12,3),(21,10)]),l([(5,9),(5,20),(10,20),(10,14),(14,14),(14,20),(19,20),(19,9)])))
+icon("bolt",lambda l,c,b,a,p:l([(13,2),(5,13),(11,13),(10,22),(19,10),(13,10),(13,2)]))
+icon("bag",lambda l,c,b,a,p:(b(4,8,16,13,2),a(12,8,4,180,360),l([(8,11),(8,12)]),l([(16,11),(16,12)])))
+icon("type",lambda l,c,b,a,p:(l([(4,5),(20,5)]),l([(12,5),(12,20)]),l([(8,20),(16,20)]),l([(4,5),(4,8)]),l([(20,5),(20,8)])))
+icon("code",lambda l,c,b,a,p:(l([(8,6),(2.5,12),(8,18)]),l([(16,6),(21.5,12),(16,18)]),l([(14,4),(10,20)])))
+icon("calendar",lambda l,c,b,a,p:(b(3,5,18,16,2),l([(3,10),(21,10)]),l([(8,3),(8,7)]),l([(16,3),(16,7)]),l([(8,14),(10,14)]),l([(14,14),(16,14)]),l([(8,17),(10,17)])))
+def gear(l,c,b,a,p):
+    points=[]
+    for i in range(32):
+        angle=2*pi*i/32;rr=9 if i%4 in (1,2) else 7
+        points.append((12+rr*cos(angle),12+rr*sin(angle)))
+    l(points+[points[0]],1.6);c(12,12,3.1,1.6)
+icon("settings",gear)
+icon("gauge",lambda l,c,b,a,p:(a(12,13,8,180,360),l([(4,13),(4,18),(20,18),(20,13)]),l([(12,13),(16,8)]),c(12,13,1.1,1.4)))
+icon("layers",lambda l,c,b,a,p:(l([(12,3),(21,8),(12,13),(3,8),(12,3)]),l([(3,12),(12,17),(21,12)]),l([(3,16),(12,21),(21,16)])))
+icon("speed",lambda l,c,b,a,p:(l([(4,5),(11,12),(4,19)]),l([(12,5),(19,12),(12,19)])))
+icon("expand",lambda l,c,b,a,p:[(l([(x+sx*4,y),(x,y),(x,y+sy*4)])) for x,y,sx,sy in [(4,4,1,1),(20,4,-1,1),(4,20,1,-1),(20,20,-1,-1)]])
+icon("close",lambda l,c,b,a,p:(l([(6,6),(18,18)]),l([(18,6),(6,18)])))
+icon("left",lambda l,c,b,a,p:l([(15,5),(8,12),(15,19)]))
+icon("right",lambda l,c,b,a,p:l([(9,5),(16,12),(9,19)]))
+icon("edit",lambda l,c,b,a,p:(l([(4,20),(5,15),(16,4),(20,8),(9,19),(4,20)]),l([(14,6),(18,10)])))
+icon("check",lambda l,c,b,a,p:l([(4,12),(9,17),(20,6)]))
+icon("play",lambda l,c,b,a,p:l([(7,4),(20,12),(7,20),(7,4)]))
+icon("save",lambda l,c,b,a,p:(l([(4,4),(17,4),(20,7),(20,20),(4,20),(4,4)]),l([(8,4),(8,10),(16,10),(16,4)]),b(8,14,8,6,1)))
+icon("download",lambda l,c,b,a,p:(l([(12,3),(12,15)]),l([(7,10),(12,15),(17,10)]),l([(4,16),(4,20),(20,20),(20,16)])))
+icon("reset",lambda l,c,b,a,p:(a(12,12,8,-135,155),l([(3,3),(3,9),(9,9)])))
+icon("plus",lambda l,c,b,a,p:(l([(12,4),(12,20)]),l([(4,12),(20,12)])))
+icon("trash",lambda l,c,b,a,p:(l([(4,7),(20,7)]),l([(9,7),(9,4),(15,4),(15,7)]),l([(6,7),(7,20),(17,20),(18,7)]),l([(10,10),(10,17)]),l([(14,10),(14,17)])))
+icon("search",lambda l,c,b,a,p:(c(10,10,6),l([(14.5,14.5),(20,20)])))
+def starpoints():
+    return [(12+(9 if i%2==0 else 4.2)*cos(-pi/2+i*pi/5),12+(9 if i%2==0 else 4.2)*sin(-pi/2+i*pi/5)) for i in range(10)]
+icon("star",lambda l,c,b,a,p:l(starpoints()+[starpoints()[0]],1.6))
+icon("star-fill",lambda l,c,b,a,p:p(starpoints()))
+# Original compact angular H mark, readable at orb size.
+icon("brand",lambda l,c,b,a,p:(p([(4,4),(9,4),(7,10),(17,10),(19,4),(22,4),(16,20),(11,20),(14,14),(5,14),(3,20),(0,20)])))
