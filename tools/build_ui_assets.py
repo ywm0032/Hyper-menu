@@ -10,8 +10,8 @@ def save(name, image):
 # A continuous Gaussian alpha falloff, not a series of visible outlines.
 # The mask is hollowed to keep the centre transparent and preserve text contrast.
 for name, w, h, radius, padding, sigma in [
-    ("glow-panel", 440, 245, 11, 18, 5.0),
-    ("glow-wide", 480, 245, 11, 18, 5.0),
+    ("glow-panel", 440, 245, 14, 18, 5.0),
+    ("glow-wide", 480, 245, 14, 18, 5.0),
     ("glow-card", 120, 57, 7, 18, 4.0),
 ]:
     k=2
@@ -143,3 +143,46 @@ with Image.open(out / "hm-feature-side.png") as side:
 icon("flame",lambda l,c,b,a,p:p([(13,1),(15,7),(19,5),(22,13),(20,19),(16,22),(9,22),(4,19),(2,14),(5,8),(8,12),(10,5),(11,10)]))
 icon("design",lambda l,c,b,a,p:(b(3,3,18,18,2),l([(12,3),(12,21)]),l([(3,10),(21,10)])))
 icon("logic",lambda l,c,b,a,p:(c(12,5,3),c(5,19,3),c(19,19,3),l([(12,8),(12,12),(5,12),(5,16)]),l([(12,12),(19,12),(19,16)])))
+
+# Dedicated aspect-ratio assets avoid distorted corner radii on icon buttons.
+matte("square",28,24,7,(45,41,60,255),(28,26,39,255),(104,95,134,80))
+matte("square-active",28,24,7,(239,176,255,255),(116,65,163,255),(235,209,255,155))
+matte("medium",48,24,7,(45,41,60,255),(28,26,39,255),(104,95,134,80))
+matte("medium-active",48,24,7,(239,176,255,255),(116,65,163,255),(235,209,255,155))
+matte("badge",25,13,5,(197,146,244,255),(124,78,170,255),None)
+matte("avatar-frame",34,34,7,(27,23,40,255),(15,14,23,255),(159,117,222,175))
+matte("shell",440,245,14,(18,17,26,249),(11,10,18,249),(151,100,222,185))
+matte("shell-wide",480,245,14,(18,17,26,249),(11,10,18,249),(151,100,222,185))
+# A neutral, genuinely round dot texture, separate from the switch thumb.
+dot=Image.new("RGBA",(96,96))
+ImageDraw.Draw(dot).ellipse((1,1,94,94),fill=(255,255,255,255))
+save("dot",dot.resize((48,48),Image.Resampling.LANCZOS))
+icon("document",lambda l,c,b,a,p:(l([(5,3),(14,3),(20,9),(20,21),(5,21),(5,3)]),l([(14,3),(14,9),(20,9)]),l([(9,12),(16,12)]),l([(9,16),(16,16)])))
+# Soft diagonal tonal variation, entirely matte; no glass reflections or streaks.
+def tonal(name,w,h,r,base,light,edge,spot=(.12,.15)):
+    k=3; size=(w*k,h*k)
+    im=Image.new("RGBA",size)
+    pix=im.load()
+    from math import exp
+    for y in range(size[1]):
+        v=y/max(1,size[1]-1)
+        for x in range(size[0]):
+            u=x/max(1,size[0]-1)
+            t=min(1,.10+.78*exp(-((u-spot[0])**2*2.7+(v-spot[1])**2*3.0))+.13*v)
+            pix[x,y]=tuple(round(a+(b-a)*t) for a,b in zip(base,light))+(255,)
+    mask=Image.new("L",size)
+    ImageDraw.Draw(mask).rounded_rectangle((0,0,size[0]-1,size[1]-1),r*k,fill=255)
+    im.putalpha(mask)
+    border=Image.new("RGBA",size)
+    ImageDraw.Draw(border).rounded_rectangle((1,1,size[0]-2,size[1]-2),r*k,outline=edge,width=2)
+    save(name,Image.alpha_composite(im,border).resize((w*2,h*2),Image.Resampling.LANCZOS))
+tonal("feature",180,67,10,(69,44,109),(231,173,255),(233,205,255,150),(.12,.09))
+tonal("profile",134,45,9,(27,24,40),(67,43,92),(122,85,170,100),(.92,.1))
+tonal("studio",280,74,10,(24,23,36),(51,42,67),(95,80,123,90),(.85,.1))
+tonal("log",134,148,9,(24,22,34),(36,31,49),(87,72,112,95),(.85,.95))
+tonal("feature-side",180,67,10,(26,24,39),(59,51,81),(105,93,139,120),(.3,.1))
+with Image.open(out / "hm-feature-side.png") as side:
+    width,height=side.size
+    span=94
+    save("peek-left",side.crop((width-span,0,width,height)))
+    save("peek-right",side.crop((0,0,span,height)))

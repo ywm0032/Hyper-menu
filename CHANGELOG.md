@@ -36,3 +36,8 @@
 - Remove stencil-based carousel rendering; bounded centre and side preview cards with short transitions.
 - Inter regular/semibold UI fonts, textured matte buttons, clearer changelog groups, Studio icons and stronger accent contrast.
 - Asset integrity checks, no liquid-glass overlays, original logo and account username retained.
+
+### v1.0 shape polish
+- Density-aware Inter typography, rounded icon buttons and version badge, circular indicators.
+- Taller matte carousel cards, improved profile/changelog proportions and Studio controls.
+- More restrained dimensional gradients; original logo and v1.50 Catalogue gate preserved.

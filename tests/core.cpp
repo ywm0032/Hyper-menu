@@ -64,8 +64,9 @@ int main(){
  CHECK(g.leftX>=l.right && g.leftX+g.peekWidth+4<=g.centerX);
  CHECK(g.centerX+g.cardWidth+4<=g.rightX);
  CHECK(g.rightX+g.peekWidth<=l.right+l.rightWidth);
- CHECK(g.cardWidth>2.5f*g.cardHeight);
+ CHECK(g.cardWidth>2.4f*g.cardHeight);
  CHECK(g.cardY+g.cardHeight<=l.railTop-23);
+ CHECK(std::abs(hypermenu::fontScale(12,40)*40-hypermenu::fontScale(12,20)*20)<.001f);
  }
  std::cout << "All core checks passed\n";
 }

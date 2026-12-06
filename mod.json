@@ -67,7 +67,17 @@
       "resources/hm-ui-regular.png",
       "resources/hm-ui-bold.fnt",
       "resources/hm-ui-bold.png",
-      "resources/Inter-OFL.txt"
+      "resources/Inter-OFL.txt",
+      "resources/hm-square.png",
+      "resources/hm-square-active.png",
+      "resources/hm-medium.png",
+      "resources/hm-medium-active.png",
+      "resources/hm-badge.png",
+      "resources/hm-avatar-frame.png",
+      "resources/hm-shell.png",
+      "resources/hm-shell-wide.png",
+      "resources/hm-dot.png",
+      "resources/hm-document.png"
     ]
   }
 }
