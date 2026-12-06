@@ -4,6 +4,7 @@
 #include <Geode/modify/EditorUI.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include "runtime.hpp"
+#include "ui_math.hpp"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -26,13 +27,14 @@ constexpr char FONT[]="Segoe UI";
 constexpr char FONT[]="sans-serif";
 #endif
 ccColor4F rgba(float r,float g,float b,float a=1.f){return {r,g,b,a};}
-const auto panel=rgba(.085f,.088f,.12f,.95f);
+const auto panel=rgba(.085f,.088f,.12f,.93f);
 const auto tile=rgba(.14f,.145f,.19f,.94f);
-const auto line=rgba(.33f,.31f,.44f,.55f);
+const auto line=rgba(.46f,.38f,.65f,.65f);
 const auto violet=rgba(.42f,.30f,.68f);
 const ccColor3B white={239,236,249},muted={167,168,188},purple={199,176,255};
 void rect(CCDrawNode* d,float x,float y,float w,float h,float radius,ccColor4F fill,ccColor4F border=rgba(0,0,0,0)){
-    radius=std::min(radius,std::min(w,h)*.5f);
+    if(w<=0||h<=0)return;
+    radius=std::clamp(radius,0.f,std::min(w,h)*.5f);
     std::array<CCPoint,24> p{};
     const std::array<CCPoint,4> centers{{{x+w-radius,y+radius},{x+w-radius,y+h-radius},{x+radius,y+h-radius},{x+radius,y+radius}}};
     for(int c=0;c<4;++c)for(int i=0;i<6;++i){
@@ -41,6 +43,27 @@ void rect(CCDrawNode* d,float x,float y,float w,float h,float radius,ccColor4F f
     }
     d->drawPolygon(p.data(),static_cast<unsigned>(p.size()),fill,border.a>0?.45f:0.f,border);
 }
+ccColor4F accent(){
+    static const std::array<ccColor4F,4> colors={rgba(.62f,.38f,.90f),rgba(.25f,.60f,.88f),rgba(.22f,.67f,.54f),rgba(.83f,.34f,.57f)};
+    return colors[std::clamp(mod()->getSavedValue<int>("accent-index",0),0,3)];
+}
+void glow(CCDrawNode* d,float x,float y,float w,float h,float radius,float strength=.65f){
+    if(flag("no-glow"))return;
+    auto a=accent();
+    for(int i=5;i>=1;--i){float n=i*1.15f;rect(d,x-n,y-n,w+2*n,h+2*n,radius+n,rgba(0,0,0,0),rgba(a.r,a.g,a.b,(.085f+.018f*(5-i))*strength));}
+}
+void star(CCDrawNode* d,float x,float y,float r,bool on){
+    auto c=on?rgba(1,.79f,.38f):rgba(.82f,.79f,.91f);
+    for(int i=0;i<10;++i){float a=(90+i*36)*.01745329252f,b=(90+(i+1)*36)*.01745329252f;float r1=i%2?r*.46f:r,r2=(i+1)%2?r*.46f:r;
+        d->drawSegment({x+std::cos(a)*r1,y+std::sin(a)*r1},{x+std::cos(b)*r2,y+std::sin(b)*r2},.65f,c);}
+}
+void mark(CCDrawNode* d,float x,float y,float k){
+    auto a=accent();
+    CCPoint l[]={{x-9*k,y-10*k},{x-2*k,y+10*k},{x-4*k,y+1*k},{x+4*k,y-1*k}};
+    CCPoint r[]={{x+9*k,y+10*k},{x+2*k,y-10*k},{x+4*k,y-1*k},{x-4*k,y+1*k}};
+    d->drawPolygon(l,4,a,0,rgba(0,0,0,0));d->drawPolygon(r,4,a,0,rgba(0,0,0,0));
+}
+int totalAttempts(){auto stats=GameStatsManager::sharedState();return stats?std::max(0,stats->getStat("2")):0;}
 CCLabelTTF* text(CCNode* parent,std::string const& value,float x,float y,float size,ccColor3B color=white,bool left=true,float maxWidth=0){
     auto label=CCLabelTTF::create(value.c_str(),FONT,size);
     if(!label)return nullptr;
@@ -79,7 +102,7 @@ class HyperPanel final:public CCLayer {
     int hit(CCPoint p)const{for(auto it=actions.rbegin();it!=actions.rend();++it)if(it->bounds.containsPoint(p))return it->id;return -1;}
     void box(float x,float y,float w,float h,ccColor4F color=tile,float radius=7){rect(draw,x,y,w,h,radius,color,line);}
     void button(std::string const& label,float x,float y,float w,float h,int id,bool selected=false){
-        box(x,y,w,h,selected?violet:tile,5);text(canvas,label,x+w/2,y+h/2,10,white,false,w-5);actions.push_back({CCRect(x,y,w,h),id});
+        auto a=accent();box(x,y,w,h,selected?rgba(a.r*.65f,a.g*.65f,a.b*.65f,.95f):tile,5);text(canvas,label,x+w/2,y+h/2,10,white,false,w-5);actions.push_back({CCRect(x,y,w,h),id});
     }
     void label(std::string const& value,float x,float y,float s=11,ccColor3B c=white,float max=0){text(canvas,value,x,y,s,c,true,max);}
     void icon(int index,float x,float y){
@@ -96,48 +119,77 @@ class HyperPanel final:public CCLayer {
     }
     ccColor4F selectedColor(){return violet;}
     void nav(float top){
-        label("HYPER",12,top-14,16,purple);label("v1.00",67,top-14,8,muted);
-        for(int i=0;i<7;++i){float x=105+i*32.f;box(x,top-24,27,22,page==i?violet:tile,5);icon(i,x+13.5f,top-13);actions.push_back({CCRect(x,top-24,27,22),100+i});}
-        button(expanded?"-":"+",width-52,top-24,22,22,190);
+        mark(draw,15,top-14,.72f);label("Hyper Menu",30,top-10,13,white,74);label("v1.00",30,top-21,8,muted);
+        for(int i=0;i<7;++i){float x=105+i*32.f;box(x,top-24,27,22,page==i?accent():tile,5);icon(i,x+13.5f,top-13);actions.push_back({CCRect(x,top-24,27,22),100+i});}
+        button("",width-52,top-24,22,22,190);
+        float fx=width-41,fy=top-13;
+        for(int k=0;k<4;++k){float sx=k%2?1.f:-1.f,sy=k/2?1.f:-1.f;draw->drawSegment({fx+sx*6,fy+sy*6},{fx+sx*2,fy+sy*6},.7f,rgba(.9f,.87f,.96f));draw->drawSegment({fx+sx*6,fy+sy*6},{fx+sx*6,fy+sy*2},.7f,rgba(.9f,.87f,.96f));}
+        draw->drawSegment({8,top-29},{width-8,top-29},.35f,line);
         button("X",width-27,top-24,22,22,191);
     }
     std::string featureKey(int i){return std::string(hypermenu::nativeFeatures[i].id);}
     bool favourite(int i){return flag("fav-"+featureKey(i));}
-    void featureCard(int i,float x,float y,float w,float h,bool preview=false){
-        box(x,y,w,h);
-        label(std::string(hypermenu::nativeFeatures[i].name),x+6,y+h-13,11,white,w-12);
-        label(flag(featureKey(i))?"Enabled":"Disabled",x+6,y+h-28,9,flag(featureKey(i))?ccColor3B{133,218,176}:muted,w-12);
+    void switcher(float x,float y,int id,bool on){
+        auto a=accent();rect(draw,x,y,23,12,6,on?a:rgba(.28f,.29f,.37f),line);
+        draw->drawDot({x+(on?16.8f:6.2f),y+6},4.5f,rgba(.96f,.96f,1));
+        actions.push_back({CCRect(x-3,y-4,29,20),id});
+    }
+    void featureCard(int i,float x,float y,float w,float h,bool preview=false,bool selected=false){
+        auto a=accent();if(selected)glow(draw,x,y,w,h,7,.72f);
+        rect(draw,x,y,w,h,7,selected?rgba(.23f,.15f,.33f,.97f):tile,selected?a:line);
         actions.push_back({CCRect(x,y,w,h),200+i});
-        if(!preview){
-            button(flag(featureKey(i))?"ON":"OFF",x+6,y+6,w-34,18,300+i,flag(featureKey(i)));
-            button(favourite(i)?"*":"+",x+w-24,y+6,18,18,400+i,favourite(i));
-        }
+        if(w<32)return;
+        float left=x+7;rect(draw,left,y+h-20,15,15,4,selected?rgba(a.r*.8f,a.g*.8f,a.b*.8f):rgba(.26f,.35f,.48f));
+        icon(i==0?3:i==1?2:i==2?1:6,left+7.5f,y+h-12.5f);
+        star(draw,x+w-10,y+h-10,5,favourite(i));actions.push_back({CCRect(x+w-21,y+h-20,21,20),400+i});
+        label(std::string(hypermenu::nativeFeatures[i].name),left,y+h-29,selected?12:10,white,w-14);
+        label(flag(featureKey(i))?"Enabled":"Disabled",left,y+10,8,flag(featureKey(i))?ccColor3B{133,218,176}:muted,w-34);
+        if(!preview)switcher(x+w-30,y+4,300+i,flag(featureKey(i)));
+    }
+    static std::string extName(int i){static const std::array<std::string,3> names={"Violet Accent","Compact HUD","Label Presets"};return names[i];}
+    static std::string extDesc(int i){static const std::array<std::string,3> names={"Theme extension","HUD layout","Formatting preset"};return names[i];}
+    bool extInstalled(int i){return flag("ext-installed-"+std::to_string(i));}
+    void extensionCard(int i,float x,float y,float w,float h,bool selected){
+        auto a=accent();if(selected)glow(draw,x,y,w,h,7,.65f);
+        rect(draw,x,y,w,h,7,selected?rgba(.22f,.14f,.33f,.97f):tile,selected?a:line);
+        actions.push_back({CCRect(x,y,w,h),500+i});
+        if(w<32)return;
+        rect(draw,x+7,y+h-20,15,15,4,rgba(.30f,.24f,.47f));icon(i==0?6:i==1?2:4,x+14.5f,y+h-12.5f);
+        star(draw,x+w-10,y+h-10,5,flag("ext-fav-"+std::to_string(i)));actions.push_back({CCRect(x+w-21,y+h-20,21,20),800+i});
+        label(extName(i),x+7,y+h-29,selected?12:10,white,w-14);
+        button(extInstalled(i)?"Applied":"Apply",x+7,y+3,w-14,15,810+i,extInstalled(i));
     }
     void home(float top){
-        float y=top-30;box(8,8,111,y-8);
-        draw->drawDot({27,y-21},12,violet);text(canvas,"H",27,y-21,15,white,false);
-        label("Welcome",44,y-15,10,muted);label("Player",44,y-28,13,white,69);
-        label("Total attempts",16,y-54,10,muted);label(std::to_string(retries())+" observed",16,y-69,12,white,95);
-        label("FPS display",16,y-94,10,muted);button(flag("fps-display")?"ON":"OFF",16,y-117,95,18,302,flag("fps-display"));
-        label("FPS bypass / speed",16,y-132,9,muted,95);label("Not active in this build",16,y-145,9,muted,95);
-        button("Favourites",16,16,95,23,180,favourites);
-        float x=127,w=width-x-8;
-        label("Popular Cheats",x,y-9,14);button("<",width-57,y-18,22,18,170);button(">",width-32,y-18,22,18,171);
-        float cw=(w-48)/2;
-        featureCard(cheat,x,y-80,cw,56);
-        featureCard((cheat+1)%4,x+cw+5,y-80,cw,56);
-        featureCard((cheat+2)%4,x+2*(cw+5),y-80,w-2*(cw+5),56,true);
-        for(int i=0;i<4;++i)draw->drawDot({x+w/2-12+i*8,y-86},i==cheat?2.f:1.25f,i==cheat?rgba(.78f,.66f,.99f):line);
-        label("Featured Community",x,y-103,14);button("<",width-57,y-111,22,18,172);button(">",width-32,y-111,22,18,173);
-        static const std::array<std::string,3> names={"Violet Accent","Compact HUD","Label Presets"};
-        static const std::array<std::string,3> descriptions={"Theme extension","HUD extension","Formatting extension"};
-        float eh=std::max(28.f,y-130);
-        for(int j=0;j<3;++j){
-            int i=(extension+j)%3;float ex=x+j*(cw+5),ew=j==2?w-2*(cw+5):cw;
-            box(ex,8,ew,eh);label(names[i],ex+6,eh-6,11,white,ew-12);
-            if(j<2){label(descriptions[i],ex+6,eh-20,9,muted,ew-12);button("View",ex+6,13,ew-12,18,500+i);}
-            else actions.push_back({CCRect(ex,8,ew,eh),500+i});
-        }
+        float y=top-33;box(8,8,124,y-8);
+        box(14,y-51,112,45,rgba(.18f,.14f,.26f,.98f));
+        rect(draw,19,y-44,35,35,6,rgba(.29f,.22f,.43f),accent());mark(draw,36.5f,y-26.5f,1.05f);
+        label("Welcome",60,y-17,9,muted);label("Player",60,y-31,15,white,61);label("v1.00 | FREE",60,y-43,8,purple,61);
+        box(14,y-83,112,27);icon(1,25,y-69);label("FPS display",36,y-65,10);label("Diagnostics",36,y-76,7.5f,muted);
+        switcher(98,y-76,302,flag("fps-display"));
+        box(14,y-115,112,27);icon(4,25,y-101);label("Speed",36,y-96,10);label("Not active",36,y-107,8,muted);label("1x",105,y-101,11,purple);
+        box(14,y-147,112,27);icon(2,25,y-133);label("Total attempts",36,y-128,9,white,83);label(std::to_string(totalAttempts()),36,y-140,12,purple,83);
+        button("Favourites",14,43,112,17,180,favourites);
+        box(14,14,112,25);draw->drawDot({24,26},3.5f,rgba(.30f,.81f,.51f));label("Free / Local",34,27,10);label("No account needed",34,18,7.5f,muted,88);
+        float x=140,w=width-x-8;
+        box(x,y-93,w,93,rgba(.11f,.11f,.16f,.72f));
+        label("Popular Cheats",x+8,y-11,13);button("<",width-57,y-20,22,16,170);button(">",width-32,y-20,22,16,171);
+        float inset=x+6,available=w-12,edge=12,gap=4,side=(available-2*edge-4*gap)*.27f,mid=available-2*edge-4*gap-2*side;
+        float cy=y-78;
+        featureCard((cheat+2)%4,inset,cy+5,edge,47,true);
+        featureCard((cheat+3)%4,inset+edge+gap,cy+3,side,51);
+        featureCard(cheat,inset+edge+side+2*gap,cy,mid,57,false,true);
+        featureCard((cheat+1)%4,inset+edge+side+mid+3*gap,cy+3,side,51);
+        featureCard((cheat+2)%4,inset+edge+2*side+mid+4*gap,cy+5,edge,47,true);
+        for(int i=0;i<4;++i)draw->drawDot({x+w/2-12+i*8,y-86},i==cheat?2.f:1.25f,i==cheat?accent():line);
+        float eh=y-101;box(x,8,w,eh-8,rgba(.11f,.11f,.16f,.72f));
+        label("Featured Community",x+8,eh-10,12);button("+ Create",width-117,eh-19,55,16,104);button("<",width-57,eh-19,22,16,172);button(">",width-32,eh-19,22,16,173);
+        float cardY=20,cardH=eh-44;
+        extensionCard((extension+2)%3,inset,cardY+4,edge,cardH-8,false);
+        extensionCard((extension+2)%3,inset+edge+gap,cardY+2,side,cardH-4,false);
+        extensionCard(extension,inset+edge+side+2*gap,cardY,mid,cardH,true);
+        extensionCard((extension+1)%3,inset+edge+side+mid+3*gap,cardY+2,side,cardH-4,false);
+        extensionCard((extension+1)%3,inset+edge+2*side+mid+4*gap,cardY+4,edge,cardH-8,false);
+        for(int i=0;i<3;++i)draw->drawDot({x+w/2-8+i*8,13},i==extension?2.f:1.25f,i==extension?accent():line);
     }
     void tools(float top){
         label(favourites?"Favourite Cheats":"Cheats and utilities",14,top-40,17);
@@ -181,11 +233,18 @@ class HyperPanel final:public CCLayer {
         label("Native compilation and device QA required.",14,top-146,11,muted,width-28);
     }
     void settings(float top){
-        label("Settings",14,top-40,17);
-        button(flag("motion")?"Reduced motion: ON":"Reduced motion: OFF",14,top-82,width-28,24,303,flag("motion"));
-        button(flag("orb-lock")?"Orb position: locked":"Orb position: draggable",14,top-112,width-28,24,610,flag("orb-lock"));
-        button(flag("orb-small")?"Orb size: compact":"Orb size: normal",14,top-142,width-28,24,611,flag("orb-small"));
-        button("Reset observed retries",14,top-172,width-28,24,612);
+        label("Appearance",14,top-40,17);
+        label("Accent colour",14,top-66,11,muted);
+        static const std::array<ccColor4F,4> colors={rgba(.62f,.38f,.9f),rgba(.25f,.6f,.88f),rgba(.22f,.67f,.54f),rgba(.83f,.34f,.57f)};
+        for(int i=0;i<4;++i){float x=110+i*25;draw->drawDot({x,top-66},8,colors[i]);if(mod()->getSavedValue<int>("accent-index",0)==i)draw->drawDot({x,top-66},2,rgba(1,1,1));actions.push_back({CCRect(x-10,top-76,20,20),840+i});}
+        button(flag("no-glow")?"Outer glow: OFF":"Outer glow: ON",14,top-99,(width-36)/2,24,613,!flag("no-glow"));
+        button(flag("motion")?"Reduced motion: ON":"Reduced motion: OFF",width/2+4,top-99,(width-36)/2,24,303,flag("motion"));
+        button(flag("orb-lock")?"Orb: locked":"Orb: draggable",14,top-129,(width-36)/2,24,610,flag("orb-lock"));
+        button(flag("orb-small")?"Orb: compact":"Orb: normal",width/2+4,top-129,(width-36)/2,24,611,flag("orb-small"));
+        button(flag("orb-snap")?"Edge snap: ON":"Edge snap: OFF",14,top-159,(width-36)/2,24,614,flag("orb-snap"));
+        button("Reset orb position",width/2+4,top-159,(width-36)/2,24,615);
+        button("Reset observed retries",14,top-189,width-28,24,612);
+        label("Orb appearance and reset apply when reopening the game screen.",14,12,9,muted,width-28);
     }
     void details(float top){
         button("Back",14,top-52,56,20,192);
@@ -204,11 +263,11 @@ class HyperPanel final:public CCLayer {
     void render(){
         actions.clear();if(canvas)canvas->removeFromParent();
         auto s=CCDirector::sharedDirector()->getWinSize();width=expanded?480.f:440.f;height=245.f;
-        float scale=std::min(s.width/(width+(expanded?4.f:14.f)),s.height/(height+(expanded?4.f:14.f)));
+        float scale=hypermenu::panelScale(s.width,s.height,width,height,expanded);
         canvas=CCNode::create();canvas->setContentSize({width,height});canvas->setAnchorPoint({0,0});
         canvas->setScale(scale);canvas->setPosition({(s.width-width*scale)/2,(s.height-height*scale)/2});addChild(canvas,2);
         draw=CCDrawNode::create();canvas->addChild(draw);
-        rect(draw,0,0,width,height,11,panel,line);nav(height-3);
+        glow(draw,0,0,width,height,11,1.f);rect(draw,0,0,width,height,11,panel,accent());nav(height-3);
         if(detail>=0)details(height-3);
         else switch(page){case 0:home(height-3);break;case 1:tools(height-3);break;case 2:catalogue(height-3);break;case 3:formatting(height-3);break;case 4:studioPage(height-3);break;case 5:changes(height-3);break;default:settings(height-3);}
     }
@@ -229,12 +288,18 @@ class HyperPanel final:public CCLayer {
         else if(id==610)toggle("orb-lock");
         else if(id==611)toggle("orb-small");
         else if(id==612){mod()->setSavedValue("observed-retries",0);refreshHUD(PlayLayer::get());}
+        else if(id==613)toggle("no-glow");
+        else if(id==614)toggle("orb-snap");
+        else if(id==615){for(auto ctx:{"main","pause","editor"}){mod()->setSavedValue(std::string("orb-")+ctx+"-x",.94f);mod()->setSavedValue(std::string("orb-")+ctx+"-y",.72f);}}
+        else if(id>=800&&id<803)toggle("ext-fav-"+std::to_string(id-800));
+        else if(id>=810&&id<813){int i=id-810;if(i==0)mod()->setSavedValue("accent-index",0);if(i==1){mod()->setSavedValue("compact",true);mod()->setSavedValue("hud",true);}if(i==2)mod()->setSavedValue("native-label-format",std::string("Session resets: {resets}"));mod()->setSavedValue("ext-installed-"+std::to_string(i),true);refreshHUD(PlayLayer::get());}
+        else if(id>=840&&id<844)mod()->setSavedValue("accent-index",id-840);
         else if(id>=700&&id<704)studio=id-700;
         render();
     }
     bool init(){
         if(!CCLayer::init())return false;setID(PANEL_ID);setTouchEnabled(true);setKeypadEnabled(true);
-        auto s=CCDirector::sharedDirector()->getWinSize();auto dim=CCLayerColor::create({0,0,0,65},s.width,s.height);addChild(dim,0);
+        auto s=CCDirector::sharedDirector()->getWinSize();auto dim=CCLayerColor::create({0,0,0,36},s.width,s.height);addChild(dim,0);
         render();if(!flag("motion")){auto target=canvas->getPosition();canvas->setPosition({target.x,target.y-8});canvas->runAction(CCMoveTo::create(.15f,target));}
         return true;
     }
@@ -245,8 +310,8 @@ public:
     void ccTouchEnded(CCTouch* touch,CCEvent*)override{
         if(active!=touch)return;active=nullptr;auto end=canvas->convertToNodeSpace(touch->getLocation());
         float dx=end.x-start.x,dy=end.y-start.y;
-        if(page==0&&detail<0&&std::abs(dx)>25&&std::abs(dx)>std::abs(dy)&&start.x>120){
-            if(start.y>height-125)cheat=(cheat+(dx>0?3:1))%4;else extension=(extension+(dx>0?2:1))%3;render();return;
+        if(page==0&&detail<0&&std::abs(dx)>25&&std::abs(dx)>std::abs(dy)&&start.x>140){
+            if(start.y>height-135)cheat=(cheat+(dx>0?3:1))%4;else extension=(extension+(dx>0?2:1))%3;render();return;
         }
         if(std::abs(dx)>12||std::abs(dy)>12)return;
         int id=hit(start);if(id!=hit(end))return;
@@ -265,38 +330,50 @@ class HyperOrb final:public CCLayer{
     CCDrawNode* art=nullptr;CCPoint center{},start{},original{};CCTouch* active=nullptr;bool moved=false;float radius=13;
     std::string key(std::string const& suffix){return "orb-"+context+"-"+suffix;}
     CCPoint bounded(CCPoint p){
-        auto s=CCDirector::sharedDirector()->getWinSize();return {std::clamp(p.x,radius+3,std::max(radius+3,s.width-radius-3)),std::clamp(p.y,radius+3,std::max(radius+3,s.height-radius-3))};
+        auto s=CCDirector::sharedDirector()->getWinSize();
+        auto q=hypermenu::clampOrb({p.x,p.y},s.width,s.height,radius+3);return CCPoint(q.x,q.y);
     }
-    void place(CCPoint p){center=bounded(p);art->setPosition(center);}
+    void place(CCPoint p){center=bounded(p);art->setPosition(convertToNodeSpace(center));}
+    void savePosition(){
+        auto s=CCDirector::sharedDirector()->getWinSize();
+        mod()->setSavedValue(key("x"),center.x/std::max(1.f,s.width));mod()->setSavedValue(key("y"),center.y/std::max(1.f,s.height));
+    }
+    void restore(){
+        auto s=CCDirector::sharedDirector()->getWinSize();place({mod()->getSavedValue<float>(key("x"),.94f)*s.width,mod()->getSavedValue<float>(key("y"),.72f)*s.height});
+    }
     bool init(std::string const& ctx){
         if(!CCLayer::init())return false;context=ctx;setID(ORB_ID);setTouchEnabled(true);radius=flag("orb-small")?10.f:13.f;
         art=CCDrawNode::create();addChild(art);
-        art->drawDot({0,0},radius+1.5f,rgba(.48f,.38f,.8f,.20f));
-        art->drawDot({0,0},radius,rgba(.31f,.28f,.64f));
-        for(int i=0;i<14;++i){float t=i/14.f;art->drawDot({-t*radius*.36f,t*radius*.36f},radius*(1-t)*.94f,rgba(.33f+.30f*t,.29f+.26f*t,.68f+.26f*t));}
+        auto a=accent();if(!flag("no-glow"))for(int i=5;i>0;--i)art->drawDot({0,0},radius+i*.8f,rgba(a.r,a.g,a.b,.025f));
+        art->drawDot({0,0},radius,rgba(a.r*.47f,a.g*.48f,a.b*.64f));
+        for(int i=0;i<18;++i){float t=i/18.f;art->drawDot({-t*radius*.29f,t*radius*.30f},radius*(1-t)*.96f,rgba(a.r*.6f+.38f*t,a.g*.58f+.35f*t,a.b*.83f+.16f*t));}
         art->drawSegment({-5,-5},{-2,5},1.05f,rgba(1,1,1,.88f));art->drawSegment({2,-5},{5,5},1.05f,rgba(1,1,1,.88f));art->drawSegment({-3,0},{3,0},1.05f,rgba(1,1,1,.88f));
-        auto s=CCDirector::sharedDirector()->getWinSize();place({mod()->getSavedValue<float>(key("x"),.94f)*s.width,mod()->getSavedValue<float>(key("y"),.72f)*s.height});
         return true;
     }
 public:
     static HyperOrb* create(std::string const& ctx){auto p=new HyperOrb;if(p->init(ctx)){p->autorelease();return p;}delete p;return nullptr;}
+    void onEnter()override{CCLayer::onEnter();restore();}
+    void onExit()override{if(active&&moved)savePosition();active=nullptr;CCLayer::onExit();}
     void registerWithTouchDispatcher()override{CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this,-1000,true);}
     bool ccTouchBegan(CCTouch* t,CCEvent*)override{
         auto scene=CCDirector::sharedDirector()->getRunningScene();if(active||(scene&&scene->getChildByID(PANEL_ID))||!isVisible())return false;
-        auto p=convertToNodeSpace(t->getLocation());if(std::hypot(p.x-center.x,p.y-center.y)>radius+5)return false;
+        auto p=t->getLocation();if(std::hypot(p.x-center.x,p.y-center.y)>radius+5)return false;
         active=t;start=p;original=center;moved=false;return true;
     }
     void ccTouchMoved(CCTouch* t,CCEvent*)override{
-        if(active!=t)return;auto p=convertToNodeSpace(t->getLocation());float dx=p.x-start.x,dy=p.y-start.y;
-        if(std::hypot(dx,dy)>5)moved=true;
+        if(active!=t)return;auto p=t->getLocation();float dx=p.x-start.x,dy=p.y-start.y;
+        if(std::hypot(dx,dy)>4)moved=true;
         if(moved&&!flag("orb-lock"))place({original.x+dx,original.y+dy});
     }
     void ccTouchEnded(CCTouch* t,CCEvent*)override{
-        if(active!=t)return;active=nullptr;
-        if(moved&&!flag("orb-lock")){auto s=CCDirector::sharedDirector()->getWinSize();place({center.x<s.width/2?radius+3:s.width-radius-3,center.y});mod()->setSavedValue(key("x"),center.x/std::max(1.f,s.width));mod()->setSavedValue(key("y"),center.y/std::max(1.f,s.height));}
-        else if(!moved)openHyper();
+        if(active!=t)return;ccTouchMoved(t,nullptr);active=nullptr;
+        if(moved&&!flag("orb-lock")){
+            auto s=CCDirector::sharedDirector()->getWinSize();
+            auto q=hypermenu::finishOrb({center.x,center.y},s.width,s.height,radius+3,flag("orb-snap"));
+            place(CCPoint(q.x,q.y));savePosition();
+        }else if(!moved)openHyper();
     }
-    void ccTouchCancelled(CCTouch* t,CCEvent*)override{if(active==t){active=nullptr;place(original);}}
+    void ccTouchCancelled(CCTouch* t,CCEvent*)override{if(active==t){if(moved&&!flag("orb-lock"))savePosition();active=nullptr;}}
 };
 void addOrb(CCNode* layer,std::string const& context){
     if(!layer||layer->getChildByID(ORB_ID))return;

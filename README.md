@@ -14,3 +14,6 @@ Native device compilation and touch/font validation, full native avatar import, 
   
 ## Tests
 Run the existing C++ and JavaScript core tests, then GitHub Actions for both targets. See docs/RELEASE.md for release process. 
+
+## v1.00 polish revision
+Compact default panel (80% viewport fit), expanded 96.5%, layered purple outlines, centred carousels, star favourites for tools and community items, local preset application and theme colour selection. Total attempts reads GD stat 2; it is not modified. Orb uses screen coordinates, saves interrupted drags, and edge snapping defaults off. Orb size, colour, glow and reset apply on next screen entry. No real blur, remote catalogue or full Studio runtime yet. FPS display is diagnostic, not bypass; speed remains inactive. New source requires native build/device verification.

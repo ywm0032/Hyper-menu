@@ -5,3 +5,8 @@
 - Added gradient-style draggable Hyper Orb in main, pause and editor contexts with independent saved positions.
 - Retained practice utilities and extension preview. No Auto Wave.
 - Native builds and device behaviour require verification.
+
+### v1.00 polish revision
+- Free drag and persistent position on release/cancellation; optional snap.
+- Compact default layout, layered glow, accent colours, centred carousels, favourite stars and local presets.
+- Read-only total attempts stat and geometry regression tests.

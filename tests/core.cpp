@@ -1,6 +1,7 @@
 // Simulate the Windows RPC SDK macro that previously broke this build.
 #define hyper __int64
 #include "runtime.hpp"
+#include "ui_math.hpp"
 #undef hyper
 #include <limits>
 #include <iostream>
@@ -28,5 +29,11 @@ int main(){
  CHECK(hypermenu::effectivePracticeSpeed(p,false,true)==1);
  CHECK(hypermenu::effectivePracticeSpeed(p,true,false)==1);
  CHECK(hypermenu::effectivePracticeSpeed(p,true,true)==5);
+ auto p1=hypermenu::finishOrb({120,80},440,250,16,false);
+ CHECK(p1.x==120 && p1.y==80);
+ auto p2=hypermenu::finishOrb({120,80},440,250,16,true);CHECK(p2.x==16 && p2.y==80);
+ auto p3=hypermenu::finishOrb({999,-10},440,250,16,false);CHECK(p3.x==424 && p3.y==16);
+ CHECK(hypermenu::panelScale(440,245,440,245,false)==.80f);
+ CHECK(hypermenu::panelScale(440,245,440,245,true)>.95f);
  std::cout << "All core checks passed\n";
 }
