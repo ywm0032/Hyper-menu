@@ -8,5 +8,12 @@
   "name": "Hyper Menu",
   "version": "v1.0.0",
   "developer": "Ywm03",
-  "description": "Free custom Geometry Dash utilities and Hyper Studio interface. v1.00 development build."
+  "description": "Free custom Geometry Dash utilities and Hyper Studio interface. v1.00 development build.",
+  "resources": {
+    "files": [
+      "resources/studio-mono.fnt",
+      "resources/studio-mono.png",
+      "resources/RobotoMono-OFL.txt"
+    ]
+  }
 }

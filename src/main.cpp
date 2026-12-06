@@ -7,6 +7,8 @@
 #include <Geode/utils/async.hpp>
 #include "runtime.hpp"
 #include "ui_math.hpp"
+#include "studio.hpp"
+#include <Geode/ui/TextInput.hpp>
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -73,9 +75,26 @@ CCLabelTTF* text(CCNode* parent,std::string const& value,float x,float y,float s
     if(maxWidth>0&&label->getContentSize().width>maxWidth)label->setScale(maxWidth/label->getContentSize().width);
     parent->addChild(label,2);return label;
 }
+hypermenu::LabelValues liveValues(){return {static_cast<std::uint64_t>(totalAttempts()),static_cast<std::uint64_t>(retries()),static_cast<std::uint64_t>(std::max(0,GameStatsManager::sharedState()?GameStatsManager::sharedState()->getStat("4"):0))};}
+ccColor3B scriptColor(unsigned c){return {static_cast<GLubyte>((c>>16)&255),static_cast<GLubyte>((c>>8)&255),static_cast<GLubyte>(c&255)};}
+void drawProgram(CCNode* parent,hypermenu::studio::Program const& p,hypermenu::LabelValues v,float x,float top,float w,float fit=1.f){
+    auto d=CCDrawNode::create();parent->addChild(d);
+    float row=(p.size+5)*fit,h=(p.labels.size()*row+(p.bar?18*fit:0)+12*fit);
+    if(p.panel)rect(d,x,top-h,w,h,6,rgba(.075f,.08f,.12f,.86f),accent());
+    float y=top-6*fit-row/2;
+    for(auto const& l:p.labels){text(parent,hypermenu::formatLabel(l,v),x+6*fit,y,p.size*fit,scriptColor(p.color),true,w-12*fit);y-=row;}
+    if(p.bar){float by=top-h+7*fit;rect(d,x+6*fit,by,w-12*fit,5*fit,2.5f,rgba(.25f,.25f,.34f));float fill=(w-12*fit)*hypermenu::studio::fraction(p,v);if(fill>0)rect(d,x+6*fit,by,fill,5*fit,2.5f,accent());}
+}
 void refreshHUD(PlayLayer* layer){
     if(!layer)return;
     if(auto old=layer->getChildByID(HUD_ID))old->removeFromParent();
+    if(flag("studio-hud")){
+        auto p=hypermenu::studio::parse(mod()->getSavedValue<std::string>("studio-active-source",""));
+        if(p.error.empty()){
+            auto root=CCNode::create();root->setID(HUD_ID);layer->addChild(root,100);
+            auto s=CCDirector::sharedDirector()->getWinSize();drawProgram(root,p,liveValues(),6,s.height-7,std::min(195.f,s.width*.45f),.78f);return;
+        }
+    }
     if(!flag("hud"))return;
     auto pattern=mod()->getSavedValue<std::string>("native-label-format","Retries: {resets}");
     auto value=hypermenu::formatLabel(pattern,{0,static_cast<std::uint64_t>(retries()),0});
@@ -99,6 +118,8 @@ class HyperPanel final:public CCLayer {
     int page=0,cheat=0,extension=0,detail=-1,studio=0;
     bool expanded=false,favourites=false;
     bool pickingAvatar=false;std::string profileNotice;int catalogueFilter=0;
+    int scriptSlot=0,filesPage=0,deleteSlot=-1;bool onlyStars=false;std::string fileSearch,studioNotice;
+    std::vector<CCRect> editorInputs;TextInput* codeInput=nullptr;TextInput* searchInput=nullptr;TextInput* nameInput=nullptr;
     CCPoint start{};
     CCTouch* active=nullptr;
     std::chrono::steady_clock::time_point pressed;
@@ -258,14 +279,123 @@ class HyperPanel final:public CCLayer {
         button(flag("hud")?"Hide HUD":"Show HUD",14,top-166,130,22,300,flag("hud"));
         label("Preview: "+hypermenu::formatLabel(pattern,{0,static_cast<std::uint64_t>(retries()),0}),14,18,12,purple,width-28);
     }
+    bool hasFile(int i){return flag(hypermenu::studio::fileKey(i,"exists"),i==0);}
+    std::string scriptSource(int i){return mod()->getSavedValue<std::string>(hypermenu::studio::fileKey(i,"source"),i==0?std::string(hypermenu::studio::starter):std::string{});}
+    std::string scriptName(int i){return mod()->getSavedValue<std::string>(hypermenu::studio::fileKey(i,"name"),hypermenu::studio::defaultName(i));}
+    void storeSource(std::string const& value){mod()->setSavedValue(hypermenu::studio::fileKey(scriptSlot,"source"),value);mod()->setSavedValue(hypermenu::studio::fileKey(scriptSlot,"exists"),true);}
+    void changeProgram(int id){
+        auto p=hypermenu::studio::parse(scriptSource(scriptSlot));
+        if(!p.error.empty()){studioNotice="Fix Code first: "+p.error;return;}
+        if(id==760)p.panel=!p.panel;
+        else if(id==761)p.bar=!p.bar;
+        else if(id==762)p.size=p.size>=20?10:p.size+2;
+        else if(id==763)p.color=p.color==0xc5a8ff?0x87dfba:p.color==0x87dfba?0x8bc9ff:0xc5a8ff;
+        else if(id==764){if(p.labels.size()<4)p.labels.push_back("Attempts: {attempts}");else studioNotice="Four labels maximum";}
+        else if(id==765){if(!p.labels.empty()&&(p.labels.size()>1||p.bar))p.labels.pop_back();}
+        else if(id==766)p.onReset=!p.onReset;
+        storeSource(hypermenu::studio::serialize(p));
+    }
+    void selectFile(int i){
+        if(!hasFile(i))return;scriptSlot=i;deleteSlot=-1;studioNotice.clear();
+    }
+    TextInput* inputAt(float x,float y,float w,float h,std::string hint,std::string value,bool multi=false){
+        // The editor uses a packaged, non-GD bitmap font; all surrounding widgets are custom drawn.
+        auto in=multi?TextInput::createMultiline(CCSize(w,h),hint,"studio-mono.fnt"_spr):TextInput::create(CCSize(w,h),hint,"studio-mono.fnt"_spr);
+        if(!in){label("Input unavailable",x+4,y+h/2,10,muted,w-8);return nullptr;}
+        in->hideBG();in->setAnchorPoint({.5f,.5f});in->setPosition({x+w/2,y+h/2});in->setPadding({4,3});
+        in->setFontScale(.60f);in->setPlaceholderScale(.60f);in->setDisplayEmojis(false);
+        in->setMaxCharCount(multi?hypermenu::studio::maxSource:40);
+        in->setString(value);canvas->addChild(in,4);editorInputs.push_back(CCRect(x,y,w,h));return in;
+    }
     void studioPage(float top){
-        label("Hyper Studio",14,top-40,17);
+        if(!hasFile(scriptSlot)){for(int i=0;i<hypermenu::studio::slots;++i)if(hasFile(i)){scriptSlot=i;break;}}
+        label("Hyper Studio",14,top-40,15);label("Local workspace",110,top-40,9,muted);
         static const std::array<std::string,4> names={"Design","Logic","Code","Preview"};
-        for(int i=0;i<4;++i)button(names[i],14+i*(width-28)/4,top-76,(width-28)/4-4,22,700+i,i==studio);
-        box(14,20,width-28,top-104);
-        static const std::array<std::string,4> descriptions={"UI components and layout workspace","Events, conditions and actions","Lua / HyperScript editing workspace","Local preview workspace"};
-        label(descriptions[studio],24,top-103,13,white,width-48);
-        label("Workspace shell - runtime and editors are not connected.",24,top-126,11,muted,width-48);
+        for(int i=0;i<4;++i)button(names[i],14+i*(width-28)/4,top-69,(width-28)/4-4,20,700+i,i==studio);
+        float x=14,y=29,h=top-103,w=width-152,sideX=x+w+6,sideW=width-sideX-10;
+        box(x,y,w,h,rgba(.045f,.05f,.075f,.98f));box(sideX,y,sideW,h);
+        label(scriptName(scriptSlot),x+7,y+h-9,10,purple,w-14);
+        auto p=hypermenu::studio::parse(scriptSource(scriptSlot));
+        if(studio==2){
+            float iy=y+23,ih=h-43;
+            rect(draw,x+5,iy,w-10,ih,4,rgba(.025f,.029f,.047f,.98f));
+            // A compact line-number gutter for the beginning of the document.
+            for(int i=0;i<5;++i)label(std::to_string(i+1),x+8,iy+ih-8-i*10,8,muted);
+            codeInput=inputAt(x+22,iy,w-29,ih,"Write HyperScript...",scriptSource(scriptSlot),true);
+            if(codeInput){codeInput->setWrap(false);codeInput->setCallback([this](std::string const& v){storeSource(v);});}
+            button("Save",x+6,y+3,39,16,730);button("Check",x+49,y+3,42,16,731);
+            button("Run",x+95,y+3,39,16,732);button("Export",x+138,y+3,43,16,733);
+            button("Clear",x+185,y+3,40,16,734);
+        }else if(studio==0){
+            label("Components",x+8,y+h-25,10,muted);
+            float bw=(w-20)/2;
+            button(p.panel?"Panel: ON":"Panel: OFF",x+7,y+h-49,bw,18,760,p.panel);
+            button(p.bar?"Bar: ON":"Bar: OFF",x+11+bw,y+h-49,bw,18,761,p.bar);
+            button("Text size: "+std::to_string(p.size),x+7,y+h-72,bw,18,762);
+            button("Cycle colour",x+11+bw,y+h-72,bw,18,763);
+            button("+ Label",x+7,y+h-95,bw,18,764);
+            button("- Label",x+11+bw,y+h-95,bw,18,765);
+            label("Design changes update the same source file.",x+7,y+12,9,muted,w-14);
+        }else if(studio==1){
+            label("Event",x+8,y+h-27,10,muted);
+            button(p.onReset?"On level reset":"Manual preview / refresh",x+8,y+h-53,w-16,21,766,true);
+            label("Action",x+8,y+h-66,10,muted);box(x+8,y+h-94,w-16,21);
+            label("Render formatted HUD",x+14,y+h-83,11,white,w-28);
+            label("Reset events refresh installed HUDs.",x+8,y+12,9,muted,w-16);
+        }else{
+            if(p.error.empty())drawProgram(canvas,p,liveValues(),x+8,y+h-22,w-16,.67f);
+            else label("Cannot preview: "+p.error,x+8,y+h-38,11,muted,w-16);
+            button("Apply HUD",x+7,y+3,78,16,735,true);button("Disable",x+90,y+3,62,16,736);
+        }
+        label("Files",sideX+7,y+h-10,12);
+        rect(draw,sideX+5,y+h-34,sideW-10,17,4,rgba(.07f,.075f,.10f));
+        searchInput=inputAt(sideX+6,y+h-34,sideW-27,17,"Search files",fileSearch);
+        if(searchInput){searchInput->setMaxCharCount(30);searchInput->setCallback([this](std::string const& v){fileSearch=v;filesPage=0;});}
+        button("?",sideX+sideW-19,y+h-34,14,17,737);
+        button("+",sideX+5,y+h-54,24,16,738);
+        button(onlyStars?"All":"Star",sideX+32,y+h-54,33,16,739,onlyStars);
+        button("Del",sideX+68,y+h-54,sideW-73,16,740,deleteSlot==scriptSlot);
+        std::vector<int> shown;for(int i=0;i<hypermenu::studio::slots;++i)if(hasFile(i)&&(!onlyStars||flag(hypermenu::studio::fileKey(i,"star")))&&hypermenu::studio::lower(scriptName(i)).find(hypermenu::studio::lower(fileSearch))!=std::string::npos)shown.push_back(i);
+        int pages=std::max(1,(static_cast<int>(shown.size())+2)/3);filesPage=std::clamp(filesPage,0,pages-1);
+        for(int j=0;j<3&&filesPage*3+j<static_cast<int>(shown.size());++j){int i=shown[filesPage*3+j];float fy=y+h-74-j*17;
+            button(scriptName(i),sideX+5,fy,sideW-28,15,900+i,i==scriptSlot);star(draw,sideX+sideW-13,fy+7.5f,4.5f,flag(hypermenu::studio::fileKey(i,"star")));actions.push_back({CCRect(sideX+sideW-23,fy,21,15),920+i});
+        }
+        button("<",sideX+5,y+3,17,15,741);button(">",sideX+24,y+3,17,15,742);
+        button("Name",sideX+44,y+3,sideW-49,15,743);
+        if(studioNotice=="Rename file"){
+            nameInput=inputAt(x+7,y+23,w-58,22,"File name",scriptName(scriptSlot));
+            button("OK",x+w-46,y+23,39,22,744,true);
+        }
+        std::string status=studioNotice.empty()?(p.error.empty()?"Ready | Local only":"Line "+std::to_string(p.errorLine)+": "+p.error):studioNotice;
+        label(status,14,17,9,p.error.empty()?muted:ccColor3B{255,153,152},width-28);
+    }
+    void studioAction(int id){
+        deleteSlot=id==740?deleteSlot:-1;
+        if(id==730){studioNotice="Saved locally";}
+        else if(id==731||id==732||id==735){
+            auto p=hypermenu::studio::parse(scriptSource(scriptSlot));
+            if(!p.error.empty()){studioNotice="Line "+std::to_string(p.errorLine)+": "+p.error;return;}
+            studioNotice="Validation passed";
+            if(id==732)studio=3;
+            if(id==735){mod()->setSavedValue("studio-active-source",scriptSource(scriptSlot));mod()->setSavedValue("studio-hud",true);refreshHUD(PlayLayer::get());studioNotice="HUD applied locally";}
+        }else if(id==733){
+            auto p=hypermenu::studio::parse(scriptSource(scriptSlot));if(!p.error.empty()){studioNotice="Check script first";return;}
+            auto dest=mod()->getSaveDir()/("hyper-script-"+std::to_string(scriptSlot+1)+".hui");
+            auto r=geode::utils::file::writeString(dest,scriptSource(scriptSlot));studioNotice=r.isOk()?"Exported to mod save folder":"Export failed";
+        }else if(id==734){
+            storeSource(std::string(hypermenu::studio::starter));studioNotice="Starter restored";
+        }else if(id==736){mod()->setSavedValue("studio-hud",false);refreshHUD(PlayLayer::get());studioNotice="Studio HUD disabled";}
+        else if(id==737){filesPage=0;studioNotice.clear();}
+        else if(id==738){int free=-1;for(int i=0;i<hypermenu::studio::slots;++i)if(!hasFile(i)){free=i;break;}if(free<0){studioNotice="8 local files maximum";return;}scriptSlot=free;storeSource(std::string(hypermenu::studio::starter));mod()->setSavedValue(hypermenu::studio::fileKey(free,"name"),hypermenu::studio::defaultName(free));mod()->setSavedValue(hypermenu::studio::fileKey(free,"star"),false);fileSearch.clear();onlyStars=false;filesPage=free/3;studioNotice="New file created";studio=2;}
+        else if(id==739){onlyStars=!onlyStars;filesPage=0;}
+        else if(id==740){if(deleteSlot!=scriptSlot){deleteSlot=scriptSlot;studioNotice="Tap Del again to confirm";return;}if(scriptSlot==0){storeSource(std::string(hypermenu::studio::starter));studioNotice="First file reset";}else{mod()->setSavedValue(hypermenu::studio::fileKey(scriptSlot,"exists"),false);mod()->setSavedValue(hypermenu::studio::fileKey(scriptSlot,"source"),std::string{});scriptSlot=0;studioNotice="File deleted";}deleteSlot=-1;}
+        else if(id==741)filesPage=std::max(0,filesPage-1);
+        else if(id==742)++filesPage;
+        else if(id==743){studioNotice="Rename file";}
+        else if(id==744){if(nameInput&&hypermenu::studio::validName(nameInput->getString())){mod()->setSavedValue(hypermenu::studio::fileKey(scriptSlot,"name"),nameInput->getString());studioNotice="Renamed";}else studioNotice="Invalid name";}
+        else if(id>=760&&id<=766)changeProgram(id);
+        else if(id>=900&&id<908)selectFile(id-900);
+        else if(id>=920&&id<928)toggle(hypermenu::studio::fileKey(id-920,"star"));
     }
     void changes(float top){
         label("Changelog",14,top-40,17);label("v1.00  /  Interface development",14,top-63,13,purple);
@@ -304,7 +434,7 @@ class HyperPanel final:public CCLayer {
         }
     }
     void render(){
-        actions.clear();if(canvas)canvas->removeFromParent();
+        actions.clear();editorInputs.clear();if(codeInput)codeInput->unfocus();if(searchInput)searchInput->unfocus();if(nameInput)nameInput->unfocus();codeInput=nullptr;searchInput=nullptr;nameInput=nullptr;if(canvas)canvas->removeFromParent();
         auto s=CCDirector::sharedDirector()->getWinSize();width=expanded?480.f:440.f;height=245.f;
         float scale=hypermenu::panelScale(s.width,s.height,width,height,expanded);
         canvas=CCNode::create();canvas->setContentSize({width,height});canvas->setAnchorPoint({0,0});
@@ -340,7 +470,8 @@ class HyperPanel final:public CCLayer {
         else if(id>=810&&id<813){int i=id-810;if(i==0)mod()->setSavedValue("accent-index",0);if(i==1){mod()->setSavedValue("compact",true);mod()->setSavedValue("hud",true);}if(i==2)mod()->setSavedValue("native-label-format",std::string("Session resets: {resets}"));mod()->setSavedValue("ext-installed-"+std::to_string(i),true);refreshHUD(PlayLayer::get());}
         else if(id>=830&&id<833)catalogueFilter=id-830;
         else if(id>=840&&id<844)mod()->setSavedValue("accent-index",id-840);
-        else if(id>=700&&id<704)studio=id-700;
+        else if(id>=700&&id<704){studio=id-700;studioNotice.clear();}
+        else if((id>=730&&id<=744)||(id>=760&&id<=766)||(id>=900&&id<908)||(id>=920&&id<928))studioAction(id);
         render();
     }
     bool init(){
@@ -352,7 +483,7 @@ class HyperPanel final:public CCLayer {
 public:
     static HyperPanel* create(){auto p=new HyperPanel;if(p->init()){p->autorelease();return p;}delete p;return nullptr;}
     void registerWithTouchDispatcher()override{CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this,-2000,true);}
-    bool ccTouchBegan(CCTouch* touch,CCEvent*)override{if(active)return true;active=touch;start=canvas->convertToNodeSpace(touch->getLocation());pressed=std::chrono::steady_clock::now();return true;}
+    bool ccTouchBegan(CCTouch* touch,CCEvent*)override{if(active)return true;auto p=canvas->convertToNodeSpace(touch->getLocation());for(auto const& bounds:editorInputs)if(bounds.containsPoint(p))return false;active=touch;start=p;pressed=std::chrono::steady_clock::now();return true;}
     void ccTouchEnded(CCTouch* touch,CCEvent*)override{
         if(active!=touch)return;active=nullptr;auto end=canvas->convertToNodeSpace(touch->getLocation());
         float dx=end.x-start.x,dy=end.y-start.y;
@@ -436,6 +567,6 @@ class $modify(HyperEditor,EditorUI){
     bool init(LevelEditorLayer* editor){if(!EditorUI::init(editor))return false;addOrb(this,"editor");return true;}
 };
 class $modify(HyperPlay,PlayLayer){
-    void resetLevel(){PlayLayer::resetLevel();int n=retries();if(n<std::numeric_limits<int>::max())mod()->setSavedValue("observed-retries",n+1);refreshHUD(this);}
+    void resetLevel(){PlayLayer::resetLevel();int n=retries();if(n<std::numeric_limits<int>::max())mod()->setSavedValue("observed-retries",n+1);if(!flag("studio-hud")||hypermenu::studio::parse(mod()->getSavedValue<std::string>("studio-active-source","")).onReset||!getChildByID(HUD_ID))refreshHUD(this);}
 };
 $execute {log::info("Hyper Menu v1.00 interface development build loaded");}

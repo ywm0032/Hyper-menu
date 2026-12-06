@@ -2,6 +2,7 @@
 #define hyper __int64
 #include "runtime.hpp"
 #include "ui_math.hpp"
+#include "studio.hpp"
 #include <vector>
 #undef hyper
 #include <limits>
@@ -39,5 +40,18 @@ int main(){
  std::vector<unsigned char> png(33);unsigned char header[]={137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,32,0,0,0,32};
  std::copy(std::begin(header),std::end(header),png.begin());
  CHECK(hypermenu::validAvatarPng(png));png[16]=1;CHECK(!hypermenu::validAvatarPng(png));
+ auto script=hypermenu::studio::parse(hypermenu::studio::starter);
+ CHECK(script.error.empty()&&script.labels.size()==2&&script.bar&&script.onReset);
+ CHECK(hypermenu::studio::fraction(script,{50,2,0})==.5f);
+ CHECK(hypermenu::studio::parse(hypermenu::studio::serialize(script)).error.empty());
+ CHECK(!hypermenu::studio::parse("label {unknown}").error.empty());
+ CHECK(!hypermenu::studio::parse("size 999\nlabel X").error.empty());
+ CHECK(!hypermenu::studio::parse("os.execute command").error.empty());
+ CHECK(!hypermenu::studio::parse("bar attempts 0").error.empty());
+ CHECK(!hypermenu::studio::parse("color #badbadx\nlabel X").error.empty());
+ CHECK(!hypermenu::studio::parse(std::string(2049,'a')).error.empty());
+ CHECK(!hypermenu::studio::validName("../file"));
+ CHECK(hypermenu::studio::validName("My HUD.hui"));
+ CHECK(!hypermenu::studio::parse("on manual\nlabel A").onReset);
  std::cout << "All core checks passed\n";
 }

@@ -12,3 +12,7 @@
 - Read-only total attempts stat and geometry regression tests.
 
 - Native PNG profile picker and local catalogue filters; PNG header checks.
+
+### v1.00 Studio revision
+- Native multiline Code editor, local file manager, validated HyperScript UI runtime, Design/Logic controls and Preview/Apply.
+- Custom monospaced editor font and bounded parser tests.
