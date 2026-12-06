@@ -41,3 +41,7 @@
 - Density-aware Inter typography, rounded icon buttons and version badge, circular indicators.
 - Taller matte carousel cards, improved profile/changelog proportions and Studio controls.
 - More restrained dimensional gradients; original logo and v1.50 Catalogue gate preserved.
+
+### v1.0 branding and motion
+- Refined shared H logo, bounded drag/flick gestures and eased carousel fade/slide transitions.
+- Text reveal on menu entry and page navigation; reduced-motion support and gesture tests.

@@ -68,5 +68,18 @@ int main(){
  CHECK(g.cardY+g.cardHeight<=l.railTop-23);
  CHECK(std::abs(hypermenu::fontScale(12,40)*40-hypermenu::fontScale(12,20)*20)<.001f);
  }
+ CHECK(hypermenu::wrapRail(-1,4)==3);
+ CHECK(hypermenu::wrapRail(4,4)==0);
+ CHECK(hypermenu::railDirection(0,3,4)==-1);
+ CHECK(hypermenu::railDirection(3,0,4)==1);
+ CHECK(hypermenu::railDirection(2,2,4)==0);
+ CHECK(hypermenu::railDrag(0,40)==0);
+ CHECK(hypermenu::railDrag(1000,40)<=40);
+ CHECK(hypermenu::railDrag(-1000,40)>=-40);
+ CHECK(hypermenu::swipeDirection(-35,5,.5f)==1);
+ CHECK(hypermenu::swipeDirection(15,1,.05f)==-1);
+ CHECK(hypermenu::swipeDirection(8,1,.04f)==0);
+ CHECK(hypermenu::swipeDirection(40,50,.1f)==0);
+ CHECK(hypermenu::swipeDirection(15,1,.8f)==0);
  std::cout << "All core checks passed\n";
 }

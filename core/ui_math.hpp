@@ -46,4 +46,21 @@ inline CarouselGeometry carouselGeometry(float x,float w,float bottom){
 inline float fontScale(float requested,float measuredLineHeight){
     return requested*1.20f/std::max(1.f,measuredLineHeight);
 }
+
+inline int wrapRail(int n,int count){return count>0?((n%count)+count)%count:0;}
+inline int railDirection(int from,int to,int count){
+    if(count<=1)return 0;
+    int delta=wrapRail(to-from,count);
+    return delta==0?0:delta<=count/2?1:-1;
+}
+inline float railDrag(float dx,float limit){
+    if(!std::isfinite(dx)||limit<=0)return 0.f;
+    return limit*std::tanh(dx/limit);
+}
+inline int swipeDirection(float dx,float dy,float seconds){
+    if(!std::isfinite(dx)||!std::isfinite(dy)||std::abs(dx)<=std::abs(dy)*1.2f)return 0;
+    const float speed=std::abs(dx)/std::max(.03f,seconds);
+    if(std::abs(dx)<24.f&&(std::abs(dx)<10.f||speed<180.f))return 0;
+    return dx<0?1:-1;
+}
 }

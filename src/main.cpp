@@ -82,6 +82,13 @@ std::string gdUsername(){
 }
 bool gdSignedIn(){auto a=GJAccountManager::sharedState();return a&&a->m_accountID>0&&!a->m_username.empty();}
 int totalAttempts(){auto stats=GameStatsManager::sharedState();return stats?std::max(0,stats->getStat("2")):0;}
+// Scoped to menu rendering; gameplay HUD labels never receive entry animations.
+bool animateMenuText=false;
+template<class T>void revealText(T* label){
+    if(!animateMenuText)return;
+    label->setOpacity(0);
+    label->runAction(CCSequence::create(CCDelayTime::create(.035f),CCFadeIn::create(.24f),nullptr));
+}
 CCNode* text(CCNode* parent,std::string const& value,float x,float y,float size,ccColor3B color=white,bool left=true,float maxWidth=0,bool strong=false){
     const bool ascii=std::all_of(value.begin(),value.end(),[](unsigned char c){return c>=32&&c<=126;});
     if(ascii){
@@ -92,7 +99,7 @@ CCNode* text(CCNode* parent,std::string const& value,float x,float y,float size,
             float scale=hypermenu::fontScale(size,label->getContentSize().height);
             if(maxWidth>0&&label->getContentSize().width*scale>maxWidth)scale=maxWidth/label->getContentSize().width;
             label->setScale(scale);label->setAnchorPoint({left?0.f:.5f,.5f});
-            label->setPosition({x,y});label->setColor(color);parent->addChild(label,2);return label;
+            label->setPosition({x,y});label->setColor(color);parent->addChild(label,2);revealText(label);return label;
         }
     }
     // Keep international account names readable via the system font.
@@ -100,7 +107,7 @@ CCNode* text(CCNode* parent,std::string const& value,float x,float y,float size,
     if(!label)return nullptr;
     label->setAnchorPoint({left?0.f:.5f,.5f});label->setPosition({x,y});label->setColor(color);
     if(maxWidth>0&&label->getContentSize().width>maxWidth)label->setScale(maxWidth/label->getContentSize().width);
-    parent->addChild(label,2);return label;
+    parent->addChild(label,2);revealText(label);return label;
 }
 hypermenu::LabelValues liveValues(){return {static_cast<std::uint64_t>(totalAttempts()),static_cast<std::uint64_t>(retries()),static_cast<std::uint64_t>(std::max(0,GameStatsManager::sharedState()?GameStatsManager::sharedState()->getStat("4"):0))};}
 ccColor3B scriptColor(unsigned c){return {static_cast<GLubyte>((c>>16)&255),static_cast<GLubyte>((c>>8)&255),static_cast<GLubyte>(c&255)};}
@@ -142,7 +149,10 @@ class HyperPanel final:public CCLayer {
     CCNode* canvas=nullptr;
     CCDrawNode* draw=nullptr;
     float width=440,height=245;
-    int railDirection=0;
+    int railDirection=0, pendingCheat=-1;
+    bool railTransition=false, railGesture=false, railDragging=false, revealPage=true;
+    CCNodeRGBA* railCard=nullptr;
+    float railTravel=0;
     std::chrono::steady_clock::time_point railReady{};
     int page=0,cheat=0,extension=0,detail=-1,studio=0;
     bool expanded=false,favourites=false;
@@ -207,8 +217,28 @@ class HyperPanel final:public CCLayer {
     void surface(char const* resource,float x,float y,float w,float h,ccColor3B c={255,255,255}){
         if(!asset(canvas,resource,x+w/2,y+h/2,w,h,c,255,0))rect(draw,x,y,w,h,7,tile,line);
     }
-    void goRail(int direction){
-        cheat=(cheat+(direction>0?1:3))%4;railDirection=direction;
+    void finishRail(){
+        if(pendingCheat<0)return;
+        cheat=pendingCheat;pendingCheat=-1;railTransition=false;
+        render();
+    }
+    void goRailTo(int target,int direction){
+        target=hypermenu::wrapRail(target,4);
+        if(railTransition||target==cheat)return;
+        if(flag("motion")||!railCard){cheat=target;railDirection=0;render();return;}
+        pendingCheat=target;railDirection=direction;railTransition=true;
+        auto old=railCard;old->stopAllActions();
+        float distance=std::min(railTravel,32.f);
+        auto motion=CCEaseSineOut::create(CCMoveTo::create(.13f,CCPoint(-direction*distance,0)));
+        old->runAction(CCSpawn::create(motion,CCFadeTo::create(.13f,0),nullptr));
+        runAction(CCSequence::create(CCDelayTime::create(.14f),CCCallFunc::create(this,callfunc_selector(HyperPanel::finishRail)),nullptr));
+    }
+    void goRail(int direction){goRailTo(cheat+direction,direction);}
+    void settleRail(){
+        if(!railCard||railTransition)return;
+        railCard->stopAllActions();
+        if(flag("motion"))railCard->setPosition(CCPoint(0,0));
+        else railCard->runAction(CCEaseSineOut::create(CCMoveTo::create(.18f,CCPoint(0,0))));
     }
     void featureCard(int i,float x,float y,float w,float h,bool preview=false,bool selected=false){
         auto a=accent();if(selected)glow(canvas,x,y,w,h,.58f);
@@ -349,7 +379,8 @@ class HyperPanel final:public CCLayer {
         };
         neighbour((cheat+3)%4,rail.leftX,true);
         neighbour((cheat+1)%4,rail.rightX,false);
-        auto card=CCNode::create();canvas->addChild(card,1);
+        auto card=CCNodeRGBA::create();card->setCascadeOpacityEnabled(true);canvas->addChild(card,1);
+        railCard=card;railTravel=std::max(0.f,rail.peekWidth+2.f);
         const float bx=rail.centerX,cy=rail.cardY,cw=rail.cardWidth,ch=rail.cardHeight;
         const int i=cheat;
         if(!flag("no-glow"))asset(card,"hm-glow-card.png"_spr,bx+cw/2,cy+ch/2,cw+15,ch+15,tint(accent()),57,-1);
@@ -368,11 +399,14 @@ class HyperPanel final:public CCLayer {
         actions.push_back({CCRect(bx,cy,cw,ch),200+i});
         actions.push_back({CCRect(bx+cw-24,cy+ch-23,23,23),400+i});
         actions.push_back({CCRect(bx+cw-37,cy+1,33,20),300+i});
-        // Short bounded slide-in: never obscures the side previews or depends on stencil buffers.
+        // A bounded slide + fade keeps the rail independent of stencil support.
         if(railDirection&&!flag("motion")){
-            card->setPosition({railDirection*3.f,0});
-            card->runAction(CCEaseSineOut::create(CCMoveTo::create(.16f,CCPoint(0,0))));
-            railReady=std::chrono::steady_clock::now()+std::chrono::milliseconds(170);
+            card->setPosition(CCPoint(railDirection*std::min(railTravel,32.f),0));
+            card->setOpacity(0);
+            card->runAction(CCSpawn::create(
+                CCEaseSineOut::create(CCMoveTo::create(.25f,CCPoint(0,0))),
+                CCFadeIn::create(.23f),nullptr));
+            railReady=std::chrono::steady_clock::now()+std::chrono::milliseconds(260);
         }
         const float centerX=x+w/2;
         railDirection=0;
@@ -605,6 +639,8 @@ class HyperPanel final:public CCLayer {
         label("Settings are saved automatically on this device.",14,17,10,muted,width-28);
     }
     void render(){
+        railCard=nullptr;railGesture=false;railDragging=false;
+        const bool oldReveal=animateMenuText;animateMenuText=revealPage&&!flag("motion");revealPage=false;
         actions.clear();editorInputs.clear();if(codeInput)codeInput->unfocus();if(searchInput)searchInput->unfocus();if(nameInput)nameInput->unfocus();codeInput=nullptr;searchInput=nullptr;nameInput=nullptr;if(canvas)canvas->removeFromParent();
         auto s=CCDirector::sharedDirector()->getWinSize();width=expanded?480.f:440.f;height=245.f;
         float scale=hypermenu::panelScale(s.width,s.height,width,height,expanded);
@@ -616,16 +652,19 @@ class HyperPanel final:public CCLayer {
         draw=CCDrawNode::create();canvas->addChild(draw,1);nav(height-3);
         if(detail>=0)details(height-3);
         else switch(page){case 0:home(height-3);break;case 1:tools(height-3);break;case 2:catalogue(height-3);break;case 3:formatting(height-3);break;case 4:studioPage(height-3);break;case 5:changes(height-3);break;default:settings(height-3);}
+        animateMenuText=oldReveal;
     }
-    void close(){retain();removeFromParent();autorelease();}
+    void close(){retain();stopAllActions();removeFromParent();autorelease();}
     void invoke(int id,bool held){
         // Community catalogue is deliberately unavailable in v1.0.
         if(id==172||id==173||(id>=500&&id<503)||(id>=800&&id<803)||(id>=810&&id<813)||(id>=830&&id<833))return;
         if(id==191){close();return;}
+        if(id==170||id==171){goRail(id==170?-1:1);return;}
+        if(id>=870&&id<874){int target=id-870;int dir=hypermenu::railDirection(cheat,target,4);if(dir)goRailTo(target,dir);return;}
+        if((id>=100&&id<=106&&page!=id-100)||id==192||(id>=200&&id<204)||(id>=850&&id<853)||(id>=700&&id<704&&studio!=id-700))revealPage=true;
         if(id==190)expanded=!expanded;
         else if(id==192)detail=-1;
         else if(id>=100&&id<=106){page=id-100;detail=-1;if(page==1)favourites=false;}
-        else if(id==170||id==171)goRail(id==170?-1:1);
         else if(id==172||id==173)extension=(extension+(id==172?2:1))%3;
         else if(id==180){favourites=page==1?!favourites:true;page=1;detail=-1;}
         else if(id>=200&&id<204){detail=id-200;}
@@ -646,7 +685,6 @@ class HyperPanel final:public CCLayer {
         else if(id>=830&&id<833)catalogueFilter=id-830;
         else if(id>=840&&id<844)mod()->setSavedValue("accent-index",id-840);
         else if(id>=850&&id<853){page=4;detail=-1;studio=id-850;studioNotice.clear();}
-        else if(id>=870&&id<874){cheat=id-870;railDirection=0;}
         else if(id>=700&&id<704){studio=id-700;studioNotice.clear();}
         else if((id>=730&&id<=744)||(id>=760&&id<=766)||(id>=900&&id<908)||(id>=920&&id<928))studioAction(id);
         render();
@@ -654,26 +692,53 @@ class HyperPanel final:public CCLayer {
     bool init(){
         if(!CCLayer::init())return false;setID(PANEL_ID);setTouchEnabled(true);setKeypadEnabled(true);
         auto s=CCDirector::sharedDirector()->getWinSize();auto dim=CCLayerColor::create({0,0,0,36},s.width,s.height);addChild(dim,0);
-        render();if(!flag("motion")){auto target=canvas->getPosition();canvas->setPosition({target.x,target.y-8});canvas->runAction(CCMoveTo::create(.15f,target));}
+        render();if(!flag("motion")){auto target=canvas->getPosition();canvas->setPosition({target.x,target.y-8});canvas->runAction(CCEaseSineOut::create(CCMoveTo::create(.22f,target)));}
         return true;
     }
 public:
     static HyperPanel* create(){auto p=new HyperPanel;if(p->init()){p->autorelease();return p;}delete p;return nullptr;}
     void registerWithTouchDispatcher()override{CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this,-2000,true);}
-    bool ccTouchBegan(CCTouch* touch,CCEvent*)override{if(active)return true;if(page==0&&std::chrono::steady_clock::now()<railReady)return true;auto p=canvas->convertToNodeSpace(touch->getLocation());for(auto const& bounds:editorInputs)if(bounds.containsPoint(p))return false;active=touch;start=p;pressed=std::chrono::steady_clock::now();return true;}
-    void ccTouchEnded(CCTouch* touch,CCEvent*)override{
-        if(active!=touch)return;active=nullptr;auto end=canvas->convertToNodeSpace(touch->getLocation());
-        float dx=end.x-start.x,dy=end.y-start.y;
-        if(page==0&&detail<0&&std::abs(dx)>25&&std::abs(dx)>std::abs(dy)){
-            auto l=hypermenu::homeLayout(width,height);
-            if(start.x>=l.right&&start.y>=l.railBottom&&start.y<=l.railTop){goRail(dx>0?-1:1);render();return;}
+    bool ccTouchBegan(CCTouch* touch,CCEvent*)override{
+        if(active||railTransition||std::chrono::steady_clock::now()<railReady)return true;
+        auto p=canvas->convertToNodeSpace(touch->getLocation());
+        for(auto const& bounds:editorInputs)if(bounds.containsPoint(p))return false;
+        active=touch;start=p;pressed=std::chrono::steady_clock::now();railDragging=false;
+        auto l=hypermenu::homeLayout(width,height);
+        auto g=hypermenu::carouselGeometry(l.right,l.rightWidth,l.railBottom);
+        railGesture=page==0&&detail<0&&railCard&&p.x>=l.right&&p.x<=l.right+l.rightWidth&&p.y>=g.cardY-5&&p.y<=g.cardY+g.cardHeight+5;
+        return true;
+    }
+    void ccTouchMoved(CCTouch* touch,CCEvent*)override{
+        if(active!=touch||!railGesture||!railCard||railTransition)return;
+        auto p=canvas->convertToNodeSpace(touch->getLocation());float dx=p.x-start.x,dy=p.y-start.y;
+        if(!railDragging&&std::abs(dx)>5.f&&std::abs(dx)>std::abs(dy)*1.2f){
+            railDragging=true;railCard->stopAllActions();railCard->setOpacity(255);
         }
+        if(railDragging&&!flag("motion"))railCard->setPositionX(hypermenu::railDrag(dx,railTravel));
+    }
+    void ccTouchEnded(CCTouch* touch,CCEvent*)override{
+        if(active!=touch)return;
+        ccTouchMoved(touch,nullptr);active=nullptr;auto end=canvas->convertToNodeSpace(touch->getLocation());
+        float dx=end.x-start.x,dy=end.y-start.y;
+        const float elapsed=std::chrono::duration<float>(std::chrono::steady_clock::now()-pressed).count();
+        if(railGesture&&railDragging){
+            int dir=hypermenu::swipeDirection(dx,dy,elapsed);
+            railGesture=false;railDragging=false;
+            if(dir){goRail(dir);return;}
+            settleRail();return;
+        }
+        railGesture=false;railDragging=false;
         if(std::abs(dx)>12||std::abs(dy)>12)return;
         int id=hit(start);if(id!=hit(end))return;
         bool held=std::chrono::steady_clock::now()-pressed>=std::chrono::milliseconds(450);
         if(id>=0)invoke(id,held);else if(start.x<0||start.y<0||start.x>width||start.y>height)close();
     }
-    void ccTouchCancelled(CCTouch* touch,CCEvent*)override{if(active==touch)active=nullptr;}
+    void ccTouchCancelled(CCTouch* touch,CCEvent*)override{
+        if(active!=touch)return;
+        active=nullptr;
+        if(railGesture&&railDragging)settleRail();
+        railGesture=false;railDragging=false;
+    }
     void keyBackClicked()override{close();}
 };
 void openHyper(){
