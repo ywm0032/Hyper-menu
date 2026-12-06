@@ -14,7 +14,7 @@ void refreshHUD(PlayLayer* layer){
     if(!layer)return;
     if(auto old=layer->getChildByID(HUD_ID)) old->removeFromParent();
     if(!flag("hud"))return;
-    auto text=hyper::formatLabel("Hyper retries: {resets}",{0,static_cast<std::uint64_t>(retries()),0});
+    auto text=hypermenu::formatLabel("Hyper retries: {resets}",{0,static_cast<std::uint64_t>(retries()),0});
     auto label=CCLabelBMFont::create(text.c_str(),"chatFont.fnt");
     if(!label)return;
     label->setID(HUD_ID);label->setScale(flag("compact")?.45f:.65f);
@@ -45,7 +45,7 @@ class HyperPopup : public Popup {
             button("Favourites / extensions: preview only",170,65,102);
         }else if(page==1){
             heading->setString("Tap a feature to change its setting");
-            int i=0;for(auto const& f:hyper::nativeFeatures){std::string key(f.id);button(std::string(f.name)+(flag(key)?" : ON":" : OFF"),170,156-i*34,i);++i;}
+            int i=0;for(auto const& f:hypermenu::nativeFeatures){std::string key(f.id);button(std::string(f.name)+(flag(key)?" : ON":" : OFF"),170,156-i*34,i);++i;}
         }else{
             heading->setString("v0.2.0 - Development build");
             button("Browser design is a separate prototype",170,145,104);
@@ -57,8 +57,8 @@ class HyperPopup : public Popup {
         int tag=static_cast<CCNode*>(sender)->getTag();
         if(tag>=100&&tag<=102){page=tag-100;render();return;}
         if(tag==105){mod()->setSavedValue("observed-retries",0);refreshHUD(PlayLayer::get());render();return;}
-        if(tag<0||tag>=static_cast<int>(hyper::nativeFeatures.size()))return;
-        std::string key(hyper::nativeFeatures[tag].id);bool value=!flag(key);mod()->setSavedValue(key,value);
+        if(tag<0||tag>=static_cast<int>(hypermenu::nativeFeatures.size()))return;
+        std::string key(hypermenu::nativeFeatures[tag].id);bool value=!flag(key);mod()->setSavedValue(key,value);
         if(key=="fps-display")CCDirector::sharedDirector()->setDisplayStats(value);
         refreshHUD(PlayLayer::get());render();
     }

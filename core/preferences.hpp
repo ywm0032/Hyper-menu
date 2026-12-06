@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string_view>
-namespace hyper {
+namespace hypermenu {
 struct Preferences {
     int fps = 240;
     double speed = 1.0;

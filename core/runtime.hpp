@@ -5,7 +5,7 @@
 #include <limits>
 #include <string>
 #include <string_view>
-namespace hyper {
+namespace hypermenu {
 struct Stats {
     std::uint64_t attempts = 0, resets = 0, completions = 0;
     static void increment(std::uint64_t& value) { if(value < std::numeric_limits<std::uint64_t>::max()) ++value; }
