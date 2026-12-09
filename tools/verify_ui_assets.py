@@ -30,3 +30,14 @@ with Image.open(root/"resources/hm-edge-top.png") as im:
     assert a.getpixel((x,0))>180 and a.getpixel((x,im.height-1))==0
     assert len(set(a.getpixel((x,y)) for y in range(im.height)))>24
 assert "RailViewport" in source and "roundedAsset" in source
+
+# Approved surfaces use a constant interior fill; only edge ambient varies.
+for name in ["profile","log","rail","studio","welcome","button","button-active","square-active","feature","float-nav"]:
+    with Image.open(root/"resources"/("hm-"+name+".png")) as im:
+        assert im.getpixel((im.width//2,im.height//3))==im.getpixel((im.width//2,im.height*2//3)),name
+        assert im.getchannel("A").getpixel((0,0))==0,name
+for name in ["ambient","ambient-wide","ambient-narrow"]:
+    with Image.open(root/"resources"/("hm-"+name+".png")) as im:
+        a=im.getchannel("A")
+        assert a.getpixel((im.width//2,0))>80 and a.getpixel((im.width//2,im.height//2))==0,name
+        assert len(set(a.getpixel((im.width//2,y)) for y in range(im.height)))>24,name

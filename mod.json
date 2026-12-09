@@ -82,7 +82,11 @@
       "resources/hm-edge-bottom.png",
       "resources/hm-edge-left.png",
       "resources/hm-edge-right.png",
-      "resources/hm-welcome.png"
+      "resources/hm-welcome.png",
+      "resources/hm-float-nav.png",
+      "resources/hm-ambient.png",
+      "resources/hm-ambient-wide.png",
+      "resources/hm-ambient-narrow.png"
     ]
   }
 }

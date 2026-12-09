@@ -36,8 +36,8 @@ constexpr char FONT[]="sans-serif";
 #endif
 ccColor4F rgba(float r,float g,float b,float a=1.f){return {r,g,b,a};}
 const auto panel=rgba(.055f,.052f,.076f,.97f);
-const auto tile=rgba(.13f,.127f,.17f,.97f);
-const auto line=rgba(.30f,.28f,.39f,.24f);
+const auto tile=rgba(.065f,.065f,.085f,.88f);
+const auto line=rgba(.30f,.29f,.35f,.25f);
 const auto violet=rgba(.42f,.30f,.68f);
 const ccColor3B white={239,236,249},muted={167,168,188},purple={199,176,255};
 void rect(CCDrawNode* d,float x,float y,float w,float h,float radius,ccColor4F fill,ccColor4F border=rgba(0,0,0,0)){
@@ -204,7 +204,9 @@ class HyperPanel final:public CCLayer {
     std::vector<Action> actions;
     CCNodeRGBA* canvas=nullptr;
     CCDrawNode* draw=nullptr;
-    float width=440,height=245;
+    float width=400,height=245,fullWidth=440;
+    bool closing=false;
+    std::array<CCNodeRGBA*,7> railBackgrounds{};
     int pendingCheat=-1;
     bool railTransition=false, railGesture=false, railDragging=false, revealPage=true;
     CCNode* railTrack=nullptr;
@@ -223,7 +225,7 @@ class HyperPanel final:public CCLayer {
     CCTouch* active=nullptr;
     std::chrono::steady_clock::time_point pressed;
     int hit(CCPoint p)const{for(auto it=actions.rbegin();it!=actions.rend();++it)if(it->bounds.containsPoint(p))return it->id;return -1;}
-    void box(float x,float y,float w,float h,ccColor4F color=tile,float radius=7){rect(draw,x,y,w,h,radius,color,line);}
+    void box(float x,float y,float w,float h,ccColor4F color=tile,float radius=9){rect(draw,x,y,w,h,radius,color,line);}
     char const* buttonTexture(float w,float h,bool selected){
         float ratio=w/std::max(1.f,h);
         if(ratio<1.65f)return selected?"hm-square-active.png"_spr:"hm-square.png"_spr;
@@ -252,19 +254,40 @@ class HyperPanel final:public CCLayer {
         actions.push_back({CCRect(x,y,w,h),id});
     }
     void nav(float top){
-        brand(canvas,18,top-15,1.02f);
-        draw->drawSegment({34,top-24},{34,top-5},.23f,line);
-        heading("Hyper Menu",40,top-10,15.5f,white,105);label("v1.0",40,top-24,8.8f,muted);
-        const float nx=width-287.f,nw=228.f;
-        roundedAsset(canvas,"hm-nav.png"_spr,nx+nw/2,top-15,nw,27,10,white,0);
+        brand(canvas,29,top-17,1.05f);
+        draw->drawSegment({44,top-26},{44,top-7},.23f,line);
+        heading("Hyper Menu",50,top-12,14,white,120);
+        label("v1.0",50,top-25,8.5f,muted);
+        const float nx=fullWidth-24, railTop=top-38, rh=146;
+        roundedAsset(canvas,"hm-float-nav.png"_spr,nx,railTop-rh/2,28,rh,11,white,0);
         for(int i=0;i<7;++i){
-            float x=nx+3+i*32.f;bool selected=page==i;
-            if(selected)roundedAsset(canvas,"hm-square-active.png"_spr,x+14,top-15,28,23,8,tint(accent()),1);
-            icon(i,x+14,top-15,16,selected);actions.push_back({CCRect(x,top-27,28,24),100+i});
+            float cy=railTop-13-i*20;
+            bool selected=page==i;
+            if(selected)roundedAsset(canvas,"hm-square-active.png"_spr,nx,cy,22,22,8,tint(accent()),1);
+            icon(i,nx,cy,14,selected);
+            actions.push_back({CCRect(nx-13,cy-10,26,20),100+i});
         }
-        iconButton("hm-expand.png"_spr,width-52,top-26,22,23,190);
-        iconButton("hm-close.png"_spr,width-27,top-26,22,23,191,false,{239,145,156});
-        draw->drawSegment({9,top-32},{width-9,top-32},.23f,line);
+        iconButton("hm-expand.png"_spr,fullWidth-63,top-25,21,21,190);
+        iconButton("hm-close.png"_spr,fullWidth-34,top-25,21,21,191,false,white);
+    }
+    void welcomeName(float x,float y,float maxWidth){
+        const std::string name=gdUsername(),prefix="Welcome back, ";
+        bool ascii=std::all_of(name.begin(),name.end(),[](unsigned char c){return c>=32&&c<=126;});
+        if(!ascii){heading(prefix+name,x,y,13.5f,purple,maxWidth);return;}
+        auto first=CCLabelBMFont::create(prefix.c_str(),"hm-ui-bold.fnt"_spr);
+        auto user=CCLabelBMFont::create(name.c_str(),"hm-ui-bold.fnt"_spr);
+        if(!first||!user){heading(prefix+name,x,y,13.5f,white,maxWidth);return;}
+        float total=first->getContentSize().width+user->getContentSize().width;
+        float scale=std::min(hypermenu::fontScale(13.5f,first->getContentSize().height),maxWidth/std::max(1.f,total));
+        first->setAnchorPoint({0,.5f});user->setAnchorPoint({0,.5f});
+        first->setPosition({x,y});user->setPosition({x+first->getContentSize().width*scale,y});
+        first->setScale(scale);user->setScale(scale);
+        first->setColor(white);user->setColor({200,148,255});
+        for(std::size_t i=0;i<name.size();++i)if(auto glyph=user->getChildByTag(static_cast<int>(i))){
+            float t=static_cast<float>(i)/std::max(1.f,static_cast<float>(name.size()-1));
+            static_cast<CCSprite*>(glyph)->setColor({static_cast<GLubyte>(147+78*t),static_cast<GLubyte>(69+111*t),255});
+        }
+        canvas->addChild(first,2);canvas->addChild(user,2);revealText(first);revealText(user);
     }
     std::string featureKey(int i){return std::string(hypermenu::nativeFeatures[i].id);}
     bool favourite(int i){return flag("fav-"+featureKey(i));}
@@ -277,14 +300,24 @@ class HyperPanel final:public CCLayer {
     void surface(char const* resource,float x,float y,float w,float h,ccColor3B c={255,255,255}){
         if(!roundedAsset(canvas,resource,x+w/2,y+h/2,w,h,10,c,0))rect(draw,x,y,w,h,10,tile,line);
     }
+    void updateRailColours(){
+        if(!railTrack||railTravel<=0)return;
+        auto a=accent();
+        for(int j=0;j<7;++j)if(auto bg=railBackgrounds[j]){
+            float t=std::clamp(1.f-std::abs((j-3)+railTrack->getPositionX()/railTravel),0.f,1.f);
+            auto channel=[t](float n,float active){return static_cast<GLubyte>(std::clamp(n+(active-n)*t,0.f,255.f));};
+            bg->setColor({channel(28,a.r*155.f),channel(27,a.g*115.f),channel(35,a.b*180.f)});
+        }
+    }
     void refreshRail(){
         if(!railTrack)return;
-        railTrack->removeAllChildrenWithCleanup(true);
+        railTrack->removeAllChildrenWithCleanup(true);railBackgrounds={};
         railTrack->setPosition(CCPoint(0,0));
         for(int offset=-3;offset<=3;++offset){
-            auto card=buildRailCard(hypermenu::wrapRail(cheat+offset,4),railGeometry);
+            auto card=buildRailCard(hypermenu::wrapRail(cheat+offset,4),railGeometry,offset+3);
             card->setPositionX(offset*railTravel);
         }
+        updateRailColours();
         // The three centre hit regions stay at fixed screen coordinates.
         if(railHits+2<actions.size()){
             actions[railHits].id=200+cheat;
@@ -386,26 +419,27 @@ class HyperPanel final:public CCLayer {
             }
         });
     }
-    CCNodeRGBA* buildRailCard(int i,hypermenu::CarouselGeometry const& rail){
+    CCNodeRGBA* buildRailCard(int i,hypermenu::CarouselGeometry const& rail,int slot){
         static const std::array<char const*,4> icons={"hm-type.png"_spr,"hm-layers.png"_spr,"hm-gauge.png"_spr,"hm-settings.png"_spr};
         static const std::array<std::string,4> descriptions={"Show local retry count","Smaller HUD labels","Show diagnostic FPS","Simplify menu animation"};
         auto card=CCNodeRGBA::create();card->setCascadeOpacityEnabled(true);railTrack->addChild(card);
         
         const float bx=rail.centerX,cy=rail.cardY,cw=rail.cardWidth,ch=rail.cardHeight;
         
-        if(!flag("no-glow"))emission(card,"hm-glow-card.png"_spr,bx+cw/2,cy+ch/2,cw+30,ch+30,tint(accent()),175,-1);
-        if(!roundedAsset(card,"hm-feature.png"_spr,bx+cw/2,cy+ch/2,cw,ch,12,tint(accent()),0)){
-            auto d=CCDrawNode::create();card->addChild(d,0);rect(d,bx,cy,cw,ch,12,rgba(.27f,.15f,.43f),accent());
+        if(auto bg=roundedAsset(card,"hm-feature.png"_spr,bx+cw/2,cy+ch/2,cw,ch,10,{28,27,35},0)){
+            railBackgrounds[slot]=static_cast<CCNodeRGBA*>(bg);
+        }else{
+            auto d=CCDrawNode::create();card->addChild(d,0);rect(d,bx,cy,cw,ch,10,rgba(.14f,.12f,.19f,.95f),line);
         }
-        roundedAsset(card,"hm-icon-tile.png"_spr,bx+23,cy+ch-20,27,27,9,tint(accent()),1);
-        asset(card,icons[i],bx+23,cy+ch-20,20,20,white,255,3);
-        text(card,std::string(hypermenu::nativeFeatures[i].name),bx+43,cy+ch-17,15,white,true,cw-65,true);
-        text(card,descriptions[i],bx+43,cy+ch-30,9.5f,{226,215,244},true,cw-49);
-        asset(card,favourite(i)?"hm-star-fill.png"_spr:"hm-star.png"_spr,bx+cw-12,cy+ch-12,14,14,favourite(i)?ccColor3B{255,204,112}:ccColor3B{226,210,248},255,3);
+        roundedAsset(card,"hm-icon-tile.png"_spr,bx+20,cy+ch-18,23,23,7,tint(accent()),1);
+        asset(card,icons[i],bx+20,cy+ch-18,17,17,white,255,3);
+        text(card,std::string(hypermenu::nativeFeatures[i].name),bx+37,cy+ch-15,13,white,true,cw-65,true);
+        text(card,descriptions[i],bx+37,cy+ch-27,8.8f,{226,215,244},true,cw-49);
+        asset(card,favourite(i)?"hm-star-fill.png"_spr:"hm-star.png"_spr,bx+cw-11,cy+ch-11,12,12,favourite(i)?ccColor3B{255,204,112}:ccColor3B{226,210,248},255,3);
         const bool enabled=flag(featureKey(i));
-        text(card,enabled?"Enabled":"Disabled",bx+10,cy+11,9.5f,enabled?ccColor3B{135,213,173}:ccColor3B{208,192,234});
-        asset(card,enabled?"hm-switch-on.png"_spr:"hm-switch-off.png"_spr,bx+cw-22,cy+11,26,13,enabled?tint(accent()):white,255,2);
-        asset(card,"hm-knob.png"_spr,bx+cw-22+(enabled?6.f:-6.f),cy+11,10,10,white,255,3);
+        text(card,enabled?"Enabled":"Disabled",bx+10,cy+9,8.5f,enabled?ccColor3B{135,213,173}:ccColor3B{208,192,234});
+        asset(card,enabled?"hm-switch-on.png"_spr:"hm-switch-off.png"_spr,bx+cw-20,cy+10,23,11,enabled?tint(accent()):white,255,2);
+        asset(card,"hm-knob.png"_spr,bx+cw-20+(enabled?5.5f:-5.5f),cy+10,8.5f,8.5f,white,255,3);
 
         return card;
     }
@@ -414,72 +448,74 @@ class HyperPanel final:public CCLayer {
         const float left=layout.left, lw=layout.leftWidth, x=layout.right, w=layout.rightWidth, y=top-36;
         const float bottom=layout.bottom;
         // Profile: local username, user-supplied avatar, and exact packaged mod logo fallback.
-        surface("hm-profile.png"_spr,left,y-45,lw,45);
-        roundedAsset(canvas,"hm-avatar-frame.png"_spr,left+22.5f,y-22.5f,34,34,9,white,1);
+        surface("hm-profile.png"_spr,left,y-40,lw,40);
+        roundedAsset(canvas,"hm-avatar-frame.png"_spr,left+20,y-20,29,29,8,white,1);
         auto path=mod()->getSavedValue<std::string>("avatar-path","");
         auto avatar=path.empty()?nullptr:CCSprite::create(path.c_str());
-        if(avatar){auto sz=avatar->getContentSize();avatar->setScale(30.f/std::max(1.f,std::max(sz.width,sz.height)));avatar->setPosition({left+22.5f,y-22.5f});canvas->addChild(avatar,2);}
-        else brand(canvas,left+22.5f,y-22.5f,1.12f);
-        actions.push_back({CCRect(left+6,y-39,33,33),620});
-        iconButton("hm-edit.png"_spr,left+29,y-40,12,11,620);
-        if(gdSignedIn())dot(left+37,y-7,4.4f,{100,214,151});
-        heading(gdUsername(),left+47,y-16,14,white,lw-54);
-        label(gdSignedIn()?"GD Account":"Local GD profile",left+47,y-30,10,muted,lw-53);
-        if(!profileNotice.empty())label(profileNotice,left+5,y-43,7,muted,lw-10);
+        if(avatar){auto sz=avatar->getContentSize();avatar->setScale(26.f/std::max(1.f,std::max(sz.width,sz.height)));avatar->setPosition({left+20,y-20});canvas->addChild(avatar,2);}
+        else brand(canvas,left+20,y-20,1.f);
+        actions.push_back({CCRect(left+5,y-35,30,30),620});
+        iconButton("hm-edit.png"_spr,left+26,y-35,11,10,620);
+        if(gdSignedIn())dot(left+33,y-7,4.2f,{100,214,151});
+        heading(gdUsername(),left+39,y-15,12,white,lw-45);
+        label(gdSignedIn()?"GD Account":"Local GD profile",left+39,y-28,9,muted,lw-45);
+        if(!profileNotice.empty())label(profileNotice,left+5,y-37,7,muted,lw-10);
 
         // The complete compact release summary replaces the old shortcut list and Free/Local row.
-        const float logTop=y-105;
+        const float logTop=y-103;
         surface("hm-log.png"_spr,left,bottom,lw,logTop-bottom);
-        surface("hm-nav.png"_spr,left,y-99,lw,48);
+        surface("hm-profile.png"_spr,left,y-95,lw,49);
         static const std::array<std::string,4> navNames={"Dashboard","Studio","Catalogue","Settings"};
         static const std::array<int,4> navPages={0,4,2,6};
         for(int j=0;j<4;++j){
-            const float rowY=y-56-j*11;
-            if(j==0)roundedAsset(canvas,"hm-button-active.png"_spr,left+lw/2,rowY-2,lw-8,10,4.5f,tint(accent()),1);
+            const float rowY=y-51-j*11;
+            if(j==0)roundedAsset(canvas,"hm-button-active.png"_spr,left+lw/2,rowY-2,lw-10,10,4.5f,tint(accent()),1);
             icon(navPages[j],left+10,rowY-2,8,true);
-            text(canvas,navNames[j],left+20,rowY-2,8.4f,white,true,lw-42,j==0);
+            text(canvas,navNames[j],left+20,rowY-2,9,white,true,lw-42,j==0);
             if(j==2)text(canvas,"v1.50",left+lw-17,rowY-2,7,purple,false,28,true);
             actions.push_back({CCRect(left+3,rowY-7,lw-6,10),100+navPages[j]});
         }
 
-        asset(canvas,"hm-icon-tile.png"_spr,left+17,logTop-15,21,21,tint(accent()),255,1);
-        asset(canvas,"hm-document.png"_spr,left+17,logTop-15,15,15,white,255,3);
-        heading("Changelog",left+31,logTop-11,13.5f,white,lw-61);
-        label("Development release",left+31,logTop-23,9,muted,lw-36);
-        asset(canvas,"hm-badge.png"_spr,left+lw-17,logTop-13,25,13,tint(accent()),255,1);
-        text(canvas,"v1.0",left+lw-17,logTop-13,8.5f,white,false,22,true);
-        const float tx=left+9, topY=logTop-35;
+        roundedAsset(canvas,"hm-icon-tile.png"_spr,left+16,logTop-15,18,18,6,tint(accent()),1);
+        asset(canvas,"hm-document.png"_spr,left+16,logTop-15,13,13,white,255,3);
+        heading("Changelog",left+29,logTop-11,12.5f,white,lw-56);
+        label("Development release",left+29,logTop-23,8.5f,muted,lw-36);
+        roundedAsset(canvas,"hm-badge.png"_spr,left+lw-16,logTop-13,24,11,5,tint(accent()),1);
+        text(canvas,"v1.0",left+lw-16,logTop-13,8,white,false,22,true);
+        const float tx=left+9, topY=logTop-34;
         auto summary=[&](std::string const& value,float yy,ccColor3B c){
             dot(tx+3,yy,3.5f,c);
-            label(value,tx+9,yy,8.5f,white,lw-19);
+            label(value,tx+8,yy,8.2f,white,lw-21);
         };
         draw->drawSegment({left+7,logTop-29},{left+lw-7,logTop-29},.25f,line);
         summary("Added: Studio, HUDs, favourites",topY,purple);
-        summary("Changed: UI and smooth swipes",topY-12,{78,179,245});
-        summary("Fixed: orb and build issues",topY-24,{115,220,153});
-        label("Catalogue coming in v1.50",tx,topY-36,8.2f,muted,lw-18);
-        label("Tap to view full changelog",tx,bottom+6,7.5f,muted,lw-18);
+        summary("Changed: UI and smooth swipes",topY-10,{78,179,245});
+        summary("Fixed: orb and build issues",topY-20,{115,220,153});
+        label("Catalogue coming in v1.50",tx,topY-30,7.9f,muted,lw-18);
+        roundedAsset(canvas,"hm-button.png"_spr,left+lw/2,bottom+7,lw-14,11,5,white,1);
+        label("Tap to view full changelog",tx+3,bottom+7,7.5f,muted,lw-25);
+        asset(canvas,"hm-right.png"_spr,left+lw-12,bottom+7,8,8,muted,255,3);
         actions.push_back({CCRect(left,bottom,lw,logTop-bottom),105});
 
         // Welcome panel is separated from the rail and sidebar by actual gutters.
         const float welcomeH=32;
         surface("hm-welcome.png"_spr,x,y-welcomeH,w,welcomeH);
-        heading("Welcome back, "+gdUsername(),x+10,y-10,15,white,w-58);
-        label("Manage utilities and build your own interface.",x+10,y-23,9,muted,w-58);
-        brand(canvas,x+w-23,y-16,1.12f);
+        welcomeName(x+10,y-10,w-52);
+        label("Manage utilities and build your own interface.",x+10,y-23,8.8f,muted,w-52);
+        brand(canvas,x+w-21,y-16,1.05f);
         // One continuously translated track. Full cards are clipped by the
         // viewport, including their glow, with no individual card fades or swaps.
         const float railBottom=layout.railBottom,railTop=layout.railTop;
         surface("hm-rail.png"_spr,x,railBottom,w,railTop-railBottom);
         asset(canvas,"hm-flame.png"_spr,x+15,railTop-10,13,15,tint(accent()),255,3);
-        heading("Popular Cheats",x+26,railTop-10,14,white,w-81);
-        if(w>305)label("Recommended",x+163,railTop-10,9,muted,w-215);
+        heading("Popular Cheats",x+26,railTop-10,13,white,w-81);
+        if(w>228)label("Recommended",x+w*.47f,railTop-10,8.5f,muted,w*.53f-48);
         iconButton("hm-left.png"_spr,x+w-45,railTop-19,18,16,170);
         iconButton("hm-right.png"_spr,x+w-23,railTop-19,18,16,171);
         railGeometry=hypermenu::carouselGeometry(x,w,railBottom);
         const auto& rail=railGeometry;
         railTravel=hypermenu::railStep(rail.cardWidth);
-        auto viewport=RailViewport::create(CCRect(x+5,railBottom+10,w-10,railTop-railBottom-30));
+        auto viewport=RailViewport::create(CCRect(x+4,railBottom+10,w-8,railTop-railBottom-29));
         canvas->addChild(viewport,1);
         auto track=CCNodeRGBA::create();track->setCascadeOpacityEnabled(true);railTrack=track;viewport->addChild(railTrack);
         float bx=rail.centerX,cy=rail.cardY,cw=rail.cardWidth,ch=rail.cardHeight;
@@ -497,23 +533,23 @@ class HyperPanel final:public CCLayer {
         refreshRail();
 
         // Studio uses a matte surface and a single accent, no glass streaks or background art.
-        const float studioTop=railBottom-7;
+        const float studioTop=railBottom-8;
         surface("hm-studio.png"_spr,x,bottom,w,studioTop-bottom);
-        asset(canvas,"hm-icon-tile.png"_spr,x+21,studioTop-15,23,23,tint(accent()),255,1);
+        roundedAsset(canvas,"hm-icon-tile.png"_spr,x+21,studioTop-15,23,23,8,tint(accent()),1);
         icon(4,x+21,studioTop-15,17,true);
-        heading("Hyper Studio",x+38,studioTop-10,15,white,w-65);
-        label("Build your own interface, HUDs and more.",x+38,studioTop-22,9,muted,w-62);
+        heading("Hyper Studio",x+38,studioTop-10,13.5f,white,w-65);
+        label("Build your own interface, HUDs and more.",x+38,studioTop-22,8.8f,muted,w-62);
         actions.push_back({CCRect(x+7,studioTop-29,w-14,27),104});
         asset(canvas,"hm-right.png"_spr,x+w-12,studioTop-12,11,11,muted);
         const float bw=(w-28)/3;
         for(int i=0;i<3;++i){
             static const std::array<std::string,3> titles={"Design","Logic","Code"};
             float xx=x+7+i*(bw+7);bool selected=i==2;
-            roundedAsset(canvas,buttonTexture(bw,22,selected),xx+bw/2,bottom+10,bw,18,8,selected?tint(accent()):white,1);
+            roundedAsset(canvas,buttonTexture(bw,22,selected),xx+bw/2,bottom+13,bw,19,8,selected?tint(accent()):white,1);
             static const std::array<char const*,3> modeIcons={"hm-design.png"_spr,"hm-logic.png"_spr,"hm-code.png"_spr};
-            asset(canvas,modeIcons[i],xx+bw*.23f,bottom+10,13,13,white,255,3);
-            text(canvas,titles[i],xx+bw*.37f,bottom+10,10.5f,white,true,bw*.57f,true);
-            actions.push_back({CCRect(xx,bottom+1,bw,18),850+i});
+            asset(canvas,modeIcons[i],xx+bw*.23f,bottom+13,12,12,white,255,3);
+            text(canvas,titles[i],xx+bw*.37f,bottom+13,10,white,true,bw*.57f,true);
+            actions.push_back({CCRect(xx,bottom+3.5f,bw,19),850+i});
         }
     }
     void tools(float top){
@@ -719,39 +755,48 @@ class HyperPanel final:public CCLayer {
         label("Settings are saved automatically on this device.",14,17,10,muted,width-28);
     }
     void render(){
-        railTrack=nullptr;railDots={};railGesture=false;railDragging=false;pendingCheat=-1;railTransition=false;
+        railTrack=nullptr;railDots={};railBackgrounds={};railGesture=false;railDragging=false;pendingCheat=-1;railTransition=false;
         const bool oldReveal=animateMenuText;animateMenuText=revealPage&&!flag("motion");revealPage=false;
         actions.clear();editorInputs.clear();if(codeInput)codeInput->unfocus();if(searchInput)searchInput->unfocus();if(nameInput)nameInput->unfocus();codeInput=nullptr;searchInput=nullptr;nameInput=nullptr;if(canvas)canvas->removeFromParent();
         auto s=CCDirector::sharedDirector()->getWinSize();height=245.f;
-        width=expanded?hypermenu::fullscreenWidth(s.width,s.height):440.f;
-        float scale=expanded?std::min(s.width/width,s.height/height):hypermenu::panelScale(s.width,s.height,width,height,false);
+        fullWidth=expanded?hypermenu::fullscreenWidth(s.width,s.height):440.f;
+        width=hypermenu::dashboardWidth(fullWidth);
+        float scale=expanded?std::min(s.width/fullWidth,s.height/height):hypermenu::panelScale(s.width,s.height,fullWidth,height,false);
         if(screenFrame)screenFrame->removeFromParent();
         screenFrame=CCNodeRGBA::create();screenFrame->setCascadeOpacityEnabled(true);addChild(screenFrame,1);
         if(expanded){
-            auto bg=CCLayerColor::create({15,12,25,249},s.width,s.height);screenFrame->addChild(bg,0);
+            auto bg=CCLayerColor::create({8,7,14,207},s.width,s.height);screenFrame->addChild(bg,0);
             if(!flag("no-glow")){
                 auto a=accent();
-                ccColor3B c={static_cast<GLubyte>(std::min(255.f,a.r*310.f)),static_cast<GLubyte>(std::min(255.f,a.g*275.f)),static_cast<GLubyte>(std::min(255.f,a.b*310.f))};
-                float band=std::max(16.f,s.height*.105f);
-                emission(screenFrame,"hm-edge-top.png"_spr,s.width/2,s.height-band/2,s.width,band,c,255,1);
-                emission(screenFrame,"hm-edge-bottom.png"_spr,s.width/2,band/2,s.width,band,c,255,1);
-                emission(screenFrame,"hm-edge-left.png"_spr,band/2,s.height/2,band,s.height,c,255,1);
-                emission(screenFrame,"hm-edge-right.png"_spr,s.width-band/2,s.height/2,band,s.height,c,255,1);
+                ccColor3B c={static_cast<GLubyte>(std::min(255.f,a.r*300.f)),static_cast<GLubyte>(std::min(255.f,a.g*195.f)),static_cast<GLubyte>(std::min(255.f,a.b*275.f))};
+                float ratio=s.width/std::max(1.f,s.height);
+                const char* tex=ratio>2.1f?"hm-ambient-wide.png"_spr:ratio<1.65f?"hm-ambient-narrow.png"_spr:"hm-ambient.png"_spr;
+                emission(screenFrame,tex,s.width/2,s.height/2,s.width,s.height,c,220,1);
             }
         }
 
-        canvas=CCNodeRGBA::create();canvas->setCascadeOpacityEnabled(true);canvas->setContentSize({width,height});canvas->setAnchorPoint({.5f,.5f});canvas->ignoreAnchorPointForPosition(false);
+        canvas=CCNodeRGBA::create();canvas->setCascadeOpacityEnabled(true);canvas->setContentSize({fullWidth,height});canvas->setAnchorPoint({.5f,.5f});canvas->ignoreAnchorPointForPosition(false);
         canvas->setScale(scale);canvas->setPosition({s.width/2,s.height/2});addChild(canvas,2);
         auto back=CCDrawNode::create();canvas->addChild(back,-2);
-        if(!expanded){glow(canvas,0,0,width,height,.85f,true);
-        if(!roundedAsset(canvas,"hm-shell.png"_spr,width/2,height/2,width,height,16,white,-2))rect(back,0,0,width,height,16,panel,line);}
+        if(!expanded){glow(canvas,0,0,fullWidth,height,.65f,true);
+        if(!roundedAsset(canvas,"hm-shell.png"_spr,fullWidth/2,height/2,fullWidth,height,16,white,-2))rect(back,0,0,fullWidth,height,16,panel,line);}
         else if(!flag("no-glow")){ /* Fullscreen glow is drawn at the viewport edges, not the inner panels. */ }
         draw=CCDrawNode::create();canvas->addChild(draw,1);nav(height-3);
         if(detail>=0)details(height-3);
         else switch(page){case 0:home(height-3);break;case 1:tools(height-3);break;case 2:catalogue(height-3);break;case 3:formatting(height-3);break;case 4:studioPage(height-3);break;case 5:changes(height-3);break;default:settings(height-3);}
         animateMenuText=oldReveal;
     }
-    void close(){retain();stopAllActions();removeFromParent();autorelease();}
+    void closeNow(){retain();stopAllActions();removeFromParent();autorelease();}
+    void close(){
+        if(closing)return;
+        closing=true;active=nullptr;
+        if(railTrack)railTrack->stopAllActions();
+        if(flag("motion")||!canvas){closeNow();return;}
+        canvas->stopAllActions();screenFrame->stopAllActions();
+        screenFrame->runAction(CCFadeOut::create(.16f));
+        canvas->runAction(CCSpawn::create(CCEaseSineIn::create(CCScaleTo::create(.16f,canvas->getScale()*.91f)),CCFadeOut::create(.16f),nullptr));
+        runAction(CCSequence::create(CCDelayTime::create(.17f),CCCallFunc::create(this,callfunc_selector(HyperPanel::closeNow)),nullptr));
+    }
     void invoke(int id,bool held){
         // Community catalogue is deliberately unavailable in v1.0.
         if(id==172||id==173||(id>=500&&id<503)||(id>=800&&id<803)||(id>=810&&id<813)||(id>=830&&id<833))return;
@@ -787,7 +832,7 @@ class HyperPanel final:public CCLayer {
         render();
     }
     bool init(){
-        if(!CCLayer::init())return false;setID(PANEL_ID);setTouchEnabled(true);setKeypadEnabled(true);
+        if(!CCLayer::init())return false;setID(PANEL_ID);setTouchEnabled(true);setKeypadEnabled(true);scheduleUpdate();
         auto s=CCDirector::sharedDirector()->getWinSize();auto dim=CCLayerColor::create({0,0,0,36},s.width,s.height);addChild(dim,0);
         expanded=flag("fullscreen-dashboard",true);render();if(!flag("motion")){
             float target=canvas->getScale();canvas->setScale(target*.87f);canvas->setOpacity(0);screenFrame->setOpacity(0);
@@ -798,10 +843,11 @@ class HyperPanel final:public CCLayer {
         return true;
     }
 public:
+    void update(float)override{if(!closing&&railTrack&&(railTransition||railDragging||std::chrono::steady_clock::now()<railReady))updateRailColours();}
     static HyperPanel* create(){auto p=new HyperPanel;if(p->init()){p->autorelease();return p;}delete p;return nullptr;}
     void registerWithTouchDispatcher()override{CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this,-2000,true);}
     bool ccTouchBegan(CCTouch* touch,CCEvent*)override{
-        if(active||railTransition||std::chrono::steady_clock::now()<railReady)return true;
+        if(closing||active||railTransition||std::chrono::steady_clock::now()<railReady)return true;
         auto p=canvas->convertToNodeSpace(touch->getLocation());
         for(auto const& bounds:editorInputs)if(bounds.containsPoint(p))return false;
         active=touch;start=p;pressed=std::chrono::steady_clock::now();railDragging=false;
@@ -833,7 +879,7 @@ public:
         if(std::abs(dx)>12||std::abs(dy)>12)return;
         int id=hit(start);if(id!=hit(end))return;
         bool held=std::chrono::steady_clock::now()-pressed>=std::chrono::milliseconds(450);
-        if(id>=0)invoke(id,held);else if(start.x<0||start.y<0||start.x>width||start.y>height)close();
+        if(id>=0)invoke(id,held);else if(start.x<0||start.y<0||start.x>fullWidth||start.y>height)close();
     }
     void ccTouchCancelled(CCTouch* touch,CCEvent*)override{
         if(active!=touch)return;
@@ -875,6 +921,7 @@ class HyperOrb final:public CCLayer{
     }
 public:
     static HyperOrb* create(std::string const& ctx){auto p=new HyperOrb;if(p->init(ctx)){p->autorelease();return p;}delete p;return nullptr;}
+    void visit()override{auto scene=CCDirector::sharedDirector()->getRunningScene();if(scene&&scene->getChildByID(PANEL_ID))return;CCLayer::visit();}
     void onEnter()override{CCLayer::onEnter();restore();}
     void onExit()override{if(active&&moved)savePosition();active=nullptr;CCLayer::onExit();}
     void registerWithTouchDispatcher()override{CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this,-1000,true);}

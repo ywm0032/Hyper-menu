@@ -227,3 +227,48 @@ wide=rim.filter(ImageFilter.GaussianBlur(7*k))
 alpha=ImageChops.add(narrow.point(lambda a:min(255,a*3)),wide.point(lambda a:min(255,a*5)))
 emitter=Image.new("RGBA",sz,(255,255,255,0));emitter.putalpha(alpha)
 save("glow-card",emitter)
+
+# Approved flat style. The H logo remains the original gradient PNG.
+# No interior gradients or glowing controls; only screen ambient illumination.
+def flat(name,colour,border=None):
+    k=4;sz=(48*k,48*k)
+    im=Image.new("RGBA",sz)
+    d=ImageDraw.Draw(im)
+    d.rounded_rectangle((0,0,sz[0]-1,sz[1]-1),radius=17*k,fill=colour,outline=border,width=2 if border else 1)
+    save(name,im.resize((96,96),Image.Resampling.LANCZOS))
+for name in ("profile","log","rail","studio","welcome","nav","float-nav"):
+    flat(name,(16,15,21,225),(48,46,55,230))
+for name in ("button","medium","square"):
+    flat(name,(28,27,34,245),(54,52,61,245))
+for name in ("button-active","medium-active","square-active","icon-tile","badge"):
+    flat(name,(240,230,255,255))
+flat("avatar-frame",(12,11,18,245),(61,57,72,245))
+flat("shell",(10,9,16,225),(45,42,53,225))
+flat("shell-wide",(10,9,16,225),(45,42,53,225))
+flat("feature",(255,255,255,255),(220,220,220,255))
+flat("feature-side",(27,26,33,245),(48,46,55,245))
+matte("switch-on",23,12,6,(235,235,235,255),(235,235,235,255),None)
+matte("switch-off",23,12,6,(66,64,76,255),(66,64,76,255),None)
+# One continuous rounded-corner ambient field, no bright border line.
+# Broad signed-distance falloff. Preserve sharp foreground UI by never blurring it.
+from math import sqrt,exp
+def ambient(name,w,h):
+    image=Image.new("RGBA",(w,h))
+    p=image.load()
+    radius=h*.085
+    for y in range(h):
+        for x in range(w):
+            # Distance to a rounded rectangle, not four overlapping straight strips.
+            qx=abs(x-(w-1)/2)-(w/2-radius-2)
+            qy=abs(y-(h-1)/2)-(h/2-radius-2)
+            d=sqrt(max(qx,0)**2+max(qy,0)**2)+min(max(qx,qy),0)-radius
+            spill=exp(-.5*(max(0,-d)/(h*.052))**2)
+            # Slightly more ambience at corners and the bottom, without a bright rim.
+            corner=min(1,(abs(x-(w-1)/2)/(w/2))**5)
+            intensity=.58+.20*corner+.10*y/max(1,h-1)
+            alpha=round(255*spill*intensity)
+            p[x,y]=(255,255,255,alpha)
+    save(name,image)
+ambient("ambient",640,360)
+ambient("ambient-wide",864,360)
+ambient("ambient-narrow",520,360)

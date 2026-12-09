@@ -53,19 +53,20 @@ int main(){
  CHECK(!hypermenu::studio::validName("../file"));
  CHECK(hypermenu::studio::validName("My HUD.hui"));
  CHECK(!hypermenu::studio::parse("on manual\nlabel A").onReset);
- for(float w:{440.f,480.f,600.f,720.f}){auto l=hypermenu::homeLayout(w,245.f);
+ for(float full:{440.f,480.f,600.f,720.f}){float w=hypermenu::dashboardWidth(full);auto l=hypermenu::homeLayout(w,245.f);
+ CHECK(w+42==full);
  CHECK(l.left+l.leftWidth<l.right);
  CHECK(l.right+l.rightWidth<=w);
  CHECK(l.cardWidth>2*l.cardHeight);
  CHECK(l.cardWidth<l.rightWidth-20);
- CHECK(l.railBottom+12+l.cardHeight<=l.railTop-19);
+ CHECK(l.railBottom+11+l.cardHeight<=l.railTop-19);
  auto g=hypermenu::carouselGeometry(l.right,l.rightWidth,l.railBottom);
  CHECK(g.peekWidth>=33);
  CHECK(g.leftX>=l.right && g.leftX+g.peekWidth+4<=g.centerX);
  CHECK(g.centerX+g.cardWidth+4<=g.rightX);
  CHECK(g.rightX+g.peekWidth<=l.right+l.rightWidth);
  CHECK(g.cardWidth>2.4f*g.cardHeight);
- CHECK(g.cardY+g.cardHeight<=l.railTop-19);
+ CHECK(g.cardY+g.cardHeight<=l.railTop-29);
  CHECK(std::abs(hypermenu::fontScale(12,40)*40-hypermenu::fontScale(12,20)*20)<.001f);
  }
  CHECK(hypermenu::fullscreenWidth(1920,1080)==440.f);

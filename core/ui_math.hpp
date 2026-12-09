@@ -30,16 +30,16 @@ template<class Bytes>bool validAvatarPng(Bytes const& data){
 // Geometry shared with the native home renderer.
 struct HomeLayout {float left,leftWidth,right,rightWidth,railBottom,railTop,cardWidth,cardHeight,bottom;};
 inline HomeLayout homeLayout(float w,float h){
-    constexpr float left=12, gap=10;
-    float lw=std::clamp(w*.255f,115.f,155.f),right=left+lw+gap,rw=w-right-12;
-    float rb=73.f,rt=h-79.f;
-    return {left,lw,right,rw,rb,rt,rw*.58f,52.f,10.f};
+    constexpr float left=18, gap=8;
+    float lw=std::clamp(w*.26f,102.f,160.f),right=left+lw+gap,rw=w-right-7;
+    float rb=82.f,rt=h-79.f;
+    return {left,lw,right,rw,rb,rt,rw*.56f,43.f,17.f};
 }
 
 struct CarouselGeometry{float leftX,centerX,rightX,peekWidth,cardWidth,cardY,cardHeight;};
 inline CarouselGeometry carouselGeometry(float x,float w,float bottom){
-    const float margin=6.f,gap=8.f,card=w*.58f,peek=(w-2*margin-2*gap-card)/2;
-    return {x+margin,x+margin+peek+gap,x+w-margin-peek,peek,card,bottom+12.f,52.f};
+    const float margin=6.f,gap=8.f,card=w*.56f,peek=(w-2*margin-2*gap-card)/2;
+    return {x+margin,x+margin+peek+gap,x+w-margin-peek,peek,card,bottom+11.f,43.f};
 }
 
 // Use measured line height; stable across density-scaled bitmap font metrics.
@@ -76,4 +76,6 @@ inline float trackDrag(float dx,float step){
 inline float settleDuration(float remaining,float step){
     return std::clamp(.14f+.17f*std::abs(remaining)/std::max(1.f,step),.14f,.38f);
 }
+
+inline float dashboardWidth(float full){return full-42.f;}
 }

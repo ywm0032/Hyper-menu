@@ -55,3 +55,8 @@
 - Brighter additive Gaussian edge and card emission; genuine rounded corner assets with nine-slice rendering.
 - Centre-based popup scale/fade and continuous scissor-clipped carousel track with eased snapping.
 - Keep Reduced Motion, full-screen/compact mode and v1.50 Catalogue gate.
+
+### v1.0 approved flat dashboard
+- Floating right navigation, separated translucent black panels, solid purple controls, gradient welcome username.
+- Rounded ambient screen glow without a bright perimeter stroke, no control glow or foreground blur.
+- Continuous swipes with selection colour interpolation, popup/text reveal and animated closing.
