@@ -28,18 +28,18 @@ template<class Bytes>bool validAvatarPng(Bytes const& data){
 }
 
 // Geometry shared with the native home renderer.
-struct HomeLayout {float left,leftWidth,right,rightWidth,railBottom,railTop,cardWidth,cardHeight;};
+struct HomeLayout {float left,leftWidth,right,rightWidth,railBottom,railTop,cardWidth,cardHeight,bottom;};
 inline HomeLayout homeLayout(float w,float h){
-    constexpr float left=8, gap=8;
-    float lw=std::clamp(w*.305f,128.f,146.f),right=left+lw+gap,rw=w-right-8;
-    float rb=87.f,rt=h-38.f;
-    return {left,lw,right,rw,rb,rt,rw*.61f,67.f};
+    constexpr float left=12, gap=10;
+    float lw=std::clamp(w*.255f,115.f,155.f),right=left+lw+gap,rw=w-right-12;
+    float rb=73.f,rt=h-79.f;
+    return {left,lw,right,rw,rb,rt,rw*.58f,52.f,10.f};
 }
 
 struct CarouselGeometry{float leftX,centerX,rightX,peekWidth,cardWidth,cardY,cardHeight;};
 inline CarouselGeometry carouselGeometry(float x,float w,float bottom){
-    const float margin=5.f,gap=5.f,card=w*.61f,peek=(w-2*margin-2*gap-card)/2;
-    return {x+margin,x+margin+peek+gap,x+w-margin-peek,peek,card,bottom+17.f,67.f};
+    const float margin=6.f,gap=8.f,card=w*.58f,peek=(w-2*margin-2*gap-card)/2;
+    return {x+margin,x+margin+peek+gap,x+w-margin-peek,peek,card,bottom+12.f,52.f};
 }
 
 // Use measured line height; stable across density-scaled bitmap font metrics.
@@ -62,5 +62,9 @@ inline int swipeDirection(float dx,float dy,float seconds){
     const float speed=std::abs(dx)/std::max(.03f,seconds);
     if(std::abs(dx)<24.f&&(std::abs(dx)<10.f||speed<180.f))return 0;
     return dx<0?1:-1;
+}
+
+inline float fullscreenWidth(float w,float h){
+    return std::clamp(w/std::max(1.f,h)*245.f,440.f,720.f);
 }
 }

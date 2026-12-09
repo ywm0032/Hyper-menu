@@ -77,7 +77,12 @@
       "resources/hm-shell.png",
       "resources/hm-shell-wide.png",
       "resources/hm-dot.png",
-      "resources/hm-document.png"
+      "resources/hm-document.png",
+      "resources/hm-edge-top.png",
+      "resources/hm-edge-bottom.png",
+      "resources/hm-edge-left.png",
+      "resources/hm-edge-right.png",
+      "resources/hm-welcome.png"
     ]
   }
 }

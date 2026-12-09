@@ -186,3 +186,24 @@ with Image.open(out / "hm-feature-side.png") as side:
     span=94
     save("peek-left",side.crop((width-span,0,width,height)))
     save("peek-right",side.crop((0,0,span,height)))
+
+# Full-screen edge illumination: inward Gaussian falloff, independent of panel size.
+from math import exp
+edge=Image.new("RGBA",(32,128))
+for y in range(128):
+    alpha=round(220*exp(-4.5*(y/127)**2)*(1-y/127))
+    for x in range(32):
+        edge.putpixel((x,y),(255,255,255,alpha))
+save("edge-top",edge)
+save("edge-bottom",edge.transpose(Image.Transpose.FLIP_TOP_BOTTOM))
+save("edge-left",edge.transpose(Image.Transpose.TRANSPOSE))
+save("edge-right",edge.transpose(Image.Transpose.TRANSPOSE).transpose(Image.Transpose.FLIP_LEFT_RIGHT))
+tonal("welcome",280,32,9,(23,20,35),(73,45,111),(117,83,168,105),(.9,.12))
+# Wide, rounded card surfaces with distinctly rounded corners, not squircles.
+tonal("feature",180,52,9,(67,39,108),(220,159,255),(233,205,255,150),(.18,.12))
+tonal("feature-side",180,52,9,(26,24,39),(59,51,81),(105,93,139,120),(.3,.1))
+with Image.open(out / "hm-feature-side.png") as side:
+    width,height=side.size
+    span=94
+    save("peek-left",side.crop((width-span,0,width,height)))
+    save("peek-right",side.crop((0,0,span,height)))

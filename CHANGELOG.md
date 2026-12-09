@@ -45,3 +45,8 @@
 ### v1.0 branding and motion
 - Refined shared H logo, bounded drag/flick gestures and eased carousel fade/slide transitions.
 - Text reveal on menu entry and page navigation; reduced-motion support and gesture tests.
+
+### v1.0 fullscreen dashboard
+- Fullscreen by default; independent screen-edge glow, spaced sidebar and dashboard panels, welcome banner.
+- Long rounded cheat cards with overlapping slide/fade transitions and drag-responsive neighbouring previews.
+- Retained compact mode, local features and v1.50 Catalogue gate.
