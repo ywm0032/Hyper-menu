@@ -189,14 +189,14 @@ with Image.open(out / "hm-feature-side.png") as side:
 
 # Additive screen-edge emission, built from a narrow bright core plus a broad
 # Gaussian-blurred light field. No visible stacked outlines.
-edge_mask=Image.new("L",(48,512))
-ImageDraw.Draw(edge_mask).rectangle((0,0,47,7),fill=255)
-core=edge_mask.filter(ImageFilter.GaussianBlur(8))
-broad=edge_mask.filter(ImageFilter.GaussianBlur(66))
-alpha=ImageChops.add(core.point(lambda a:min(255,a*3)),broad.point(lambda a:min(255,a*12)))
-alpha=ImageChops.multiply(alpha,Image.new("L",alpha.size,255))
-edge=Image.new("RGBA",(48,512),(255,255,255,0))
-edge.putalpha(alpha)
+# Evaluate the Gaussian response of an edge line in floating point before
+# quantizing once. This avoids banding from repeated 8-bit mask convolution.
+from math import exp
+edge=Image.new("RGBA",(48,512))
+for y in range(512):
+    alpha=round(255*(.51*exp(-.5*(y/16)**2)+.49*exp(-.5*(y/135)**2)))
+    for x in range(48):
+        edge.putpixel((x,y),(255,255,255,alpha))
 save("edge-top",edge)
 save("edge-bottom",edge.transpose(Image.Transpose.FLIP_TOP_BOTTOM))
 save("edge-left",edge.transpose(Image.Transpose.TRANSPOSE))

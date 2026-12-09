@@ -87,12 +87,12 @@ void emission(CCNode* parent,char const* name,float x,float y,float w,float h,cc
 }
 // Rectangular scissor clipping uses the actual GL viewport instead of stencil
 // buffers, which were unreliable on some Android devices. Restore all state.
-class RailViewport final:public CCNode {
+class RailViewport final:public CCNodeRGBA {
     CCRect bounds;
 public:
     static RailViewport* create(CCRect const& b){
         auto p=new RailViewport;
-        if(p->init()){p->bounds=b;p->autorelease();return p;}
+        if(p->init()){p->bounds=b;p->setCascadeOpacityEnabled(true);p->autorelease();return p;}
         delete p;return nullptr;
     }
     void visit()override{
@@ -481,7 +481,7 @@ class HyperPanel final:public CCLayer {
         railTravel=hypermenu::railStep(rail.cardWidth);
         auto viewport=RailViewport::create(CCRect(x+5,railBottom+10,w-10,railTop-railBottom-30));
         canvas->addChild(viewport,1);
-        railTrack=CCNode::create();viewport->addChild(railTrack);
+        auto track=CCNodeRGBA::create();track->setCascadeOpacityEnabled(true);railTrack=track;viewport->addChild(railTrack);
         float bx=rail.centerX,cy=rail.cardY,cw=rail.cardWidth,ch=rail.cardHeight;
         actions.push_back({CCRect(x+5,cy,bx-x-5,ch),170});
         actions.push_back({CCRect(bx+cw,cy,x+w-5-bx-cw,ch),171});
