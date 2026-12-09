@@ -20,3 +20,13 @@ for name in ["hm-feature","hm-peek-left","hm-peek-right","hm-ui-regular","hm-ui-
     with Image.open(root/"resources"/(name+".png")) as im:
         assert im.getchannel("A").getextrema()[1]>0,name
 print("UI textures, fonts, resource paths and stencil-free rendering checks passed")
+
+# Check genuine transparent corners and a continuous glow falloff.
+with Image.open(root/"resources/hm-feature.png") as im:
+    a=im.getchannel("A")
+    assert a.getpixel((0,0))==0 and a.getpixel((im.width//2,im.height//2))==255
+with Image.open(root/"resources/hm-edge-top.png") as im:
+    a=im.getchannel("A");x=im.width//2
+    assert a.getpixel((x,0))>180 and a.getpixel((x,im.height-1))==0
+    assert len(set(a.getpixel((x,y)) for y in range(im.height)))>24
+assert "RailViewport" in source and "roundedAsset" in source

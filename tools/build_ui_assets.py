@@ -187,13 +187,16 @@ with Image.open(out / "hm-feature-side.png") as side:
     save("peek-left",side.crop((width-span,0,width,height)))
     save("peek-right",side.crop((0,0,span,height)))
 
-# Full-screen edge illumination: inward Gaussian falloff, independent of panel size.
-from math import exp
-edge=Image.new("RGBA",(32,128))
-for y in range(128):
-    alpha=round(220*exp(-4.5*(y/127)**2)*(1-y/127))
-    for x in range(32):
-        edge.putpixel((x,y),(255,255,255,alpha))
+# Additive screen-edge emission, built from a narrow bright core plus a broad
+# Gaussian-blurred light field. No visible stacked outlines.
+edge_mask=Image.new("L",(48,512))
+ImageDraw.Draw(edge_mask).rectangle((0,0,47,7),fill=255)
+core=edge_mask.filter(ImageFilter.GaussianBlur(8))
+broad=edge_mask.filter(ImageFilter.GaussianBlur(66))
+alpha=ImageChops.add(core.point(lambda a:min(255,a*3)),broad.point(lambda a:min(255,a*12)))
+alpha=ImageChops.multiply(alpha,Image.new("L",alpha.size,255))
+edge=Image.new("RGBA",(48,512),(255,255,255,0))
+edge.putalpha(alpha)
 save("edge-top",edge)
 save("edge-bottom",edge.transpose(Image.Transpose.FLIP_TOP_BOTTOM))
 save("edge-left",edge.transpose(Image.Transpose.TRANSPOSE))
@@ -207,3 +210,20 @@ with Image.open(out / "hm-feature-side.png") as side:
     span=94
     save("peek-left",side.crop((width-span,0,width,height)))
     save("peek-right",side.crop((0,0,span,height)))
+
+# Rounder assets with transparent corners; nine-slice scaling keeps the arcs
+# circular when the viewport or button widths change.
+tonal("feature",180,52,12,(67,39,108),(220,159,255),(233,205,255,150),(.18,.12))
+matte("rail",280,112,12,(28,26,40,255),(17,16,25,255),(73,66,94,90))
+matte("nav",228,27,11,(33,30,45,255),(25,23,35,255),(78,72,99,90))
+# Strong, genuinely blurred card emission with broad and narrow passes.
+w,h,pad,k=180,52,20,2
+sz=((w+2*pad)*k,(h+2*pad)*k)
+mask=Image.new("L",sz)
+ImageDraw.Draw(mask).rounded_rectangle((pad*k,pad*k,(pad+w)*k-1,(pad+h)*k-1),12*k,fill=255)
+rim=ImageChops.subtract(mask,mask.filter(ImageFilter.MinFilter(9)))
+narrow=rim.filter(ImageFilter.GaussianBlur(2.5*k))
+wide=rim.filter(ImageFilter.GaussianBlur(7*k))
+alpha=ImageChops.add(narrow.point(lambda a:min(255,a*3)),wide.point(lambda a:min(255,a*5)))
+emitter=Image.new("RGBA",sz,(255,255,255,0));emitter.putalpha(alpha)
+save("glow-card",emitter)

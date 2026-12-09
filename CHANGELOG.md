@@ -50,3 +50,8 @@
 - Fullscreen by default; independent screen-edge glow, spaced sidebar and dashboard panels, welcome banner.
 - Long rounded cheat cards with overlapping slide/fade transitions and drag-responsive neighbouring previews.
 - Retained compact mode, local features and v1.50 Catalogue gate.
+
+### v1.0 glow and motion repair
+- Brighter additive Gaussian edge and card emission; genuine rounded corner assets with nine-slice rendering.
+- Centre-based popup scale/fade and continuous scissor-clipped carousel track with eased snapping.
+- Keep Reduced Motion, full-screen/compact mode and v1.50 Catalogue gate.

@@ -83,5 +83,11 @@ int main(){
  CHECK(hypermenu::swipeDirection(8,1,.04f)==0);
  CHECK(hypermenu::swipeDirection(40,50,.1f)==0);
  CHECK(hypermenu::swipeDirection(15,1,.8f)==0);
+ CHECK(hypermenu::railStep(180)==188);
+ CHECK(hypermenu::trackDrag(40,188)==40);
+ CHECK(hypermenu::trackDrag(-300,188)==-188);
+ CHECK(hypermenu::settleDuration(0,188)==.14f);
+ CHECK(hypermenu::settleDuration(188,188)>.30f);
+ CHECK(hypermenu::settleDuration(1000,188)<=.38f);
  std::cout << "All core checks passed\n";
 }

@@ -67,4 +67,13 @@ inline int swipeDirection(float dx,float dy,float seconds){
 inline float fullscreenWidth(float w,float h){
     return std::clamp(w/std::max(1.f,h)*245.f,440.f,720.f);
 }
+
+inline float railStep(float width){return width+8.f;}
+inline float trackDrag(float dx,float step){
+    if(!std::isfinite(dx)||step<=0)return 0.f;
+    return std::clamp(dx,-step,step);
+}
+inline float settleDuration(float remaining,float step){
+    return std::clamp(.14f+.17f*std::abs(remaining)/std::max(1.f,step),.14f,.38f);
+}
 }
