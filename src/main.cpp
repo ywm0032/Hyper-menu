@@ -17,8 +17,7 @@
 #include <array>
 #include <chrono>
 #include <cmath>
-#include <filesystem>
-#include <system_error>
+#include <asp/fs/fs.hpp>
 #include <string>
 #include <vector>
 using namespace geode::prelude;
@@ -356,8 +355,8 @@ class HyperPanel final:public CCLayer {
         const auto owned=mod()->getSaveDir()/("avatar-"+std::to_string(generation)+".png");
         if(owned.string()!=path)return;
         CCTextureCache::sharedTextureCache()->removeTextureForKey(path.c_str());
-        std::error_code error;
-        std::filesystem::remove(owned,error);
+        if(!asp::fs::removeFile(owned).isOk())
+            log::debug("Could not remove the previous Hyper Menu avatar copy");
     }
     static void setAvatar(std::string const& path,int generation){
         const int old=mod()->getSavedValue<int>("avatar-generation",0);
@@ -366,10 +365,9 @@ class HyperPanel final:public CCLayer {
         mod()->setSavedValue("avatar-generation",generation);
         if(path!=previous)discardAvatarCopy(old,previous);
     }
-    static std::string importAvatar(std::filesystem::path const& chosen){
-        std::error_code error;
-        const auto size=std::filesystem::file_size(chosen,error);
-        if(!error&&size>hypermenu::maxAvatarBytes)return "PNG limit is 2 MB";
+    static std::string importAvatar(asp::fs::Path const& chosen){
+        auto size=asp::fs::fileSize(chosen);
+        if(size.isOk()&&std::move(size).unwrap()>hypermenu::maxAvatarBytes)return "PNG limit is 2 MB";
         auto bytes=geode::utils::file::readBinary(chosen);
         if(!bytes.isOk())return "Could not read image";
         auto data=std::move(bytes).unwrap();
@@ -911,7 +909,7 @@ class HyperPanel final:public CCLayer {
         else if((id>=730&&id<=744)||(id>=760&&id<=768)||(id>=900&&id<908)||(id>=920&&id<928))studioAction(id);
         render();
     }
-    bool init(){
+    bool init()override{
         if(!CCLayer::init())return false;setID(PANEL_ID);setTouchEnabled(true);setKeypadEnabled(true);scheduleUpdate();
         expanded=flag("fullscreen-dashboard",true);render();if(!reduced){
             float target=canvas->getScale();canvas->setScale(target*.87f);canvas->setOpacity(0);screenFrame->setOpacity(0);
