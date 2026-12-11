@@ -7,7 +7,7 @@
 #undef hyper
 #include <limits>
 #include <iostream>
-#define CHECK(x) do { if (!(x)) { std::cerr << "Failed: " #x << '\n'; return 1; } } while(false)
+#define CHECK(x) do { if (!(x)) { std::cerr << "Failed at line " << __LINE__ << ": " #x << '\n'; return 1; } } while(false)
 int main(){
  hypermenu::Preferences p;
  CHECK(p.practiceOnly && p.fps==240 && p.speed==1);
@@ -37,9 +37,13 @@ int main(){
  auto p3=hypermenu::finishOrb({999,-10},440,250,16,false);CHECK(p3.x==424 && p3.y==16);
  CHECK(hypermenu::panelScale(440,245,440,245,false)==.80f);
  CHECK(hypermenu::panelScale(440,245,440,245,true)>.95f);
- std::vector<unsigned char> png(33);unsigned char header[]={137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,32,0,0,0,32};
- std::copy(std::begin(header),std::end(header),png.begin());
- CHECK(hypermenu::validAvatarPng(png));png[16]=1;CHECK(!hypermenu::validAvatarPng(png));
+ std::vector<unsigned char> png={137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,1,0,0,0,1,8,2,0,0,0,144,119,83,222,0,0,0,12,73,68,65,84,120,156,99,96,96,96,0,0,0,4,0,1,246,23,56,85,0,0,0,0,73,69,78,68,174,66,96,130};
+ CHECK(hypermenu::validAvatarPng(png));
+ auto invalid=png;invalid[16]=1;CHECK(!hypermenu::validAvatarPng(invalid));
+ invalid=png;invalid[33]=255;CHECK(!hypermenu::validAvatarPng(invalid));
+ invalid=png;invalid.pop_back();CHECK(!hypermenu::validAvatarPng(invalid));
+ invalid=png;invalid[0]=0;CHECK(!hypermenu::validAvatarPng(invalid));
+ invalid=png;invalid.resize(hypermenu::maxAvatarBytes+1);CHECK(!hypermenu::validAvatarPng(invalid));
  auto script=hypermenu::studio::parse(hypermenu::studio::starter);
  CHECK(script.error.empty()&&script.labels.size()==2&&script.bar&&script.onReset);
  CHECK(hypermenu::studio::fraction(script,{50,2,0})==.5f);
@@ -53,50 +57,126 @@ int main(){
  CHECK(!hypermenu::studio::validName("../file"));
  CHECK(hypermenu::studio::validName("My HUD.hui"));
  CHECK(!hypermenu::studio::parse("on manual\nlabel A").onReset);
- for(float full:{440.f,480.f,600.f,720.f}){float w=hypermenu::dashboardWidth(full);auto l=hypermenu::homeLayout(w,245.f);
- CHECK(w+42==full);
- CHECK(l.left+l.leftWidth<l.right);
- CHECK(l.right+l.rightWidth<=w);
- CHECK(l.cardWidth>2*l.cardHeight);
- CHECK(l.cardWidth<l.rightWidth-20);
- CHECK(l.railBottom+11+l.cardHeight<=l.railTop-19);
- auto g=hypermenu::carouselGeometry(l.right,l.rightWidth,l.railBottom);
- CHECK(g.peekWidth>=33);
- CHECK(g.leftX>=l.right && g.leftX+g.peekWidth+4<=g.centerX);
- CHECK(g.centerX+g.cardWidth+4<=g.rightX);
- CHECK(g.rightX+g.peekWidth<=l.right+l.rightWidth);
- CHECK(g.cardWidth>2.4f*g.cardHeight);
- CHECK(g.cardY+g.cardHeight<=l.railTop-29);
- CHECK(std::abs(hypermenu::fontScale(12,40)*40-hypermenu::fontScale(12,20)*20)<.001f);
+ const std::string custom="# Keep this\r\nsize 8\r\n  size 16  \r\nlabel Hi\r\n# Note\r\n";
+ const auto resized=hypermenu::studio::editCommand(custom,"size","18");
+ CHECK(resized=="# Keep this\r\nsize 8\r\n  size 18  \r\nlabel Hi\r\n# Note\r\n");
+ CHECK(hypermenu::studio::parse(resized).size==18);
+ auto more=hypermenu::studio::editCommand(resized,"label","Trial {resets}");
+ CHECK(hypermenu::studio::parse(more).labels.size()==2);
+ CHECK(hypermenu::studio::editCommand(more,"label","")==resized);
+ auto manual=hypermenu::studio::editCommand(resized,"on","manual");
+ CHECK(!hypermenu::studio::parse(manual).onReset);
+ auto bar=hypermenu::studio::parse(hypermenu::studio::editCommand(manual,"bar","completions 50"));
+ CHECK(bar.bar&&bar.maximum==50&&bar.stat=="completions"&&bar.labels.size()==1);
+ CHECK(hypermenu::studio::parse(hypermenu::studio::editCommand("bar resets 5","bar","off")).error.size()>0);
+ CHECK(hypermenu::studio::editCommand("label Hi","label","").empty());
+ CHECK(hypermenu::studio::editCommand("label Hi","panel","off")=="label Hi\npanel off");
+
+ for(float full:{440.f,480.f,531.f,600.f,720.f}){
+   const float w=hypermenu::dashboardWidth(full);
+   const auto l=hypermenu::homeLayout(w,245.f);
+   CHECK(w+42==full);
+   CHECK(l.left>0&&l.left+l.leftWidth+6<=l.right);
+   CHECK(l.right+l.rightWidth+9<=full-45);
+   CHECK(l.menuTop+6<=l.profileBottom&&l.logTop+6<=l.menuBottom);
+   CHECK(l.railTop+6<=l.welcomeBottom&&l.studioTop+6<=l.railBottom);
+   CHECK(l.logTop-l.bottom>=82&&l.studioTop-l.bottom>=58);
+   const auto g=hypermenu::carouselGeometry(l.right,l.rightWidth,l.railBottom);
+   CHECK(g.leftPeek>=40&&g.rightPeek>g.leftPeek);
+   CHECK(g.leftX>=l.right && g.leftX+g.leftPeek+4<=g.centerX);
+   CHECK(g.centerX+g.cardWidth+4<=g.rightX);
+   CHECK(g.rightX+g.rightPeek<=l.right+l.rightWidth);
+   CHECK(g.cardWidth>2.4f*g.cardHeight);
+   CHECK(g.cardY+g.cardHeight<=l.railTop-24);
+   CHECK(g.cardY>=l.railBottom+13);
+   const float pitch=hypermenu::railStep(g.cardWidth);
+   CHECK(std::abs(g.centerX+pitch-g.rightX)<.001f);
+   CHECK(g.cardWidth+g.rightPeek+6<2*pitch);
+   CHECK(std::abs(hypermenu::fontScale(12,40)*40-hypermenu::fontScale(12,20)*20)<.001f);
  }
  CHECK(hypermenu::fullscreenWidth(1920,1080)==440.f);
  CHECK(hypermenu::fullscreenWidth(2560,1080)>580.f);
  CHECK(hypermenu::wrapRail(-1,4)==3);
  CHECK(hypermenu::wrapRail(4,4)==0);
- CHECK(hypermenu::railDirection(0,3,4)==-1);
- CHECK(hypermenu::railDirection(3,0,4)==1);
- CHECK(hypermenu::railDirection(2,2,4)==0);
- CHECK(hypermenu::railDrag(0,40)==0);
- CHECK(hypermenu::railDrag(1000,40)<=40);
- CHECK(hypermenu::railDrag(-1000,40)>=-40);
  CHECK(hypermenu::swipeDirection(-35,5,.5f)==1);
  CHECK(hypermenu::swipeDirection(15,1,.05f)==-1);
  CHECK(hypermenu::swipeDirection(8,1,.04f)==0);
  CHECK(hypermenu::swipeDirection(40,50,.1f)==0);
  CHECK(hypermenu::swipeDirection(15,1,.8f)==0);
- CHECK(hypermenu::railStep(180)==188);
- CHECK(hypermenu::trackDrag(40,188)==40);
- CHECK(hypermenu::trackDrag(-300,188)==-188);
- CHECK(hypermenu::settleDuration(0,188)==.14f);
- CHECK(hypermenu::settleDuration(188,188)>.30f);
- CHECK(hypermenu::settleDuration(1000,188)<=.38f);
- for(int from=0;from<4;++from)for(int to=0;to<4;++to){
-   int d=hypermenu::signedRailDelta(from,to,4);
-   CHECK(std::abs(d)<=2);
-   for(int j=0;j<8;++j){
-     int old=hypermenu::wrapRail(j+d,8);
-     CHECK(hypermenu::wrapRail(from+old-3,4)==hypermenu::wrapRail(to+j-3,4));
+
+ using hypermenu::RailMotion;
+ RailMotion rail;
+ auto finish=[&](int fps){
+   for(int i=0;i<fps&&rail.moving();++i)rail.advance(1.f/fps);
+   return !rail.moving()&&rail.offset(rail.selected())==0.f;
+ };
+ for(int fps:{30,60,90,120,144,240}){
+   for(int from=0;from<4;++from)for(int to=0;to<4;++to){
+     rail.jump(from);
+     rail.select(to,false);
+     CHECK(rail.selected()==to);
+     float before=std::abs(rail.offset(to));
+     CHECK(before<=2);
+     for(int i=0;i<fps/2&&rail.moving();++i){
+       CHECK(rail.advance(1.f/fps));
+       const float now=std::abs(rail.offset(to));
+       CHECK(now<=before+.0001f);
+       before=now;
+     }
+     CHECK(!rail.moving()&&rail.offset(to)==0.f&&!rail.advance(.01f));
    }
+ }
+ rail.jump(3);
+ rail.step(1,false);
+ rail.advance(.05f);
+ CHECK(rail.position()>3.f&&rail.position()<4.f);
+ const float held=rail.position();
+ rail.hold();
+ CHECK(!rail.advance(.5f)&&rail.position()==held);
+ rail.drag(32.f,160.f,false);
+ CHECK(std::abs(rail.position()-held+.2f)<.00001f);
+ rail.release(32,0,.12f,160,false);
+ CHECK(finish(60)&&rail.selected()==3);
+ rail.step(1,false);
+ rail.advance(.06f);
+ rail.hold();
+ rail.drag(-36.f,160.f,false);
+ rail.release(-36,0,.12f,160,false);
+ CHECK(finish(60)&&rail.selected()==1);
+ rail.jump(3);
+ rail.hold();
+ rail.drag(-352.f,160.f,false);
+ CHECK(std::abs(rail.offset(1)+.2f)<.00001f);
+ rail.release(-352,3,.6f,160,false);
+ CHECK(finish(60)&&rail.selected()==1);
+ rail.hold();
+ rail.drag(-35.f,160.f,false);
+ rail.resume(false);
+ CHECK(finish(60)&&rail.selected()==1);
+ rail.step(1,false);
+ rail.advance(.02f);
+ rail.step(1,false);
+ CHECK(finish(60)&&rail.selected()==3);
+ rail.step(1,false);
+ rail.advance(.03f);
+ rail.step(-1,false);
+ CHECK(finish(60)&&rail.selected()==3);
+ rail.hold();
+ rail.drag(-30,160,true);
+ CHECK(!rail.moving()&&rail.position()==3);
+ rail.release(-30,0,.1f,160,true);
+ CHECK(!rail.moving()&&rail.position()==0);
+ rail.step(-1,true);
+ CHECK(!rail.moving()&&rail.position()==3);
+ rail.select(1,true);
+ CHECK(!rail.moving()&&rail.position()==1);
+ rail.hold();
+ rail.drag(std::numeric_limits<float>::quiet_NaN(),150,false);
+ rail.release(9,1,.01f,150,false);
+ CHECK(finish(60)&&rail.position()==1);
+ for(int i=0;i<1000;++i){
+   rail.step(1,false);
+   CHECK(finish(60)&&rail.selected()==(i+2)%4);
  }
  std::cout << "All core checks passed\n";
 }

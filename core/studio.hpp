@@ -54,6 +54,42 @@ inline std::string serialize(Program const& p){
  if(p.bar)s+="bar "+p.stat+" "+std::to_string(p.maximum)+"\n";else s+="bar off\n";
  return s+"on "+(p.onReset?"reset":"manual");
 }
+// Design and Logic edit one directive in the active Code buffer. Keep comments,
+// line endings and unrelated commands intact, including hand-authored labels.
+inline std::string editCommand(std::string source, std::string_view op, std::string_view arg) {
+    const bool addLabel = op == "label" && !arg.empty();
+    std::size_t match = std::string::npos, length = 0;
+    for (std::size_t pos = 0; !addLabel && pos < source.size();) {
+        const auto end = source.find('\n', pos);
+        const auto stop = end == std::string::npos ? source.size() : end;
+        const auto line = std::string_view(source).substr(pos, stop - pos);
+        const auto start = line.find_first_not_of(" \t\r");
+        if (start != line.npos && line.substr(start, op.size()) == op &&
+            start + op.size() < line.size() && line[start + op.size()] == ' ') {
+            if (arg.empty()) {
+                match = pos;
+                length = stop - pos + (end != std::string::npos);
+            } else {
+                match = pos + start;
+                length = line.find_last_not_of(" \t\r") - start + 1;
+            }
+        }
+        pos = stop + 1;
+    }
+    if (arg.empty()) {
+        if (match != std::string::npos) source.erase(match, length);
+        return source;
+    }
+    const std::string command = std::string(op) + " " + std::string(arg);
+    if (match != std::string::npos) return source.replace(match, length, command);
+    const auto newline = source.find("\r\n") != std::string::npos ? "\r\n" : "\n";
+    const bool trailing = source.ends_with('\n');
+    if (!source.empty() && !trailing) source += newline;
+    source += command;
+    if (trailing) source += newline;
+    return source;
+}
+
 inline std::string fileKey(int i,std::string_view field){return "studio-"+std::to_string(std::clamp(i,0,slots-1))+"-"+std::string(field);}
 inline std::string defaultName(int i){return "Script "+std::to_string(i+1)+".hui";}
 inline bool validName(std::string_view v){return !trim(v).empty()&&v.size()<=30&&std::all_of(v.begin(),v.end(),[](unsigned char c){return (c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c==' '||c=='-'||c=='_'||c=='.';})&&v!="."&&v!="..";}

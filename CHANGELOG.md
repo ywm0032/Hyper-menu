@@ -64,3 +64,12 @@
 ### v1.0 reference fidelity
 - Official Lucide icons, darker scrim, rounded ambient glow and clearer text spacing.
 - Reuse carousel card nodes on swipe completion, with cyclic identity tests.
+
+### v1.0 dashboard and interaction update
+
+- Aligned the dashboard columns, navigation, profile, changelog and Studio row with the approved landscape reference.
+- Consolidated flat rounded surfaces and the soft edge glow. The package includes 29 official Lucide icons.
+- Made carousel motion interruptible. Four reusable cards support continuous drags, rapid reversals and instant selection with Reduced Motion.
+- Added PNG chunk bounds checks and guarded against stale picker results. Replacing an avatar releases the old managed texture.
+- Design and Logic preserve comments in Code. Logic can change the progress statistic and goal. Renaming has a dedicated view.
+- The community catalogue remains scheduled for v1.50.

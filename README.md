@@ -1,55 +1,36 @@
-# Hyper Menu — v1.00 interface development
-Free distribution, private source. Geode 6.0.0 / GD 2.2091, Windows and Android64. Version display v1.00; package version v1.0.0 (semantic versioning).
+# Hyper Menu v1.0
 
-## Native UI
-The former GD-style Popup has been replaced with a custom Cocos layer, translucent charcoal rounded panels, custom drawn icons, system sans-serif typography (Segoe UI on Windows, sans-serif on Android), a short entry transition, and no GD bitmap fonts or default popup skins. Navigation: Home, Cheats, Catalogue, Formatting, Studio, Changelog and Settings. Home features two arrow/swipe carousels with partially visible next cards; favourite and toggle controls are saved locally. Tapping a cheat opens its details; holding its toggle opens the same page. The orb is drawn from layered colours and appears in the main menu, pause and editor UI. Drag then release to snap to a screen edge, tap to open; per-context coordinates are stored. Orb size applies on re-entering a context. Orb lock and reduced motion persist. The plus/minus control expands the panel within the game viewport.
+A free Geometry Dash mod for Geode 6.0.0 and GD 2.2091 on Android64 and Windows. Source and development builds stay private. The game displays **v1.0** and the package uses **v1.0.0**.
 
-Native features retained: retry HUD, compact HUD, diagnostic FPS display and reduced motion. Retry values count observed resets, not authoritative all-time attempts. Native formatting offers two retry presets. Catalogue entries are built-in examples, not online downloads. Studio has four navigation views only, not an editor or scripting engine.
+The **Community Cheat and Extension Catalogue** is scheduled for **v1.50**. The v1.0 Catalogue tab shows the release plan and links to local creation in Hyper Studio. It cannot fetch or install community items.
 
-## Browser prototype
-Open preview/index.html alongside preview/extensions.js. It retains the richer browser-only profile image/name customization, settings, swipe cards, long-press, labels/event simulation and validated local JSON extension drafts. It is not the native UI. No login required.
+## Native dashboard
 
-## Pending
-Native device compilation and touch/font validation, full native avatar import, true all-time attempt count, FPS bypass and speed control, full native UI designer, Lua/HyperScript sandbox, event/format/UI extension API, editable logic graphs, custom cheats, online catalogue and moderation, and performance measurements. No Auto Wave or unrestricted native memory access. No public release until Windows and Android builds and device tests pass.
-  
-## Tests
-Run the existing C++ and JavaScript core tests, then GitHub Actions for both targets. See docs/RELEASE.md for release process. 
+Tap the H orb on the main menu, pause screen or editor. Drag to reposition it. Appearance remembers the compact or fullscreen menu, accent, glow, Reduced Motion and orb settings. Orb positions are saved separately for each game screen.
 
-## v1.00 polish revision
-Compact default panel (80% viewport fit), expanded 96.5%, layered purple outlines, centred carousels, star favourites for tools and community items, local preset application and theme colour selection. Total attempts reads GD stat 2; it is not modified. Orb uses screen coordinates, saves interrupted drags, and edge snapping defaults off. Orb size, colour, glow and reset apply on next screen entry. No real blur, remote catalogue or full Studio runtime yet. FPS display is diagnostic, not bypass; speed remains inactive. New source requires native build/device verification.
+- The profile uses the signed-in GD account, then the local player name, with Guest as the fallback. Tap the avatar to choose a local PNG up to 2 MB and 1024 px per dimension. Appearance can reset the picture.
+- Swipe Popular Cheats, tap a neighbour or arrow, or select a dot. You can drag across multiple cards, reverse a snap or leave the page while cards are moving. Star and switch actions affect the centred utility. Tap a card or hold its switch for details.
+- The four built-in utilities are Attempt HUD, Compact HUD, FPS display and Reduced Motion. The retry HUD counts observed resets. The FPS display uses Cocos diagnostics. The mod does not change game speed or bypass FPS limits.
+- Reduced Motion skips the opening, page and closing transitions and makes carousel selection immediate on release. The screen glow has a separate switch.
 
-### Native profile and catalogue controls
-PNG import via Geode's native file picker, local-only copied image, maximum 2 MB and 1024 px per dimension, reset from Appearance. The header is validated before Cocos decoding; native picker/device behavior remains untested. Catalogue offers All/Cheats/Extensions tabs; entries are local presets only. Applying copies settings and does not install executable extensions.
+The dashboard uses cached translucent black surfaces, solid controls and an aspect-aware rounded screen glow. Lucide SVGs are rasterised at build time from lucide-static 0.468.0. The package includes the icon licence, Inter and Roboto Mono licences. International names use the system font with a solid colour fallback. The interface works offline.
 
-## v1.00 Hyper Studio
-The native Studio now supports local .hui script files (8 slots), multiline source editing, file search, favourites, renaming, deletion confirmation, starter reset, validation, local export and a HUD preview/apply action. Design and Logic use the same bounded HyperScript program as Code. Syntax: `label Attempts: {attempts}`, `panel on`, `color #c5a8ff`, `size 12`, `bar attempts 100`, `on reset` or `on manual`. Up to four labels, 64 lines, 2048 bytes. Only numeric stat formatting and UI rendering are permitted; arbitrary Lua/native execution, network access, file access from scripts and game-physics changes are not implemented. Code font is generated at build time from licensed Roboto Mono. The current editor has a fixed starter line-number gutter, not synchronized to scroll. Native IME and rendering need real-device QA. Public catalogue, full freeform visual designer, custom events/variables API, FPS bypass and speed modification remain pending. See docs/HYPERSCRIPT.md.
+## Hyper Studio
 
-## Catalogue release policy
-Community cheats and extensions are reserved for v1.50 (not v2.00). v1.00 retains the Catalogue navigation icon, but shows only a coming-soon screen. Native community listing, apply and favourite actions are disabled; local Studio creation, export and HUD application, built-in cheats and their favourites remain available. The browser preview also hides catalogue items and import controls. Existing community-related stored preferences are retained for compatibility but not exposed through the Catalogue.
+Design, Logic and Code edit the same local `.hui` file. Design controls labels, colour, size, panel and progress bar visibility. Logic controls refresh events, the statistic to track and the progress goal. Visual changes preserve unrelated source lines and comments. An edit that would invalidate the file is rejected.
 
-## v1.0 visual refinement
-Native rendering now uses generated Gaussian-blurred alpha textures for the panel and selected cards, plus continuous radial orb shading and a separate soft halo. It uses cached sprites rather than repeated outlined geometry or runtime framebuffer blur. `tools/build_ui_assets.py` generates the original antialiased icon set and texture resources on both CI build targets; all assets are packaged. Navigation, arrows, favourite stars, Studio toolbar, detail rows and branding have been refined. Default compact size, colour preferences, local scripts, orb behaviour, and Catalogue v1.50 release gate remain. Version package remains v1.0.0 (display v1.0). Native build and visual/device QA are required for this revision.
+Code autosaves drafts. Use Check to validate, Run to preview, and Apply HUD to install a local snapshot. Disable restores the standard HUD. Up to eight files support search, favourites, renaming, deletion and local export. See [HyperScript](docs/HYPERSCRIPT.md) for limits and commands.
 
-## v1.0 approved home redesign
-Native home now uses the exact original logo.png copied at build time, local GD username with guest fallback, customizable PNG avatar, compact changelog, clipped long carousel cards with short swipe/arrow animations, matte gradient panels and round toggle textures. The home FPS/speed/attempt shortcut list was replaced by the requested changelog; diagnostic FPS is still available in Cheats. Catalogue remains locked until v1.50. The changelog reports four built-in utilities, not the mockup's illustrative 12. No external account login or network request is required. Visual and touch testing in-game is still required.
+## Development and testing
 
-## v1.0 in-game visual repair
-The previous device screenshot showed a blank Popular Cheats rail despite passing builds. This revision removes the stencil-based CCClippingNode path entirely. It uses bounded long centre cards and pre-cropped, independently rendered neighbour previews, with arrow/swipe/dot selection and a short bounded slide-in (not a continuous finger-following scroll). Card, star and toggle actions remain local. The UI now uses bundled Inter bitmap regular/semibold fonts for ASCII text, with native font fallback for international names, matte gradients, consistent button textures, reduced Gaussian glow, and grouped changelog. The original mod logo remains byte-identical. CI validates geometry, PNG/font references and logo identity. In-game appearance and touch behaviour remain unverified until device testing. Catalogue remains locked until v1.50; no version bump.
+The [build workflow](.github/workflows/build.yml) tests the core, generates and validates assets, compiles both native targets and combines them into a private Geode development package. To run the standalone checks locally, use a C++20 compiler and Node.
 
-## v1.0 shape and typography polish
-Based on the actual in-game screenshot, bitmap text now scales against measured line height rather than raw atlas pixels. Added proportion-specific rounded button assets, true circular indicators, a matte shell with larger corner radius, a document icon, adjusted carousel proportions and nonreflective directional tonal shading. Profile, original logo, local utilities and Catalogue gate retained. The new build still needs actual in-game review; no image mockup substituted for source changes.
+```sh
+g++ -std=c++20 -Wall -Wextra -Wpedantic -Werror -Icore tests/core.cpp -o /tmp/hyper-test
+/tmp/hyper-test
+node --test tests/extensions.test.cjs
+```
 
-## v1.0 branding and motion
-Updated the original H lettermark to a cleaner slanted shape with a restrained violet gradient. The package logo is the committed PNG and the UI asset generator copies it byte-for-byte; the editable design is in assets/hyper-logo.svg. The carousel now tracks horizontal drags with bounded elastic movement, accepts distance or quick flick gestures, settles on cancellation, and transitions with a short outgoing fade and incoming eased slide/fade. Menu labels fade in from zero opacity on opening and page changes; ordinary setting toggles do not replay the whole page. Reduced Motion skips these effects. Side previews remain stencil-free and stationary while the centre card transitions. Core gesture math tests added; native in-game motion requires device testing. Version v1.0, Catalogue v1.50 unchanged.
+The CMake option `HYPER_CORE_ONLY` also builds the standalone C++ tests. A native build needs the Geode SDK and the workflow's font, Lucide and UI generation steps. The older browser prototype in `preview/` is separate from the native mod.
 
-## v1.0 fullscreen dashboard
-Fullscreen is now the default, with a remembered compact-mode option. The independent viewport background and four soft edge textures cover the entire game screen; inner content uses an aspect-aware layout with gutters. Home has separated profile/navigation/changelog and welcome/Popular Cheats/Studio areas. Long rounded cards retain previous/next previews, dots, favourites and switches. The incoming and outgoing centre cards overlap in a 260 ms eased slide/crossfade, with small bounded side-preview motion and drag cancellation. This remains a stencil-free bounded carousel, not a continuously clipped full-width scrolling track. Reduced Motion skips transition animations. Existing local utilities and Catalogue v1.50 gate remain unchanged. Native build and visual device testing required.
-
-## v1.0 glow, corner and motion repair
-The fullscreen edge glow now uses two Gaussian-convolved emission masks (bright core and wide light spill) with additive blending; this is cached UI bloom, not full-scene live bloom. The menu opens around its centre using a 300 ms scale/fade pop with a small overshoot. The rail uses a continuous track of complete rounded cards, rectangular GL scissor clipping with prior state restored, direct finger displacement and distance-based easing. Only the rail is recycled after snapping, not the whole page; no outgoing/incoming crossfade. Rounded panels, buttons and cards use nine-slice rendering to preserve their corner proportions. Reduced Motion and glow settings are retained. Windows/Android rendering, clipping and performance must be verified in-game. No version bump; Catalogue v1.50 unchanged.
-
-## v1.0 approved flat floating dashboard
-The native interface follows the approved reference: separate profile, navigation and changelog panels, wide welcome/Popular Cheats/Studio column, and a floating vertical icon rail. Rounded dark translucent panels and solid purple controls replace gradient interiors. The packaged H logo and local welcome username retain their gradients (non-ASCII usernames use a solid-colour fallback). A single rounded ambient mask chosen for screen aspect ratio replaces overlapping edge strips; no foreground blur or per-button glow. Carousel uses the existing continuous scissor-clipped track, with centre selection colour interpolated during movement. Opening popup and text reveal retained; animated closing added. Fullscreen/compact and Reduced Motion remain, as does the v1.50 Catalogue gate. Only Hyper Menu's own orb is hidden when its panel is open. No new cheats are implied by illustrative reference cards. Visual/device QA still required.
-
-## v1.0 reference fidelity and motion polish
-Official Lucide static SVGs (pinned 0.468.0, build-only) replace the hand-drawn icons. The bundled supersampled PNGs and license work offline at runtime. A normal alpha-blended dark scrim and wider rounded ambient falloff approximate the approved screenshot, with no foreground blur. Flat panels, purple highlights, logo and welcome name gradient, layout, and local features remain. Text spacing and title sizes are refined. The carousel retains eight reusable cards instead of rebuilding at each snap; regression tests check wrap-around identity for every selection. Popup/fade actions and Reduced Motion remain. Visual matching and animation smoothness require in-game QA; the screenshot is a reference, not a pixel-identical rendering. Catalogue v1.50 and version unchanged.
+Before release, test the orb, account and PNG picker, Studio keyboard and preview, HUD resets, swipe interruptions and Reduced Motion in-game on both platforms. See [release checks](docs/RELEASE.md) and the [changelog](CHANGELOG.md).

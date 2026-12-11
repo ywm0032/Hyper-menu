@@ -1,49 +1,66 @@
-from pathlib import Path
-from PIL import Image
+"""Validate exactly what will ship with the private native package."""
 import json
 import re
-root=Path(__file__).resolve().parents[1]
-files=json.loads((root/"mod.json").read_text())["resources"]["files"]
-assert len(files)==len(set(files))
+from pathlib import Path
+
+from PIL import Image
+
+root = Path(__file__).resolve().parents[1]
+out = root / "resources"
+manifest = json.loads((root / "mod.json").read_text(encoding="utf-8"))
+files = manifest["resources"]["files"]
+assert len(files) == len(set(files))
+source = (root / "src/main.cpp").read_text(encoding="utf-8")
+required = set(re.findall(r'"([^"]+\.(?:png|fnt))"_spr', source))
+for name in list(required):
+    if name.endswith(".fnt"):
+        font = (out / name).read_text(encoding="utf-8")
+        pages = re.findall(r'page id=\d+ file="([^"]+)"', font)
+        assert pages and len(re.findall(r"^char id=", font, re.M)) == 95, name
+        required.update(pages)
+for name in ("Lucide-LICENSE.txt", "RobotoMono-OFL.txt", "Inter-OFL.txt"):
+    required.add(name)
+    assert (out / name).stat().st_size > 500
+expected = {"resources/" + name for name in required}
+assert expected == set(files), expected.symmetric_difference(files)
 for path in files:
-    p=root/path
-    assert p.is_file(),path
-    if p.suffix==".png":
+    p = root / path
+    assert p.is_file(), path
+    if p.suffix == ".png":
         with Image.open(p) as im:
             im.verify()
-source=(root/"src/main.cpp").read_text()
-for name in re.findall(r'"(hm-[^"]+\.(?:png|fnt))"_spr',source):
-    assert "resources/"+name in files,name
-assert "CCClippingNode::create" not in source
-assert (root/"resources/hm-brand.png").read_bytes()==(root/"logo.png").read_bytes()
-for name in ["hm-feature","hm-peek-left","hm-peek-right","hm-ui-regular","hm-ui-bold"]:
-    with Image.open(root/"resources"/(name+".png")) as im:
-        assert im.getchannel("A").getextrema()[1]>0,name
-print("UI textures, fonts, resource paths and stencil-free rendering checks passed")
+assert (out / "hm-brand.png").read_bytes() == (root / "logo.png").read_bytes()
+assert "CCClippingNode::create" not in source and "RailViewport" in source
 
-# Check genuine transparent corners and a continuous glow falloff.
-with Image.open(root/"resources/hm-feature.png") as im:
-    a=im.getchannel("A")
-    assert a.getpixel((0,0))==0 and a.getpixel((im.width//2,im.height//2))==255
-with Image.open(root/"resources/hm-edge-top.png") as im:
-    a=im.getchannel("A");x=im.width//2
-    assert a.getpixel((x,0))>180 and a.getpixel((x,im.height-1))==0
-    assert len(set(a.getpixel((x,y)) for y in range(im.height)))>24
-assert "RailViewport" in source and "roundedAsset" in source
+# All surfaces are single-colour nine-slices, including the selected controls.
+for name in ("panel", "shell", "button", "accent", "feature", "avatar-frame", "switch-on", "switch-off", "dot"):
+    with Image.open(out / f"hm-{name}.png") as im:
+        w, h = im.size
+        interior = im.crop((w // 4, h // 4, 3 * w // 4, 3 * h // 4))
+        assert len(interior.getcolors()) == 1, name
+        assert im.getpixel((0, 0))[3] == 0, name
+        if name in ("panel", "shell"):
+            r, g, b, a = im.getpixel((w // 2, h // 2))
+            assert max(r, g, b) <= 24 and 170 < a < 240, name
 
-# Approved surfaces use a constant interior fill; only edge ambient varies.
-for name in ["profile","log","rail","studio","welcome","button","button-active","square-active","feature","float-nav"]:
-    with Image.open(root/"resources"/("hm-"+name+".png")) as im:
-        assert im.getpixel((im.width//2,im.height//3))==im.getpixel((im.width//2,im.height*2//3)),name
-        assert im.getchannel("A").getpixel((0,0))==0,name
-for name in ["ambient","ambient-wide","ambient-narrow"]:
-    with Image.open(root/"resources"/("hm-"+name+".png")) as im:
-        a=im.getchannel("A")
-        assert a.getpixel((im.width//2,0))>80 and a.getpixel((im.width//2,im.height//2))==0,name
-        assert len(set(a.getpixel((im.width//2,y)) for y in range(im.height)))>24,name
+# No one-pixel rim, transparent centre, rounded luminous corners at every ratio.
+for name in ("ambient", "ambient-wide", "ambient-narrow"):
+    with Image.open(out / f"hm-{name}.png") as im:
+        a = im.getchannel("A")
+        w, h = im.size
+        assert a.getpixel((w // 2, h // 2)) == 0, name
+        assert a.getpixel((0, 0)) > a.getpixel((0, h // 2)) > 125, name
+        assert a.getpixel((0, 0)) == a.getpixel((w - 1, 0)), name
+        for row in ([a.getpixel((w // 2, y)) for y in range(h // 2)],
+                    [a.getpixel((x, h // 2)) for x in range(w // 2)]):
+            assert len(set(row)) > 24 and row[-1] == 0, name
+            assert max(abs(b - c) for b, c in zip(row, row[1:])) <= 8, name
 
-for name in ["home","bolt","bag","type","code","calendar","settings","design","logic","document","flame","star"]:
-    with Image.open(root/"resources"/("hm-"+name+".png")) as im:
-        assert im.size==(144,144),name
-        assert im.getchannel("A").getextrema()==(0,255),name
-assert "rebaseRail" in source
+# Check the whole Lucide set and detect an icon missing from the package.
+icons = json.loads((root / "tools" / "lucide.json").read_text(encoding="utf-8"))
+for name in icons:
+    assert f"hm-{name}.png" in required, name
+    with Image.open(out / f"hm-{name}.png") as im:
+        assert im.size == (144, 144), name
+        assert im.getchannel("A").getextrema() == (0, 255), name
+print(f"Verified {len(files)} resources, including {len(icons)} Lucide icons")

@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstddef>
+#include "rail_motion.hpp"
 namespace hypermenu {
 struct UiPoint{float x,y;};
 inline UiPoint clampOrb(UiPoint p,float w,float h,float margin){
@@ -17,70 +18,64 @@ inline UiPoint finishOrb(UiPoint p,float w,float h,float margin,bool snap){
 inline float panelScale(float screenW,float screenH,float w,float h,bool expanded){
     return std::min(screenW/w,screenH/h)*(expanded?.965f:.80f);
 }
+inline constexpr std::size_t maxAvatarBytes = 2u * 1024u * 1024u;
 template<class Bytes>bool validAvatarPng(Bytes const& data){
-    if(data.size()<33||data.size()>2u*1024u*1024u)return false;
+    if(data.size()<58||data.size()>maxAvatarBytes)return false;
     constexpr unsigned char sig[]={137,80,78,71,13,10,26,10};
     auto byte=[&](std::size_t i){return static_cast<unsigned char>(data[i]);};
     for(std::size_t i=0;i<8;++i)if(byte(i)!=sig[i])return false;
     auto u32=[&](std::size_t i){return (std::uint32_t(byte(i))<<24)|(std::uint32_t(byte(i+1))<<16)|(std::uint32_t(byte(i+2))<<8)|std::uint32_t(byte(i+3));};
     if(u32(8)!=13||byte(12)!='I'||byte(13)!='H'||byte(14)!='D'||byte(15)!='R')return false;
-    auto w=u32(16),h=u32(20);return w>0&&h>0&&w<=1024&&h<=1024;
+    const auto w=u32(16),h=u32(20);
+    if(!w||!h||w>1024||h>1024||byte(26)||byte(27)||byte(28)>1)return false;
+    // Check chunk boundaries before sending a local file to the game decoder.
+    bool imageData=false;
+    for(std::size_t i=33; i+12<=data.size();){
+        const auto length=u32(i);
+        if(length>data.size()-i-12)return false;
+        const auto tag=u32(i+4);
+        if(tag==0x49444154u && length>0)imageData=true; // IDAT
+        if(tag==0x49454e44u)return imageData && length==0; // IEND
+        i+=12+length;
+    }
+    return false;
 }
 
-// Geometry shared with the native home renderer.
-struct HomeLayout {float left,leftWidth,right,rightWidth,railBottom,railTop,cardWidth,cardHeight,bottom;};
-inline HomeLayout homeLayout(float w,float h){
-    constexpr float left=18, gap=8;
-    float lw=std::clamp(w*.26f,102.f,160.f),right=left+lw+gap,rw=w-right-7;
-    float rb=82.f,rt=h-79.f;
-    return {left,lw,right,rw,rb,rt,rw*.56f,43.f,17.f};
+// Native home coordinates, in a 245-point landscape viewport. At 16:9
+// these land on the reference gutters. Wider phones expand both columns.
+inline float fullscreenWidth(float w, float h) {
+    return std::clamp(w / std::max(1.f, h) * 245.f, 440.f, 720.f);
+}
+inline float dashboardWidth(float full) { return full - 42.f; }
+
+struct HomeLayout {
+    float left, leftWidth, right, rightWidth, railBottom, railTop, bottom, top;
+    float profileBottom, menuTop, menuBottom, logTop, welcomeBottom, studioTop;
+};
+
+inline HomeLayout homeLayout(float w, float h) {
+    const float left = 22.5f, gap = 6.5f, top = h - 36.5f;
+    const float lw = std::clamp(w * .265f, 105.5f, 160.f);
+    const float right = left + lw + gap;
+    return {left, lw, right, w - right - 12.f, top - 122.f, top - 39.5f, 21.f, top,
+            top - 38.f, top - 44.f, top - 99.f, top - 105.f, top - 33.f, top - 129.f};
 }
 
-struct CarouselGeometry{float leftX,centerX,rightX,peekWidth,cardWidth,cardY,cardHeight;};
-inline CarouselGeometry carouselGeometry(float x,float w,float bottom){
-    const float margin=6.f,gap=8.f,card=w*.56f,peek=(w-2*margin-2*gap-card)/2;
-    return {x+margin,x+margin+peek+gap,x+w-margin-peek,peek,card,bottom+11.f,43.f};
+struct CarouselGeometry {
+    float leftX, centerX, rightX, leftPeek, rightPeek, cardWidth, cardY, cardHeight;
+};
+inline float railStep(float width) { return width + 5.5f; }
+inline CarouselGeometry carouselGeometry(float x, float w, float bottom) {
+    const float margin = .6f, card = w * .572f;
+    // Leave four extra points of the next card visible, as on the dashboard.
+    const float center = x + (w - card) * .5f - 4.f;
+    const float next = center + railStep(card);
+    const float previousEnd = center - railStep(card) + card;
+    return {x + margin, center, next, previousEnd - x - margin,
+            x + w - margin - next, card, bottom + 13.5f, 43.5f};
 }
 
-// Use measured line height; stable across density-scaled bitmap font metrics.
-inline float fontScale(float requested,float measuredLineHeight){
-    return requested*1.10f/std::max(1.f,measuredLineHeight);
-}
-
-inline int wrapRail(int n,int count){return count>0?((n%count)+count)%count:0;}
-inline int railDirection(int from,int to,int count){
-    if(count<=1)return 0;
-    int delta=wrapRail(to-from,count);
-    return delta==0?0:delta<=count/2?1:-1;
-}
-inline float railDrag(float dx,float limit){
-    if(!std::isfinite(dx)||limit<=0)return 0.f;
-    return limit*std::tanh(dx/limit);
-}
-inline int swipeDirection(float dx,float dy,float seconds){
-    if(!std::isfinite(dx)||!std::isfinite(dy)||std::abs(dx)<=std::abs(dy)*1.2f)return 0;
-    const float speed=std::abs(dx)/std::max(.03f,seconds);
-    if(std::abs(dx)<24.f&&(std::abs(dx)<10.f||speed<180.f))return 0;
-    return dx<0?1:-1;
-}
-
-inline float fullscreenWidth(float w,float h){
-    return std::clamp(w/std::max(1.f,h)*245.f,440.f,720.f);
-}
-
-inline float railStep(float width){return width+8.f;}
-inline float trackDrag(float dx,float step){
-    if(!std::isfinite(dx)||step<=0)return 0.f;
-    return std::clamp(dx,-step,step);
-}
-inline float settleDuration(float remaining,float step){
-    return std::clamp(.14f+.17f*std::abs(remaining)/std::max(1.f,step),.14f,.38f);
-}
-
-inline float dashboardWidth(float full){return full-42.f;}
-
-inline int signedRailDelta(int from,int to,int count){
-    int d=wrapRail(to-from,count);
-    return d<=count/2?d:d-count;
+inline float fontScale(float requested, float measuredLineHeight) {
+    return requested * 1.10f / std::max(1.f, measuredLineHeight);
 }
 }

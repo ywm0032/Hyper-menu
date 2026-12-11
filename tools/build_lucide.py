@@ -1,4 +1,5 @@
 """Rasterize official Lucide SVG outlines to cached transparent PNGs."""
+import json
 from pathlib import Path
 from PIL import Image, ImageDraw
 from svgpathtools import svg2paths2
@@ -6,7 +7,7 @@ from shutil import copyfile
 root=Path(__file__).resolve().parents[1]
 package=root/"tools"/"icon-deps"/"node_modules"/"lucide-static"
 out=root/"resources"
-mapping={"home":"house","bolt":"zap","bag":"shopping-bag","type":"type","code":"code-xml","calendar":"calendar-days","settings":"settings","gauge":"gauge","layers":"layers","speed":"chevrons-right","expand":"maximize","close":"x","left":"chevron-left","right":"chevron-right","edit":"pencil","check":"check","play":"play","save":"save","download":"download","reset":"rotate-ccw","plus":"plus","trash":"trash-2","search":"search","star":"star","star-fill":"star","flame":"flame","design":"grid-2x2","logic":"workflow","document":"file-text"}
+mapping = json.loads((root / "tools" / "lucide.json").read_text(encoding="utf-8"))
 S=12
 for key, name in mapping.items():
     src=package/"icons"/(name+".svg")
@@ -28,7 +29,7 @@ for key, name in mapping.items():
                     z=seg.point(i/32)
                     points.append((round(z.real*S),round(z.imag*S)))
             if not points: continue
-            if key=="star-fill": d.polygon(points,fill=color)
+            if key in ("star-fill", "flame"): d.polygon(points,fill=color)
             d.line(points,fill=color,width=sw,joint="curve")
             r=sw/2
             for x,y in points:

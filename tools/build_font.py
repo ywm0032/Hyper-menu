@@ -26,9 +26,9 @@ atlas.save(out / "studio-mono.png")
 (out / "studio-mono.fnt").write_text("\n".join(rows)+"\n", encoding="utf-8")
 
 
-# Inter regular and semibold, baked into independent proportional atlases.
+# Inter regular and bold, baked into independent proportional atlases.
 # UI source strings outside the ASCII set use the native system font.
-for name,weight in [("hm-ui-regular",400),("hm-ui-bold",650)]:
+for name,weight in [("hm-ui-regular",400),("hm-ui-bold",700)]:
     f=ImageFont.truetype(str(root / "tools" / "assets" / "Inter.ttf"),32)
     axes=f.get_variation_axes()
     values=[]
