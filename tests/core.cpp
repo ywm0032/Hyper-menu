@@ -90,5 +90,13 @@ int main(){
  CHECK(hypermenu::settleDuration(0,188)==.14f);
  CHECK(hypermenu::settleDuration(188,188)>.30f);
  CHECK(hypermenu::settleDuration(1000,188)<=.38f);
+ for(int from=0;from<4;++from)for(int to=0;to<4;++to){
+   int d=hypermenu::signedRailDelta(from,to,4);
+   CHECK(std::abs(d)<=2);
+   for(int j=0;j<8;++j){
+     int old=hypermenu::wrapRail(j+d,8);
+     CHECK(hypermenu::wrapRail(from+old-3,4)==hypermenu::wrapRail(to+j-3,4));
+   }
+ }
  std::cout << "All core checks passed\n";
 }

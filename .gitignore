@@ -74,3 +74,5 @@ Testing/
 *.so
 *.o
 .env
+
+/tools/icon-deps/

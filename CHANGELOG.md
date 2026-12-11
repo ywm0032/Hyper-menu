@@ -60,3 +60,7 @@
 - Floating right navigation, separated translucent black panels, solid purple controls, gradient welcome username.
 - Rounded ambient screen glow without a bright perimeter stroke, no control glow or foreground blur.
 - Continuous swipes with selection colour interpolation, popup/text reveal and animated closing.
+
+### v1.0 reference fidelity
+- Official Lucide icons, darker scrim, rounded ambient glow and clearer text spacing.
+- Reuse carousel card nodes on swipe completion, with cyclic identity tests.

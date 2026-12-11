@@ -41,3 +41,9 @@ for name in ["ambient","ambient-wide","ambient-narrow"]:
         a=im.getchannel("A")
         assert a.getpixel((im.width//2,0))>80 and a.getpixel((im.width//2,im.height//2))==0,name
         assert len(set(a.getpixel((im.width//2,y)) for y in range(im.height)))>24,name
+
+for name in ["home","bolt","bag","type","code","calendar","settings","design","logic","document","flame","star"]:
+    with Image.open(root/"resources"/("hm-"+name+".png")) as im:
+        assert im.size==(144,144),name
+        assert im.getchannel("A").getextrema()==(0,255),name
+assert "rebaseRail" in source

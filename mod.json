@@ -86,7 +86,9 @@
       "resources/hm-float-nav.png",
       "resources/hm-ambient.png",
       "resources/hm-ambient-wide.png",
-      "resources/hm-ambient-narrow.png"
+      "resources/hm-ambient-narrow.png",
+      "resources/hm-dim.png",
+      "resources/Lucide-LICENSE.txt"
     ]
   }
 }

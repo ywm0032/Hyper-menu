@@ -44,7 +44,7 @@ inline CarouselGeometry carouselGeometry(float x,float w,float bottom){
 
 // Use measured line height; stable across density-scaled bitmap font metrics.
 inline float fontScale(float requested,float measuredLineHeight){
-    return requested*1.20f/std::max(1.f,measuredLineHeight);
+    return requested*1.10f/std::max(1.f,measuredLineHeight);
 }
 
 inline int wrapRail(int n,int count){return count>0?((n%count)+count)%count:0;}
@@ -78,4 +78,9 @@ inline float settleDuration(float remaining,float step){
 }
 
 inline float dashboardWidth(float full){return full-42.f;}
+
+inline int signedRailDelta(int from,int to,int count){
+    int d=wrapRail(to-from,count);
+    return d<=count/2?d:d-count;
+}
 }

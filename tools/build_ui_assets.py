@@ -255,20 +255,30 @@ from math import sqrt,exp
 def ambient(name,w,h):
     image=Image.new("RGBA",(w,h))
     p=image.load()
-    radius=h*.085
+    radius=h*.11
     for y in range(h):
         for x in range(w):
             # Distance to a rounded rectangle, not four overlapping straight strips.
             qx=abs(x-(w-1)/2)-(w/2-radius-2)
             qy=abs(y-(h-1)/2)-(h/2-radius-2)
             d=sqrt(max(qx,0)**2+max(qy,0)**2)+min(max(qx,qy),0)-radius
-            spill=exp(-.5*(max(0,-d)/(h*.052))**2)
+            spill=exp(-.5*(max(0,-d)/(h*.066))**2)
             # Slightly more ambience at corners and the bottom, without a bright rim.
             corner=min(1,(abs(x-(w-1)/2)/(w/2))**5)
-            intensity=.58+.20*corner+.10*y/max(1,h-1)
+            intensity=.34+.32*corner+.26*(y/max(1,h-1))**2
             alpha=round(255*spill*intensity)
             p[x,y]=(255,255,255,alpha)
     save(name,image)
 ambient("ambient",640,360)
 ambient("ambient-wide",864,360)
 ambient("ambient-narrow",520,360)
+
+# Use a sprite for the full viewport scrim, so opacity is not reset by layer cascade.
+Image.new("RGBA",(4,4),(7,6,12,255)).save(out/"hm-dim.png")
+# Solid fills with clean neutral boundaries; no panel gradients or button glow.
+for name in ("profile","log","rail","studio","welcome","nav","float-nav"):
+    flat(name,(18,17,23,241),(65,61,73,235))
+for name in ("button","medium","square"):
+    flat(name,(27,26,32,255),(62,58,69,245))
+for name in ("button-active","medium-active","square-active","icon-tile","badge"):
+    flat(name,(255,255,255,255))
