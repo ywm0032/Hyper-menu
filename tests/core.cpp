@@ -2,7 +2,7 @@
 #define hyper __int64
 #include "runtime.hpp"
 #include "ui_math.hpp"
-#include "studio.hpp"
+#include "workspace.hpp"
 #include <vector>
 #undef hyper
 #include <limits>
@@ -178,5 +178,63 @@ int main(){
    rail.step(1,false);
    CHECK(finish(60)&&rail.selected()==(i+2)%4);
  }
+ // Manual protection, per-tool opt-in, and no way to unmark an attempt in flight.
+ for(unsigned active=0;active<16;++active)for(unsigned triggers=0;triggers<16;++triggers)
+ for(bool automatic:{false,true})for(bool manual:{false,true}){
+   const hypermenu::Safety s{manual,automatic,active,triggers};
+   const bool expected=manual||(automatic&&(active&triggers)!=0);
+   CHECK(s.requested()==expected);
+   CHECK(s.protectedRun(false,false)==expected);
+   CHECK(s.protectedRun(true,false));
+   CHECK(s.protectedRun(true,true)==expected);
+ }
+ for(float w:{440.f,531.f,640.f,720.f}){
+   const auto bounds=hypermenu::compactBounds(w,245,352,196);
+   auto pos=bounds.clamp({-150,1000});
+   CHECK(pos.x==179.f&&pos.y==144.f);
+   auto saved=bounds.store(pos);
+   CHECK(saved.x==0&&saved.y==1);
+   auto restored=bounds.restore(saved);
+   CHECK(restored.x==pos.x&&restored.y==pos.y);
+   restored=bounds.restore({.5f,.5f});
+   CHECK(restored.x==w/2&&restored.y==122.5f);
+   for(bool mobile:{false,true})for(bool focused:{false,true}){
+     auto l=hypermenu::studio::layout(w,mobile,focused);
+     CHECK(l.editorWidth>204&&l.centre>=l.filesX+l.filesWidth);
+     CHECK(l.centre+l.editorWidth<=l.side+.001f);
+     CHECK(l.side+l.sideWidth<=w-9);
+     CHECK((l.filesWidth==0)==focused);
+     CHECK(l.top>l.bottom+140);
+   }
+ }
+ const auto small=hypermenu::compactBounds(320,160,352,196);
+ CHECK(small.restore({0,0}).x==160&&small.restore({1,1}).y==80);
+ namespace st=hypermenu::studio;
+ using Ink=st::Ink;
+ const std::string sample="# test\nlabel Count {resets}\nsize 12\ncustom item";
+ auto syntax=st::highlight(sample);
+ CHECK(syntax.size()==sample.size()&&syntax[1]==Ink::Comment);
+ CHECK(syntax[sample.find("label")]==Ink::Command);
+ CHECK(syntax[sample.find("Count")]==Ink::String);
+ CHECK(syntax[sample.find("resets")]==Ink::Variable);
+ CHECK(syntax[sample.find("12")]==Ink::Number);
+ CHECK(syntax[sample.find("custom")]==Ink::Invalid);
+ CHECK(st::highlight("# abc\n\n").size()==7);
+ CHECK(st::highlight("# \xc3\xa9\nsize").size()==8);
+ CHECK(st::position("# \xc3\xa9\nsize",5).line==2&&st::position("# \xc3\xa9\nsize",5).column==2);
+ st::History history;
+ history.record("a");history.record("ab");
+ CHECK(history.step("abc",false)=="ab");
+ CHECK(history.step("ab",true)=="abc");
+ CHECK(history.step("abc",false)=="ab");
+ history.record("ab");CHECK(history.future.empty());
+ for(int i=0;i<60;++i)history.record(std::to_string(i));
+ CHECK(history.past.size()==24);
+ st::Tabs tabs;
+ tabs.visit(0);tabs.visit(1);tabs.visit(1);tabs.visit(2);tabs.visit(3);
+ CHECK(tabs.open.size()==3&&tabs.open.front()==1&&tabs.open.back()==3);
+ CHECK(tabs.close(2,3)==3);
+ CHECK(tabs.close(3,3)==1);
+ CHECK(tabs.close(1,1)==0);
  std::cout << "All core checks passed\n";
 }

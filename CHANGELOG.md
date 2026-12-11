@@ -73,3 +73,11 @@
 - Added PNG chunk bounds checks and guarded against stale picker results. Replacing an avatar releases the old managed texture.
 - Design and Logic preserve comments in Code. Logic can change the progress statistic and goal. Renaming has a dedicated view.
 - The community catalogue remains scheduled for v1.50.
+
+### v1.00 Studio, Cheats and compact mode
+
+- Extended the dashboard theme to every native page and increased text resolution. The package now contains 49 official Lucide icons.
+- Added header dragging and a saved position for the compact window. Fullscreen retains fixed placement.
+- Reorganised Cheats into four utility cards with favourites, manual Safe Mode and optional per-utility Auto Safe Mode triggers.
+- Added desktop and mobile Studio layouts with editable syntax colours, scrollable line numbers, file tabs, find, undo, redo and snippets. Design, Logic and Code share the same local HyperScript files.
+- Kept package version v1.0.0 and reserved the community catalogue for v1.50.

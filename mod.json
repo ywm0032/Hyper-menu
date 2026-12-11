@@ -8,7 +8,7 @@
   "name": "Hyper Menu",
   "version": "v1.0.0",
   "developer": "Ywm03",
-  "description": "Free custom Geometry Dash utilities and Hyper Studio interface. v1.0 development build.",
+  "description": "Free custom Geometry Dash utilities and Hyper Studio interface. v1.00 development build.",
   "resources": {
     "files": [
       "resources/studio-mono.fnt",
@@ -64,7 +64,27 @@
       "resources/hm-flame.png",
       "resources/hm-design.png",
       "resources/hm-logic.png",
-      "resources/hm-document.png"
+      "resources/hm-document.png",
+      "resources/hm-folder.png",
+      "resources/hm-terminal.png",
+      "resources/hm-build.png",
+      "resources/hm-eye.png",
+      "resources/hm-file.png",
+      "resources/hm-undo.png",
+      "resources/hm-redo.png",
+      "resources/hm-back.png",
+      "resources/hm-shield.png",
+      "resources/hm-auto.png",
+      "resources/hm-bug.png",
+      "resources/hm-braces.png",
+      "resources/hm-columns.png",
+      "resources/hm-phone.png",
+      "resources/hm-monitor.png",
+      "resources/hm-more.png",
+      "resources/hm-chevron.png",
+      "resources/hm-move.png",
+      "resources/hm-palette.png",
+      "resources/hm-power.png"
     ]
   }
 }

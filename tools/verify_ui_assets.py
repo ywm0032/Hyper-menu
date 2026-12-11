@@ -10,13 +10,25 @@ out = root / "resources"
 manifest = json.loads((root / "mod.json").read_text(encoding="utf-8"))
 files = manifest["resources"]["files"]
 assert len(files) == len(set(files))
-source = (root / "src/main.cpp").read_text(encoding="utf-8")
+source = "\n".join(p.read_text(encoding="utf-8") for p in (root / "src").iterdir() if p.suffix in (".cpp", ".inc", ".hpp"))
 required = set(re.findall(r'"([^"]+\.(?:png|fnt))"_spr', source))
 for name in list(required):
     if name.endswith(".fnt"):
         font = (out / name).read_text(encoding="utf-8")
         pages = re.findall(r'page id=\d+ file="([^"]+)"', font)
-        assert pages and len(re.findall(r"^char id=", font, re.M)) == 95, name
+        glyphs = re.findall(r"^char id=(\d+) x=(\d+) y=(\d+) width=(\d+) height=(\d+)", font, re.M)
+        assert len(pages) == 1 and [int(g[0]) for g in glyphs] == list(range(32, 127)), name
+        # Sampling around a glyph must never pick up a neighbouring character.
+        with Image.open(out / pages[0]) as atlas:
+            alpha = atlas.getchannel("A")
+            for values in glyphs:
+                code, x, y, w, h = map(int, values)
+                assert x >= 2 and y >= 2 and x+w+2 <= atlas.width and y+h+2 <= atlas.height, name
+                if code != 32:
+                    assert alpha.crop((x, y, x+w, y+h)).getbbox(), (name, code)
+                border = alpha.crop((x-2, y-2, x+w+2, y+h+2))
+                border.paste(0, (2, 2, w+2, h+2))
+                assert border.getbbox() is None, (name, code)
         required.update(pages)
 for name in ("Lucide-LICENSE.txt", "RobotoMono-OFL.txt", "Inter-OFL.txt"):
     required.add(name)
