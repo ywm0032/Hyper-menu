@@ -79,7 +79,7 @@ struct Project {
             if(it.link(k)==id)it.data.erase(k);
     }
     void move(int id,int by){
-        if(!find(id))return;
+        if(!by||!find(id))return;
         for(int i=0;i<int(items.size());++i)if(items[i].id==id){
             for(int j=i+by;j>=0&&j<int(items.size());j+=by)if(items[i].kind==items[j].kind){
                 std::swap(items[i],items[j]);return;
@@ -168,14 +168,19 @@ struct EventBus {
     int hud=0;
     string notice,sound;
     double until=0;
+    bool queue(Item const& e,Bag const& vars,double now){
+        if(e.kind!=Event||!e.visible()||!condition(vars,e.get("condition"))||pending.size()>=64)return false;
+        auto& c=counts[e.id];
+        if((e.n("limit")>0&&c.hits>=e.n("limit"))||now-c.last<e.n("cooldown",0,0)/1000)return false;
+        ++c.hits;c.last=now;
+        pending.push_back({e.id,now+e.n("delay",0,0,60000)/1000});
+        return true;
+    }
     void fire(Project const& doc,View name,Bag const& vars,double now,double from=0,double to=0){
         for(auto const& e:doc.items){
             if(e.kind!=Event||!e.visible()||e.get("trigger","onDeath")!=name)continue;
             if(name=="onProgressReached"&&!(from<e.n("threshold",50)&&to>=e.n("threshold",50)))continue;
-            if(!condition(vars,e.get("condition")))continue;
-            auto& c=counts[e.id];
-            if((e.n("limit")>0&&c.hits>=e.n("limit"))||now-c.last<e.n("cooldown",0,0)/1000||pending.size()>=64)continue;
-            c.hits++;c.last=now;pending.push_back({e.id,now+e.n("delay",0,0,60000)/1000});
+            queue(e,vars,now);
         }
     }
     void tick(Project const& doc,Bag& vars,double now){
@@ -191,7 +196,11 @@ struct EventBus {
                 auto value=v.plain.substr(0,512);
                 if(op=="Notify"){notice=value;until=now+2;continue;}
                 if(op=="Sound"){sound=value=="click"?"click":"notify";continue;}
-                if(op=="Switch HUD"){hud=e->link("target"+suffix);continue;}
+                if(op=="Switch HUD"){
+                    auto h=doc.find(e->link("target"+suffix));
+                    if(h&&h->kind==Hud){hud=h->id;vars.put("hyper.preset",h->title());}
+                    continue;
+                }
                 if(op=="Set variable"||op=="Add variable"){
                     auto t=doc.find(e->link("variable"+suffix));
                     if(t&&t->kind==Variable){
@@ -203,7 +212,8 @@ struct EventBus {
                 for(auto const& t:doc.items){
                     if(!t.drawable()&&t.kind!=Hud)continue;
                     auto target=e->link("target"+suffix);
-                    if(target?target!=t.id&&target!=t.link("hud"):t.link("event")!=e->id)continue;
+                    if(target?target!=t.id&&target!=t.link("hud"):t.link("event")!=e->id&&
+                       !(doc.find(t.link("hud"))&&doc.find(t.link("hud"))->link("event")==e->id))continue;
                     auto& p=state[t.id];
                     if(op=="Show"||op=="Hide")p.props.set("enabled",op=="Show");
                     else if(op=="Text")p.props.put("text",value);

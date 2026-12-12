@@ -138,7 +138,10 @@ void paintWidget(CCNode* root,hx::Item const& it,hx::Bag const& vars,hx::Pose co
 bool shouldShow(hx::Item const& it,PlayLayer* l){
     auto& events=lab.events;
     if(auto h=lab.journal.project.find(it.link("hud"));h){
-        if(!h->visible()||(events.hud&&events.hud!=h->id))return false;
+        int active=lab.autoHud?lab.autoHud:events.hud;
+        auto patch=events.state.find(h->id);
+        bool visible=patch==events.state.end()?h->visible():patch->second.props.yes("enabled",h->visible());
+        if(!visible||(active&&active!=h->id))return false;
         if(!hx::condition(lab.vars,h->get("condition")))return false;
     }
     auto v=it.get("visibility","Always");

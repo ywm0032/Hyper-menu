@@ -3,7 +3,7 @@
     float listWidth=86,inspectorWidth=137,splitOrigin=0;
     float paneLeft=0,paneWidth=0;
     double nextPreview=0;
-    CCNode* previewRoot=nullptr;
+    CCNodeRGBA* previewRoot=nullptr;
     CCNode* playhead=nullptr;
     std::string query,scriptText,searchNeedle,replaceWith;
     std::deque<std::string> draftUndo,draftRedo;

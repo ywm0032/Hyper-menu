@@ -1007,6 +1007,7 @@ class HyperPanel final:public CCLayer {
 public:
     void update(float dt)override{
         if(closing)return;
+        lab.runEvents(nowSeconds());
         if(rail.advance(dt))layoutRail();
         if(page==3)tickProject();
         if(codeInput&&page==3&&sourceOpen){
@@ -1022,7 +1023,7 @@ public:
         for(auto const& bounds:editorInputs)if(bounds.containsPoint(p))return false;
         active=touch;start=p;pressed=std::chrono::steady_clock::now();
         railDragging=false;interrupted=false;
-        if(projectStart(p))return;
+        if(projectStart(p))return true;
         if(hit(p)==1184){sliderDrag=true;adjustSlider(p.x);return true;}
         windowGesture=!expanded&&hit(p)<0&&p.x>=0&&p.x<=fullWidth&&p.y>=height-31&&p.y<=height;
         windowMoved=false;

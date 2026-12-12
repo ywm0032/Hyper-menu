@@ -24,6 +24,14 @@ public:
         v->area->setPosition({(s.width-440*v->area->getScale())/2,(s.height-245*v->area->getScale())/2});
         v->addChild(v->area);parent->addChild(v,97);v->scheduleUpdate();return v;
     }
+    void onExit()override{
+        touchID=-1;
+        if(game&&lab.owner==game){
+            lab.finish();lab.remember();musicSettings(nullptr);
+            lab.nearby.clear();lab.owner=nullptr;lab.resolve(nullptr);frameLimit(false);
+        }
+        CCLayer::onExit();
+    }
     void registerWithTouchDispatcher()override{CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this,-510,true);}
     bool ccTouchBegan(CCTouch* touch,CCEvent*)override{
         if(!game||game!=lab.owner||game->m_isPaused||CCDirector::sharedDirector()->getRunningScene()->getChildByID(PANEL_ID))return false;
@@ -40,8 +48,7 @@ public:
                 double val=type=="Slider"?std::lerp(it.n("min"),it.n("max",100),double((pos.x-b.x)/b.w)):!lab.vars.yes(name);
                 lab.events.overrides.set(name,val);lab.vars.set(name,val);lab.dirty=true;
             }
-            if(auto event=lab.journal.project.find(it.link("event"));event&&event->kind==hx::Event&&event->visible()&&lab.events.pending.size()<64&&hx::condition(lab.vars,event->get("condition")))
-                lab.events.pending.push_back({event->id,nowSeconds()+event->n("delay",0,0,60000)/1000});
+            if(auto event=lab.journal.project.find(it.link("event")))lab.events.queue(*event,lab.vars,nowSeconds());
             touchID=type=="Slider"?it.id:-1;return true;
         }
         return false;
@@ -71,16 +78,20 @@ public:
             auto slow=now-lab.lastSample>=1||change;
             sampleVariables(game,slow);if(slow)lab.lastSample=now;
             refresh=now+.05;
+            auto old=lab.autoHud;lab.autoHud=0;
             for(auto const& p:doc.items)if(p.kind==hx::Preset&&p.visible()&&p.yes("auto")&&p.link("hud")&&
-                hx::condition(lab.vars,p.get("condition"))){
-                lab.events.hud=p.link("hud");lab.vars.put("hyper.preset",p.title());
+                hx::condition(lab.vars,p.get("condition","practice == 1"))){
+                auto h=doc.find(p.link("hud"));if(!h||h->kind!=hx::Hud||!h->visible())continue;
+                lab.autoHud=h->id;lab.vars.put("hyper.preset",p.title());break;
+            }
+            if(old!=lab.autoHud){
+                lab.dirty=true;
+                if(!lab.autoHud){
+                    auto h=doc.find(lab.events.hud);lab.vars.put("hyper.preset",h?h->title():"Default");
+                }
             }
         }
-        lab.events.tick(doc,lab.vars,now);
-        if(!lab.events.sound.empty()){
-            FMODAudioEngine::get()->playEffect(lab.events.sound=="click"?"clickSound.ogg":"achievement_01.ogg");
-            lab.events.sound.clear();
-        }
+        lab.runEvents(now);
         int count=0;
         for(auto const& item:doc.items){
             if(!item.drawable()||(!game&&item.get("visibility")!="Editor"))continue;

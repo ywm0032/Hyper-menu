@@ -72,7 +72,7 @@ inline Fields properties(Item const& t,int section){
                 ref("target"+i,"Target "+i,"any");ref("variable"+i,"Variable "+i,"variable");
             }
         }else if(t.kind==Hud){
-            ref("animation","Animation","animation");
+            ref("event","Event","event");ref("animation","Animation","animation");
         }else if(t.drawable()){
             ref("hud","HUD","hud");ref("event","Event","event");ref("animation","Animation","animation");
             ref("variable","Variable","variable");ref("parent","Group under","component");

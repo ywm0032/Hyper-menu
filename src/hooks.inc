@@ -37,7 +37,7 @@ class $modify(HyperPlay,PlayLayer){
     }
     void onQuit(){
         if(lab.owner==this){
-            lab.finish();lab.remember();lab.fire("onLevelEnd");
+            lab.finish();lab.remember();
             musicSettings(nullptr);lab.nearby.clear();lab.owner=nullptr;lab.resolve(nullptr);frameLimit(false);
         }
         PlayLayer::onQuit();
@@ -58,7 +58,7 @@ class $modify(HyperPlay,PlayLayer){
         stats.contact(object->m_objectID,gameMode(player),lab.previousProgress);
         lab.collision=player->getPosition();
         if(before!=stats.current.contacts){
-            ++lab.modeDeaths[stats.bucket(lab.previousProgress)];
+            ++lab.modeDeaths[gameMode(player)][stats.bucket(lab.previousProgress)];
             lab.contactAt=nowSeconds();lab.fire("onCollision");
             if(noclip)lab.fire("onNoclipDeath");
         }

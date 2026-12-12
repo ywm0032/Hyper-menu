@@ -30,7 +30,30 @@ struct Workspace {
     std::vector<std::pair<float,Ref<GameObject>>> nearby;
     std::map<int,std::string> checkpointNames;
     std::vector<std::string> cpHistory;
-    std::array<int,20> modeDeaths{};
+    std::array<std::array<int,20>,8> modeDeaths{};
+    int autoHud=0;
+    void resetEvents(){
+        events={};autoHud=0;
+        auto& doc=journal.project;
+        vars.put("hyper.preset","Default");
+        auto p=doc.find(mod()->getSavedValue<int>("selected-preset",0));
+        if(p&&p->kind==hx::Preset&&p->visible()){
+            auto h=doc.find(p->link("hud"));
+            if(h&&h->kind==hx::Hud){events.hud=h->id;vars.put("hyper.preset",p->title());}
+        }
+    }
+    void runEvents(double now){
+        if(!events.pending.empty()){
+            auto count=events.pending.size();
+            events.tick(journal.project,vars,now);
+            dirty|=count!=events.pending.size();
+        }
+        if(!events.sound.empty()){
+            if(auto audio=FMODAudioEngine::get())audio->playEffect(events.sound=="click"?"clickSound.ogg":"achievement_01.ogg");
+            events.sound.clear();
+        }
+        if(events.until>now){toast(events.notice,Notice::Info);events.until=0;}
+    }
     auto const& opt(int i)const{return cfg.opt[i];}
     bool on(int i)const{return cfg.active[i];}
     void persist(int i){
@@ -57,10 +80,10 @@ struct Workspace {
         }
         for(auto const& v:hx::variables)vars.put(v,"0");
         for(auto const& p:hx::specs)if(p.title.empty())log::warn("Missing tool description");
-        vars.put("hyper.version","v1.00");vars.put("hyper.preset","Default");vars.put("gamemode","Cube");
+        vars.put("hyper.version","v1.00");vars.put("hyper.preset","Default");vars.put("gamemode","Cube");resetEvents();
     }
     void save(){
-        mod()->setSavedValue("format-project",journal.saved);dirty=true;events={};
+        mod()->setSavedValue("format-project",journal.saved);dirty=true;resetEvents();
     }
     void resolve(PlayLayer* l){
         load();autoSafe=flag("auto-safe");reduced=quietMotion();
@@ -69,7 +92,9 @@ struct Workspace {
         dirty=true;
     }
     void fire(hx::View name,double from=0,double to=0){
-        if(journal.project.items.empty())return;
+        if(std::none_of(journal.project.items.begin(),journal.project.items.end(),[&](auto const& e){
+            return e.kind==hx::Event&&e.visible()&&e.get("trigger","onDeath")==name;
+        }))return;
         vars.set("progress",to>0?to:previousProgress);
         vars.set("clicks",stats.current.clicks);vars.set("releases",stats.current.releases);
         vars.set("deaths",stats.realDeaths);vars.set("noclip.deaths",stats.current.contacts);
@@ -81,8 +106,10 @@ struct Workspace {
         auto before=events.pending.size();
         events.fire(journal.project,name,vars,nowSeconds(),from,to);
         dirty|=before!=events.pending.size();
+        if(before!=events.pending.size())runEvents(nowSeconds());
     }
     void finish(){
+        if(stats.recorded||stats.current.time<=0)return;
         stats.finish(opt(hx::Challenge).n("progress",75),opt(hx::Challenge).n("accuracy",98));
         if(stats.best.progress>record){
             record=stats.best.progress;mod()->setSavedValue(key+"best",record);fire("onNewBest");
@@ -105,8 +132,8 @@ struct Workspace {
         }
     }
     void open(PlayLayer* l){
-        load();owner=l;stats={};events={};nearby.clear();selectedStart=-1;
-        checkpointNames.clear();cpHistory.clear();modeDeaths.fill(0);
+        load();owner=l;stats={};resetEvents();nearby.clear();selectedStart=-1;
+        checkpointNames.clear();cpHistory.clear();modeDeaths={};
         auto level=l->m_level;
         key="session-"+std::to_string(level?int(level->m_levelID):0)+"-"+
             std::to_string(std::hash<std::string>{}(level?std::string(level->m_levelName):""))+"-";

@@ -55,7 +55,8 @@
             if(tool==Heat){
                 style.put("graph","Heatmap");style.put("low",lab.opt(tool).get("low"));
                 lines={"20 sections  /  5% each","Mode filter in Settings","Brighter cells show more collisions."};
-                if(lab.opt(tool).get("mode","Any")!="Any")graph.assign(lab.modeDeaths.begin(),lab.modeDeaths.end());
+                for(size_t m=0;m<modeNames.size();++m)if(lab.opt(tool).get("mode","Any")==modeNames[m])
+                    graph.assign(lab.modeDeaths[m].begin(),lab.modeDeaths[m].end());
             }
             if(tool==Difficulty)lines={"Input presses + 4 per collision","Highest density at "+decimal(std::distance(graph.begin(),std::max_element(graph.begin(),graph.end()))*5)+"%","Based on this session"};
         }else if(tool==Modes){
@@ -214,6 +215,7 @@
                 }else{
                     auto all=starts();int n=int(all.size());
                     if(!n){toast("This level has no StartPos",Notice::Info);return false;}
+                    lab.finish();
                     lab.selectedStart=(lab.selectedStart+(id==1109?-1:1)+n+1)%(n+1);
                     if(lab.selectedStart==n)lab.selectedStart=-1;
                     l->switchToStartPosObject(lab.selectedStart>=0?all[lab.selectedStart]:nullptr);
