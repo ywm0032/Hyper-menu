@@ -12,6 +12,10 @@ struct Workspace {
     hx::Config cfg;
     hx::Bag menu,shortcuts;
     hx::FixedClock clock;
+    std::array<hx::ClickCycle,2> clicks{};
+    bool injecting=false,platformOverride=false;
+    bool originalPlatform=false,originalFirst=false,originalSecond=false;
+    bool stopping=false;
     bool speedHeld=false,speedBeforeHold=false,menuOpen=false,capturing=false;
     int confirm=-1;
     double deadline=0;
@@ -43,7 +47,7 @@ struct Workspace {
     double updateCost=0,memory=0,peak=0,originalMusic=-1,lastPitch=1;
     double record=0,previousProgress=0,flashAt=-10;
     int ticks=0,tps=0,mode=0,frameSteps=0,selectedStart=-1;
-    bool autoSafe=false,budget=false,dirty=true,loaded=false;
+    bool autoSafe=false,budget=false,dirty=true,loaded=false,inPractice=false;
     bool cpPending=false,sectionStarted=false,needReset=false,lastUpsideDown=false;
     bool musicSync=false,restartFull=false,reduced=false,slow=false;
     float lastSpeed=0;
@@ -110,7 +114,8 @@ struct Workspace {
     void resolve(PlayLayer* l){
         load();autoSafe=flag("auto-safe");reduced=quietMotion();
         mode=gameMode(l?l->m_player1:nullptr);
-        cfg.resolve(l&&l->m_isPracticeMode,modeNames[mode],autoSafe);
+        inPractice=l&&l->m_isPracticeMode;
+        cfg.resolve(inPractice,modeNames[mode],autoSafe);
         dirty=true;
     }
     void fire(hx::View name,double from=0,double to=0){
@@ -131,7 +136,7 @@ struct Workspace {
         if(before!=events.pending.size())runEvents(nowSeconds());
     }
     void finish(){
-        if(stats.recorded||stats.current.time<=0)return;
+        if(previewFinish||stats.recorded||stats.current.time<=0)return;
         stats.finish(opt(hx::Challenge).n("progress",75),opt(hx::Challenge).n("accuracy",98));
         if(stats.best.progress>record){
             record=stats.best.progress;mod()->setSavedValue(key+"best",record);fire("onNewBest");
@@ -154,7 +159,7 @@ struct Workspace {
         }
     }
     void open(PlayLayer* l){
-        load();owner=l;stats={};speedHeld=false;shortcutAction=confirm=-1;resetEvents();nearby.clear();selectedStart=-1;
+        load();owner=l;stats={};platformOverride=false;speedHeld=false;shortcutAction=confirm=-1;resetEvents();nearby.clear();selectedStart=-1;
         checkpointNames.clear();cpHistory.clear();modeDeaths={};
         auto level=l->m_level;
         key="session-"+std::to_string(level?int(level->m_levelID):0)+"-"+
@@ -167,7 +172,7 @@ struct Workspace {
         resolve(l);fire("onLevelStart");
     }
     void restart(PlayLayer* l){
-        stats.reset();resolve(l);clock={};previewFinish=false;confirm=shortcutAction=-1;
+        stats.reset();resolve(l);clock={};clicks={};stopping=false;previewFinish=false;confirm=shortcutAction=-1;
         cpTime=0;attemptAt=nowSeconds();deadAt=-10;contactAt=-10;needReset=false;restartFull=false;restartAt=-1;
         frameSteps=0;inputAt=-1;previousProgress=0;musicSync=true;lastClock=0;cpPending=false;
         if(l->m_player1){checkpoint=frozen=l->m_player1->getPosition();lastUpsideDown=l->m_player1->m_isUpsideDown;lastSpeed=l->m_player1->m_playerSpeed;}

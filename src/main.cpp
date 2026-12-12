@@ -10,6 +10,12 @@
 #include <Geode/cocos/support/zip_support/ZipUtils.h>
 #include <Geode/binding/HardStreak.hpp>
 #include <Geode/binding/CheckpointObject.hpp>
+#include <Geode/binding/PlayerCheckpoint.hpp>
+#include <Geode/binding/GhostTrailEffect.hpp>
+#include <Geode/modify/ShaderLayer.hpp>
+#include <Geode/modify/EndLevelLayer.hpp>
+#include <Geode/modify/CCCircleWave.hpp>
+#include <Geode/modify/RingObject.hpp>
 #include <Geode/binding/StartPosObject.hpp>
 #include <Geode/binding/GJGroundLayer.hpp>
 #include <Geode/binding/GJSpriteColor.hpp>
@@ -282,6 +288,7 @@ void applyFeature(int i){
 }
 #include "paint.inc"
 #include "quick.inc"
+#include "feedback.inc"
 #include "widgets.inc"
 #include "play.inc"
 #include "snapshot.inc"
@@ -1338,7 +1345,7 @@ class $modify(HyperMainMenu,MenuLayer){
     bool init(){if(!MenuLayer::init())return false;lab.load();frameLimit(false);addOrb(this,"main");return true;}
 };
 class $modify(HyperPause,PauseLayer){
-    void customSetup(){PauseLayer::customSetup();addOrb(this,"pause");}
+    void customSetup(){PauseLayer::customSetup();addOrb(this,"pause");PauseAppearance::mount(this);}
     void onRestart(CCObject* p){if(confirmAction(Quick::Restart))PauseLayer::onRestart(p);}
     void onRestartFull(CCObject* p){if(confirmAction(Quick::Full))PauseLayer::onRestartFull(p);}
     void onPracticeMode(CCObject* p){if(confirmAction(Quick::Practice))PauseLayer::onPracticeMode(p);}

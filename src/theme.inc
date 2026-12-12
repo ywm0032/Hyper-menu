@@ -6,8 +6,8 @@
         auto s=director->getWinSize();int w=int(s.width),h=int(s.height);
         if(w<4||h<4)return;
         auto full=CCRenderTexture::create(w,h);
-        auto small=CCRenderTexture::create(w/4,h/4);
-        if(!full||!small||!full->getSprite()||!small->getSprite())return;
+        auto reducedScene=CCRenderTexture::create(w/4,h/4);
+        if(!full||!reducedScene||!full->getSprite()||!reducedScene->getSprite())return;
         // Capture once before mounting the popup. Downsampling the game alone
         // keeps fonts and controls at their original resolution.
         lab.capturing=true;
@@ -16,8 +16,8 @@
         auto sample=full->getSprite();sample->setAnchorPoint({.5f,.5f});
         sample->setPosition({float(w/4)*.5f,float(h/4)*.5f});
         sample->setScaleX(sample->getScaleX()*.25f);sample->setScaleY(sample->getScaleY()*.25f);
-        small->beginWithClear(0,0,0,1);sample->visit();small->end();
-        softScene=small;
+        reducedScene->beginWithClear(0,0,0,1);sample->visit();reducedScene->end();
+        softScene=reducedScene;
     }
     void backdrop(CCSize s){
         auto& prefs=lab.menu;auto theme=prefs.get("theme","Transparent");

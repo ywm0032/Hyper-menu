@@ -42,7 +42,7 @@
         switcher(x+w-30,191,2000+hx::Speed,lab.cfg.enabled[hx::Speed]);
         surface(x,45,split,132);surface(rx,45,rw,132);
         text(canvas,hx::decimal(opt.n("factor",1),2)+"x",x+split*.5f,151,20,white,false,split-10,true);
-        auto state=!lab.cfg.enabled[hx::Speed]?"Off":!lab.on(hx::Speed)?"Waiting for mode":
+        std::string state=!lab.cfg.enabled[hx::Speed]?"Off":!lab.on(hx::Speed)?lab.cfg.reason(hx::Speed):
             !hx::inSpeedRange(opt,lab.previousProgress)?"Outside range":"Active";
         text(canvas,state,x+split*.5f,130,7.4f,purple,false,split-10);
         float k=(split-17)/3;
@@ -111,7 +111,15 @@
         auto l=lab.owner;
         if(id==1755){close();return;}
         if(id==1752){
-            if(auto screen=MoreOptionsLayer::create()){closeNow();screen->show();}return;
+#ifdef GEODE_IS_WINDOWS
+            auto scene=CCDirector::sharedDirector()->getRunningScene();
+            auto menu=scene?scene->getChildByType<MenuLayer>(0):nullptr;
+            if(menu){closeNow();menu->onOptions(nullptr);}
+            else toast("Open Game settings from the main menu",Notice::Info);
+#else
+            if(auto screen=MoreOptionsLayer::create()){closeNow();screen->show();}
+#endif
+            return;
         }
 #ifdef GEODE_IS_WINDOWS
         if(id==1753){

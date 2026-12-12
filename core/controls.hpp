@@ -41,6 +41,27 @@ inline bool matches(string const& key,int code){return key.size()==1&&int(key[0]
 } // namespace hypermenu::hx
 
 namespace hypermenu::hx {
+// One state machine per player. Never release a jump owned by the user.
+struct ClickCycle {
+    double untilEdge=0;
+    bool held=false,physical=false;
+    void manual(bool down){physical=down;held=false;untilEdge=0;}
+    template<class Send>
+    void tick(bool active,double dt,double cps,double duty,Send send){
+        if(!active||physical){
+            if(held)send(false);
+            held=false;untilEdge=0;return;
+        }
+        const double period=1./std::clamp(cps,1.,30.);
+        const double fraction=std::clamp(duty,.1,.9);
+        untilEdge-=std::clamp(dt,0.,.1);
+        for(int i=0;i<8&&untilEdge<=1e-8;++i){
+            held=!held;send(held);
+            untilEdge+=period*(held?fraction:1-fraction);
+        }
+        if(untilEdge<0)untilEdge=0;
+    }
+};
 struct FixedClock {
     double backlog=0;
     int take(double dt,double rate){

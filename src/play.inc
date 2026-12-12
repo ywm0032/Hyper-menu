@@ -2,10 +2,42 @@ constexpr char PLAY_INK[]="ywm0032.hyper-menu/play-ink";
 constexpr char WORLD_INK[]="ywm0032.hyper-menu/world-ink";
 constexpr char PLAY_REPORT[]="ywm0032.hyper-menu/readout";
 inline bool enabled(int t){return lab.owner&&lab.on(t)&&!(lab.menuOpen&&lab.menu.yes("suspend",true));}
+void sendClicks(PlayLayer* l,double dt,bool allow){
+    auto& a=lab.opt(hx::RepeatInput);
+    bool on=allow&&enabled(hx::RepeatInput)&&l->m_isPracticeMode&&markedAttempt(l)&&
+        lab.previousProgress>=a.n("start")&&lab.previousProgress<a.n("end",100);
+    for(int i=0;i<2;++i){
+        auto& cycle=lab.clicks[i];
+        if(!on&&!cycle.held)continue;
+        auto p=i?l->m_player2:l->m_player1;
+        bool active=on&&p&&!p->m_isDead&&(i==0||l->m_gameState.m_isDualMode)&&a.yes(i?"p2":"p1",!i);
+        cycle.tick(active,dt,a.n("rate",8),a.n("duty",50)/100.,[&](bool down){
+            if(!p)return;
+            lab.injecting=true;l->handleButton(down,1,i==0);lab.injecting=false;
+        });
+    }
+}
+void platformControls(PlayLayer* l){
+    bool use=enabled(hx::Platformer)&&l->m_isPracticeMode&&markedAttempt(l)&&
+        (lab.opt(hx::Platformer).yes("all",true)||gameMode(l->m_player1)==0);
+    if(use==lab.platformOverride)return;
+    if(use){
+        lab.originalPlatform=l->m_isPlatformer;
+        lab.originalFirst=l->m_player1->m_isPlatformer;
+        lab.originalSecond=l->m_player2&&l->m_player2->m_isPlatformer;
+    }
+    lab.platformOverride=use;
+    l->m_isPlatformer=use||lab.originalPlatform;
+    l->m_player1->m_isPlatformer=use||lab.originalFirst;
+    if(l->m_player2)l->m_player2->m_isPlatformer=use||lab.originalSecond;
+    if(l->m_uiLayer)l->m_uiLayer->togglePlatformerMode(l->m_isPlatformer);
+}
 void applySettings(PlayLayer* l){
     lab.resolve(l);updateProtection(l);lab.musicSync=true;
     frameLimit(l!=nullptr);musicSettings(l);
     if(!l||!l->m_player1)return;
+    if(!lab.on(hx::RepeatInput))sendClicks(l,0,false);
+    if(!lab.on(hx::Platformer)&&lab.platformOverride)platformControls(l);
     if(lab.on(hx::Freeze))lab.frozen=l->m_player1->getPosition();
     if(lab.deadAt<0&&!lab.on(hx::AutoRestart)&&!lab.on(hx::Section)&&!lab.on(hx::Noclip)&&!lab.restartFull)lab.restartAt=-1;
     if(!enabled(hx::Step))lab.frameSteps=0;
@@ -14,8 +46,10 @@ void applySettings(PlayLayer* l){
 }
 void syncMode(PlayLayer* l){
     auto p=l->m_player1;
-    if(gameMode(p)!=lab.mode){
-        lab.resolve(l);updateProtection(l);lab.fire("onGamemodeChange");
+    const bool changed=gameMode(p)!=lab.mode;
+    if(changed||lab.inPractice!=l->m_isPracticeMode){
+        lab.resolve(l);updateProtection(l);
+        if(changed)lab.fire("onGamemodeChange");
     }
     if(p->m_isUpsideDown!=lab.lastUpsideDown){lab.lastUpsideDown=p->m_isUpsideDown;lab.fire("onGravityChange");}
     if(p->m_playerSpeed!=lab.lastSpeed){lab.lastSpeed=p->m_playerSpeed;lab.fire("onSpeedChange");}
@@ -40,13 +74,57 @@ void worldFeatures(PlayLayer* l,double now){
     auto& r=lab.stats.current;auto point=p->getPosition();
     bool pause=enabled(PauseDeath)&&lab.deadAt>=0;
     bool wave=enabled(WaveTrail)&&p->m_isDart;
-    bool boxes=enabled(Boxes)||enabled(TestBox);
+    bool boxes=enabled(Boxes)||enabled(TestBox)||(lab.deadAt>=0&&enabled(hx::DeathBoxes));
+    bool guides=enabled(hx::GravityGuide)||enabled(hx::PathGuide)||enabled(hx::Coins)||enabled(hx::GhostOn)||enabled(hx::AlwaysTrail);
     bool death=enabled(DeathFX)&&lab.deadAt>=0;
-    if(!boxes&&!pause&&!enabled(BoxTrail)&&!enabled(Trail)&&!wave&&!enabled(Ghost)&&!death){
+    if(!guides&&!boxes&&!pause&&!enabled(BoxTrail)&&!enabled(Trail)&&!wave&&!enabled(Ghost)&&!death){
         if(auto old=parent->getChildByID(WORLD_INK))old->removeFromParent();
         return;
     }
     auto d=canvasFor(parent,WORLD_INK,9999);
+    if(enabled(hx::GravityGuide)){
+        auto& a=lab.opt(hx::GravityGuide);auto tint=ink(a.color("color"));
+        float sign=p->m_isUpsideDown?1.f:-1.f,span=float(a.n("size",16));
+        auto offset=[&](float along,float side){return p->m_isSideways?
+            CCPoint(point.x+sign*along,point.y+side):CCPoint(point.x+side,point.y+sign*along);};
+        auto tip=offset(22+span,0);
+        d->drawSegment(offset(22,0),tip,1.2f,tint);
+        for(float side:{-.34f,.34f})d->drawSegment(tip,offset(22+span*.64f,span*side),1.2f,tint);
+    }
+    if(enabled(hx::Coins)&&l->m_coinArray){
+        auto& a=lab.opt(hx::Coins);double range=a.n("range",900);
+        auto tint=ink(a.color("color"),a.n("alpha",.65));
+        for(unsigned i=0;i<std::min(32u,unsigned(l->m_coinArray->count()));++i){
+            auto coin=typeinfo_cast<GameObject*>(l->m_coinArray->objectAtIndex(i));
+            if(!coin||coin->m_isDisabled||!coin->isVisible())continue;
+            auto pos=coin->getPosition();float dist=std::hypot(pos.x-point.x,pos.y-point.y);
+            if(dist>1&&dist<range){d->drawSegment(point,pos,.75f,tint);d->drawDot(pos,3,tint);}
+        }
+    }
+    if(enabled(hx::PathGuide)&&r.path.size()>=3&&!p->m_isDead){
+        auto& a=lab.opt(hx::PathGuide);
+        auto& end=r.path.back();auto& mid=r.path[r.path.size()-2];auto& begin=r.path[r.path.size()-3];
+        auto dx=end.t-mid.t,dy=mid.t-begin.t;
+        if(dx>.001&&dy>.001&&dx<.12&&dy<.12){
+            auto vx=(end.x-mid.x)/dx,vy=(end.y-mid.y)/dx;
+            auto ax=std::clamp((vx-(mid.x-begin.x)/dy)*2/(dx+dy),-2200.,2200.);
+            auto ay=std::clamp((vy-(mid.y-begin.y)/dy)*2/(dx+dy),-2200.,2200.);
+            if(std::hypot(vx,vy)<1800)for(int i=1;i<=15;++i){
+                double t=i*a.n("ahead",280,60,600)/15000.;
+                d->drawDot({float(point.x+t*(vx+.5*t*ax)),float(point.y+t*(vy+.5*t*ay))},
+                           float(a.n("size",2)),ink(a.color("color"),1-i*.048f));
+            }
+        }
+    }
+    if(enabled(hx::GhostOn)){
+        auto& a=lab.opt(hx::GhostOn);int count=int(a.n("copies",5,1,12)),gap=int(a.n("gap",4,1,10));
+        float size=26*p->m_vehicleSize;
+        for(int i=1;i<=count&&int(r.path.size())>gap*i;++i){
+            auto& sample=r.path[r.path.size()-1-i*gap];
+            float alpha=float(a.n("alpha",.45)*(1.-double(i)/(count+1)));
+            rect(d,float(sample.x)-size/2,float(sample.y)-size/2,size,size,3,ink(a.color("color"),alpha*.4f),ink(a.color("color"),alpha));
+        }
+    }
     if(boxes){
         auto& a=lab.opt(Boxes);auto& b=lab.opt(TestBox);
         float size=30*p->m_vehicleSize*float(enabled(TestBox)?b.n("player",1):1);
@@ -102,6 +180,17 @@ void worldFeatures(PlayLayer* l,double now){
             prev=next;
         }
     }
+    if(enabled(hx::AlwaysTrail)){
+        auto& a=lab.opt(hx::AlwaysTrail);int length=int(a.n("length",55,2,100));CCPoint prev=point;
+        auto width=float(a.n("width",2)),cut=float(a.n("cut",90));auto fade=a.n("fade",.9);int tint=a.color("color");
+        for(int i=0;i<std::min(int(r.path.size()),length);++i){
+            auto& sample=r.path[r.path.size()-1-i];CCPoint next{float(sample.x),float(sample.y)};
+            float dist=std::hypot(next.x-prev.x,next.y-prev.y);double age=r.time-sample.t;
+            if(age>=fade)break;
+            if(dist>.01f&&dist<=cut)d->drawSegment(prev,next,width,ink(tint,1-age/fade));
+            prev=next;
+        }
+    }
     if(enabled(Ghost))if(auto ghost=lab.stats.best.at(r.time)){
         auto& a=lab.opt(Ghost);rect(d,float(ghost->x)-12,float(ghost->y)-12,24,24,4,ink(a.color("color"),a.n("opacity",.45)));
     }
@@ -145,7 +234,8 @@ void readout(PlayLayer* l,double now){
     bool display=lab.restartAt>=0||(enabled(PauseDeath)&&lab.deadAt>=0)||(enabled(Adaptive)&&lab.budget);
     for(int t:{Noclip,Section,Stability,FrameTime,Memory,Profiler,Progress})display|=enabled(t);
     for(int t=Collision;t<=Challenge;++t)display|=enabled(t);
-    display|=enabled(Speed)&&lab.opt(Speed).yes("meter",true);
+    display|=enabled(hx::LiveCheats);
+    display|=enabled(hx::Speed)&&lab.opt(hx::Speed).yes("meter",true);
     if(!display)return;
     auto root=CCNode::create();root->setID(PLAY_REPORT);l->addChild(root,103);
     float y=size.height-33;
@@ -157,7 +247,16 @@ void readout(PlayLayer* l,double now){
         if(a.yes("counter",true))row("Noclip deaths   "+decimal(s.current.clips));
         if(a.yes("accuracy",true))row("Accuracy   "+decimal(s.current.accuracy(),2)+"%");
     }
-    if(enabled(Speed)&&lab.opt(Speed).yes("meter",true))row("Speed   "+decimal(lab.speed,2)+"x");
+    if(enabled(hx::LiveCheats)){
+        auto count=lab.cfg.count-1-int(lab.on(hx::EndCheats));
+        row("Tools   "+std::to_string(count)+(markedAttempt(l)?"   /   Safe":""));
+        if(lab.opt(hx::LiveCheats).yes("names")){
+            int n=0;
+            for(int i=0;i<hx::Tools&&n<4;++i)if(lab.on(i)&&i!=hx::LiveCheats&&i!=hx::EndCheats){row(hx::specs[i].title);++n;}
+            if(count>n)row("+ "+std::to_string(count-n)+" more");
+        }
+    }
+    if(enabled(hx::Speed)&&lab.opt(hx::Speed).yes("meter",true))row("Speed   "+decimal(lab.speed,2)+"x");
     if(enabled(Section))row("Section   "+decimal(s.sections)+" / "+lab.opt(Section).get("goal"));
     if(enabled(Challenge))row("Streak   "+decimal(s.successes)+" / "+lab.opt(Challenge).get("goal"));
     if(enabled(Stability))row("FPS   "+decimal(s.low,0)+" / "+decimal(s.average,0)+" / "+decimal(s.maximum,0));
@@ -220,7 +319,11 @@ struct RenderState {
     std::vector<std::pair<CCSprite*,ccColor3B>> tints;
     PlayLayer* l;
     unsigned char alpha=255,alpha2=255;bool changed=false;
-    float pulse=0;HardStreak* wave=nullptr;
+    struct WaveState {HardStreak* node;float pulse,width;bool solid;};
+    std::vector<WaveState> waves;
+    std::vector<std::pair<CCMotionStreak*,ccBlendFunc>> blends;
+    std::vector<std::pair<PlayerObject*,float>> angles;
+    void show(CCNode* n){if(n&&!n->isVisible()){hidden.emplace_back(n,false);n->setVisible(true);}}
     CCNode* zoomLayer=nullptr;CCPoint savedOrigin{};float zoomX=1,zoomY=1;
     void hide(CCNode* n){if(n&&n->isVisible()){hidden.emplace_back(n,true);n->setVisible(false);}}
     void color(CCSprite* n,ccColor3B c){if(n){tints.emplace_back(n,n->getColor());n->setColor(c);}}
@@ -249,27 +352,81 @@ struct RenderState {
             if(enabled(HidePause))hide(l->m_uiLayer->m_pauseBtn);
             if(enabled(HidePractice))hide(l->m_uiLayer->m_checkpointMenu);
         }
-        if(enabled(HidePlayer)){hide(p);hide(l->m_player2);}
-        if(enabled(Opacity)||enabled(Transparent)){
+        if(enabled(hx::HideScreen)){hide(l->m_uiLayer);hide(l->m_attemptLabel);hide(l->m_progressBar);hide(l->m_percentageLabel);}
+        if(enabled(hx::HideFinish)&&l->m_hasCompletedLevel)hide(l->m_percentageLabel);
+        if(enabled(hx::NoGlow)&&lab.opt(hx::NoGlow).yes("objects",true)){
+            for(auto g:{l->m_glowLayerT4,l->m_glowLayerT3,l->m_glowLayerT2,l->m_glowLayerT1,l->m_glowLayerB1,
+                l->m_glowLayerB2,l->m_glowLayerB3,l->m_glowLayerB4,l->m_glowLayerB5})hide(g);
+        }
+        bool blink=enabled(hx::NoBlink)&&(nowSeconds()-lab.attemptAt)*1000<lab.opt(hx::NoBlink).n("duration",1200);
+        bool reveal=enabled(hx::VisiblePlayer)||blink;
+        if(enabled(HidePlayer)){hide(p);hide(l->m_player2);reveal=false;}
+        if(reveal||enabled(Opacity)||enabled(Transparent)){
             changed=true;alpha=p->getOpacity();if(l->m_player2)alpha2=l->m_player2->getOpacity();
-            auto value=GLubyte(enabled(Transparent)?77:lab.opt(Opacity).n("opacity",.65)*255);
+            auto value=GLubyte(reveal?255:enabled(Transparent)?77:lab.opt(Opacity).n("opacity",.65)*255);
             p->setOpacity(value);if(l->m_player2)l->m_player2->setOpacity(value);
         }
         if(enabled(BgTint))color(l->m_background,colour(lab.opt(BgTint).color("color")));
         if(enabled(FloorTint))for(auto g:{l->m_groundLayer,l->m_groundLayer2})if(g){
             auto c=colour(lab.opt(FloorTint).color("color"));color(g->m_ground1Sprite,c);color(g->m_ground2Sprite,c);
         }
-        if(enabled(WavePulse)&&p->m_waveTrail){wave=p->m_waveTrail;pulse=wave->m_pulseSize;wave->m_pulseSize=1;}
-        if(enabled(Particles)||lab.budget||(enabled(Performance)&&lab.opt(Performance).yes("particles",true))){
-            if(p->m_particleSystems)for(auto node:CCArrayExt<CCNode>(p->m_particleSystems))hide(node);
-            if(l->m_temporaryParticles)for(auto node:CCArrayExt<CCNode>(l->m_temporaryParticles))hide(node);
+        auto& particle=lab.opt(hx::SelectParticles);
+        bool all=enabled(Particles)||lab.budget||(enabled(Performance)&&lab.opt(Performance).yes("particles",true));
+        auto suppress=[&](char const* key){return all||(enabled(hx::SelectParticles)&&particle.yes(key));};
+        if(suppress("temp")&&l->m_temporaryParticles)for(auto n:CCArrayExt<CCNode>(l->m_temporaryParticles))hide(n);
+        for(auto player:{p,l->m_player2}){
+            if(!player||(player!=p&&!l->m_gameState.m_isDualMode))continue;
+            if(reveal&&!player->m_isDead)show(player);
+            if(enabled(hx::StillPlayer)||(enabled(hx::ShipTilt)&&player->m_isShip)){
+                angles.emplace_back(player,player->getRotation());
+                float angle=enabled(hx::StillPlayer)?float(lab.opt(hx::StillPlayer).n("angle")):
+                    float(std::clamp(-player->m_yVelocity*lab.opt(hx::ShipTilt).n("tilt",5),-85.,85.));
+                player->setRotation(angle);
+            }
+            if(enabled(hx::IconFX)){
+                auto& a=lab.opt(hx::IconFX);
+                int first=a.color("primary"),second=a.color("second");
+                double fade=!lab.reduced&&a.yes("cycle")?.5-.5*std::cos(nowSeconds()*a.n("rate",2)):0;
+                auto primary=colour(hx::blend(first,second,fade)),secondary=colour(hx::blend(second,first,fade));
+                color(player->m_iconSprite,primary);color(player->m_vehicleSprite,primary);
+                color(player->m_iconSpriteSecondary,secondary);color(player->m_vehicleSpriteSecondary,secondary);
+            }
+            if(enabled(hx::NoGlow)&&lab.opt(hx::NoGlow).yes("player",true)){hide(player->m_iconGlow);hide(player->m_vehicleGlow);}
+            if(enabled(hx::NeverTrail)){hide(player->m_regularTrail);hide(player->m_shipStreak);}
+            if(enabled(hx::GhostOff))hide(player->m_ghostTrail);
+            if(enabled(hx::HideWave))hide(player->m_waveTrail);
+            if(enabled(hx::NoBlend))for(auto streak:{player->m_regularTrail,player->m_shipStreak})if(streak){
+                blends.emplace_back(streak,streak->getBlendFunc());
+                streak->setBlendFunc({GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA});
+            }
+            auto wave=player->m_waveTrail;
+            if(wave&&(enabled(WavePulse)||enabled(hx::WaveStyle))){
+                waves.push_back({wave,wave->m_pulseSize,wave->m_waveSize,wave->m_isSolid});
+                if(enabled(WavePulse))wave->m_pulseSize=1;
+                if(enabled(hx::WaveStyle)){
+                    auto& a=lab.opt(hx::WaveStyle);wave->m_waveSize*=float(a.n("scale",1.5));wave->m_isSolid=a.yes("solid",true);
+                }
+            }
+            if(all&&player->m_particleSystems)for(auto n:CCArrayExt<CCNode>(player->m_particleSystems))hide(n);
+            if(suppress("land")){hide(player->m_playerGroundParticles);hide(player->m_vehicleGroundParticles);}
+            if(suppress("move"))hide(player->m_trailingParticles);
+            if(suppress("robot")||enabled(hx::RobotFire))hide(player->m_robotBurstParticles);
+            if(suppress("ship")||enabled(hx::ShipFire)){
+                hide(player->m_shipClickParticles);if(player->m_isShip)hide(player->m_trailingParticles);
+            }
+            if(suppress("ufo"))hide(player->m_ufoClickParticles);
+            if(suppress("swing")){hide(player->m_swingBurstParticles1);hide(player->m_swingBurstParticles2);}
+            if(suppress("dash")||enabled(hx::DashFire))hide(player->m_dashParticles);
+            if(enabled(hx::DashFire)){hide(player->m_dashFireSprite);hide(player->m_dashSpritesContainer);}
         }
     }
     ~RenderState(){
         for(auto& pair:hidden)pair.first->setVisible(pair.second);
         for(auto& pair:tints)pair.first->setColor(pair.second);
         if(changed){l->m_player1->setOpacity(alpha);if(l->m_player2)l->m_player2->setOpacity(alpha2);}
-        if(wave)wave->m_pulseSize=pulse;
+        for(auto& w:waves){w.node->m_pulseSize=w.pulse;w.node->m_waveSize=w.width;w.node->m_isSolid=w.solid;}
+        for(auto& pair:blends)pair.first->setBlendFunc(pair.second);
+        for(auto& pair:angles)pair.first->setRotation(pair.second);
         if(zoomLayer){zoomLayer->setScaleX(zoomX);zoomLayer->setScaleY(zoomY);zoomLayer->setPosition(savedOrigin);}
     }
 };
@@ -286,7 +443,7 @@ void afterPhysics(PlayLayer* l,double dt,double now){
         if(a.yes("y")){pos.y=lab.frozen.y;p->m_yVelocity=0;}
         p->setPosition(pos);
     }
-    if(!p->m_isDead&&!s.recorded){
+    if(!p->m_isDead&&!s.recorded&&!lab.previewFinish){
         auto raw=double(l->getCurrentPercent());
         double pct=std::isfinite(raw)?std::clamp(raw,0.,100.):0;
         auto pos=p->getPosition();s.current.sample(dt,pct,pos.x,pos.y,s.touched);

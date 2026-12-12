@@ -22,7 +22,11 @@
     void toggleTool(int i){
         auto& cfg=lab.cfg;
         auto note=flipTool(i);
-        if(note.empty())toast(lab.cheat+(cfg.enabled[i]?" enabled":" disabled"),cfg.enabled[i]?Notice::Success:Notice::Info);
+        if(cfg.enabled[i]&&!cfg.active[i]){
+            auto why=cfg.reason(i);
+            if(cfg.block[i]==hx::Block::Practice&&!hx::practiceLocked(i))why+=". Hold to change";
+            toast(lab.cheat+"   /   "+why,Notice::Warning);
+        }else if(note.empty())toast(lab.cheat+(cfg.enabled[i]?" enabled":" disabled"),cfg.enabled[i]?Notice::Success:Notice::Info);
         else toast(note,Notice::Warning);
     }
     std::vector<StartPosObject*> starts(){
@@ -104,8 +108,10 @@
         plainIcon("hm-star.png"_spr,x+w-84,198,12,1101,20,flag(toolKey(tool)+"star")?ccColor3B{255,210,100}:muted);
         switcher(x+w-32,191,2000+tool,lab.cfg.enabled[tool]);
         surface(x,48,w,131);
-        auto status=spec.assist?"Auto Safe Mode required":a.yes("protect")?"Auto Safe trigger":"Standard";
-        label(std::string(status)+(hx::practiceLocked(tool)?"   /   Practice only":""),x+9,166,7,purple,w-114);
+        std::string status=spec.assist?"Safe Mode required":a.yes("protect")?"Auto Safe trigger":"Standard";
+        if(lab.cfg.enabled[tool])status+=lab.on(tool)?"   /   Active":"   /   "+lab.cfg.reason(tool);
+        else if(hx::practiceLocked(tool))status+="   /   Practice only";
+        label(status,x+9,166,7,purple,w-110);
         fields=hx::options(tool);
         if(tool==hx::Speed)for(auto& f:fields)if(f.key=="factor")f.step=a.n("step",.05);
         bool report=tool>=hx::Collision&&tool<hx::Challenge;
@@ -176,11 +182,13 @@
             int pages=std::max(1,(int(ids.size())+7)/8);toolPage=std::clamp(toolPage,0,pages-1);
             for(int i=0;i<8&&toolPage*8+i<int(ids.size());++i){
                 auto t=ids[toolPage*8+i];float cw=(w-5)/2,xx=x+i%2*(cw+5),yy=116-i/2*24;
-                bool on=lab.cfg.enabled[t];
+                bool on=lab.cfg.enabled[t],waiting=on&&!lab.on(t);
                 auto tile=control(xx,yy,cw,21,2000+t);
-                roundedAsset(tile,buttonTexture(on),0,0,cw,21,5,on?tint(accent()):white);
+                roundedAsset(tile,buttonTexture(on),0,0,cw,21,5,on?(waiting?ccColor3B{110,76,42}:tint(accent())):white);
                 asset(tile,hx::specs[t].assist?"hm-shield.png"_spr:flag(toolKey(t)+"star")?"hm-star-fill.png"_spr:"hm-bolt.png"_spr,11-cw/2,0,10,10,on?white:purple,255,3);
-                caption(tile,nullptr,hx::specs[t].title,cw-40,21,7.6f);
+                auto title=hx::specs[t].title;
+                if(waiting)title+="   /   "+lab.cfg.reason(t);
+                caption(tile,nullptr,title,cw-40,21,7.6f);
                 asset(tile,"hm-settings.png"_spr,cw/2-11,0,10,10,white,255,3);
                 actions.push_back({CCRect(xx+cw-21,yy+.5f,20,20),2200+t});
             }
@@ -190,7 +198,9 @@
         auto safe=markedAttempt(lab.owner)||lab.cfg.protect||safetySettings().requested();
         glyph("hm-shield.png"_spr,x+6,29,11,safe?ccColor3B{116,241,180}:muted);
         label(safe?"Attempt protected":"Normal progress",x+16,29,7.1f,white,88);
-        command("hm-type.png"_spr,"HUD labels",x+112,19,85,19,1116,false,7);
+        if(lab.cfg.block[hx::Noclip]==hx::Block::Practice)
+            button("Noclip in both modes",x+104,18,std::min(139.f,w-194),22,1117,true);
+        else command("hm-type.png"_spr,"HUD labels",x+112,19,85,19,1116,false,7);
     }
     bool toolAction(int id,bool held){
         if(id>=2000&&id<2000+hx::Tools&&!held)toggleTool(id-2000);
@@ -200,6 +210,10 @@
         else if(id==1112){searching=false;starsOnly=!starsOnly;toolPage=0;}
         else if(id==1113){lab.resetAll();applySettings(lab.owner);toast("Gameplay tools reset",Notice::Warning);}
         else if(id==1114||id==1115)toolPage+=id==1114?-1:1;
+        else if(id==1117){
+            lab.cfg.opt[hx::Noclip].set("practice",0);lab.persist(hx::Noclip);applySettings(lab.owner);
+            toast(lab.on(hx::Noclip)?"Noclip active with Safe Mode":lab.cfg.reason(hx::Noclip),Notice::Info);
+        }
         else if(id==1116){page=3;kind=0;selected=0;revealPage=true;}
         else if(id>=1150&&id<1180)editorAction(id);
         else if(tool>=0){
