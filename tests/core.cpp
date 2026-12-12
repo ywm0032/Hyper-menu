@@ -4,6 +4,7 @@
 #include "ui_math.hpp"
 #include "workspace.hpp"
 #include "telemetry.hpp"
+#include "inspector.hpp"
 #include <vector>
 #undef hyper
 #include <limits>

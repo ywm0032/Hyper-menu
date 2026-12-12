@@ -12,7 +12,6 @@
     int selected=0,kind=0,listPage=0,tab=0;
     int confirmDelete=-1;
     bool drawer=false,fold=false,previewOnly=false;
-    int splitSize=0;float splitStart=0;
     int dragging=-1;
     CCPoint dragOffset{};
     float stageScale=1;CCRect stage{};
@@ -22,7 +21,7 @@
     double previewClock=0,pausedAt=0;
     bool playing=true;
     int editSource=0,suggestionPage=0;
-    std::string draft,filter;
+    std::string filter;
     hx::Item* selectedItem(){return lab.journal.project.find(selected);}
     hx::Bag* inspectBag(){
         if(page==1&&tool>=0&&tool<hx::Tools)return &lab.cfg.opt[tool];

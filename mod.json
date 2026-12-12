@@ -88,7 +88,16 @@
       "resources/hm-success.png",
       "resources/hm-warning.png",
       "resources/hm-error.png",
-      "resources/hm-info.png"
+      "resources/hm-info.png",
+      "resources/hm-activity.png",
+      "resources/hm-image.png",
+      "resources/hm-variable.png",
+      "resources/hm-bookmark.png",
+      "resources/hm-copy.png",
+      "resources/hm-up.png",
+      "resources/hm-down.png",
+      "resources/hm-stop.png",
+      "resources/hm-import.png"
     ]
   }
 }

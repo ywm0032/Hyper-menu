@@ -16,6 +16,7 @@
 #include <Geode/binding/GameLevelManager.hpp>
 #include <Geode/binding/FMODAudioEngine.hpp>
 #include "telemetry.hpp"
+#include "inspector.hpp"
 #include <ctime>
 #include <set>
 #include <fstream>
@@ -333,12 +334,14 @@ class HyperPanel final:public CCLayer {
         actions.push_back({CCRect(x-hitPad,y-hitPad,w+hitPad*2,h+hitPad*2),id});
     }
     void nav(float top){
+        if(page!=3||classic||fieldIndex>=0||librarian||templateChoice>=0||sourceOpen){
         brand(canvas,33.5f,top-16,1.04f);
         draw->drawSegment({47.5f,top-25},{47.5f,top-7},.28f,rgba(.68f,.64f,.76f,.48f));
         heading("Hyper Menu",53.5f,top-11.5f,12,white,120);
         label("v1.00",53.5f,top-22,7.2f,muted);
         if(!expanded)asset(canvas,"hm-move.png"_spr,fullWidth/2,top-11,16,16,muted);
 
+        }
         const float nx=fullWidth-31.5f, railTop=height-36.5f, rh=153.f;
         roundedAsset(canvas,"hm-panel.png"_spr,nx,railTop-rh/2,26.5f,rh,9,white,0);
         for(int i=0;i<7;++i){
@@ -650,6 +653,7 @@ class HyperPanel final:public CCLayer {
 #include "fields.inc"
 #include "editor_tools.inc"
 #include "toolbox.inc"
+#include "formatting.inc"
     void changeProgram(int id){
         namespace studioUI=hypermenu::studio;
         const auto source=scriptSource(scriptSlot);
@@ -846,7 +850,7 @@ class HyperPanel final:public CCLayer {
         railDots={};railCards={};railGesture=false;railDragging=false;interrupted=false;
         reduced=quietMotion();
         actions.clear();editorInputs.clear();
-        sliderKnob=nullptr;sliderPreview=nullptr;sliderDrag=false;stageNode=nullptr;placed.clear();
+        sliderKnob=nullptr;sliderPreview=nullptr;sliderDrag=false;stageNode=nullptr;previewRoot=nullptr;playhead=nullptr;placed.clear();dragging=-1;divider=0;
         if(codeInput)codeInput->unfocus();
         if(searchInput)searchInput->unfocus();
         if(nameInput)nameInput->unfocus();
@@ -897,7 +901,7 @@ class HyperPanel final:public CCLayer {
                 }else toolGrid();
                 break;
             case 2:catalogue(height-3);break;
-            case 3:formatting(height-3);break;
+            case 3:formatScreen();break;
             case 4:studioPage(height-3);break;
             case 5:changes(height-3);break;
             default:settings(height-3);
@@ -926,9 +930,18 @@ class HyperPanel final:public CCLayer {
     void invoke(int id,bool held){
         if(id==191){close();return;}
         if(id==712){findNext();return;}
+        if(id==1660){
+            kind=studio==1?hx::Event:studio==0?hx::Hud:hx::Label;
+            page=3;classic=false;sourceOpen=false;previewOnly=false;drawer=false;fold=false;selectProject(0);
+            auto ids=lab.journal.project.list(kind);
+            if(!ids.empty())selectProject(ids.front());
+            if(studio==2&&selected)sourceEdit();
+            revealPage=true;render();return;
+        }
+        if(page==3&&id>=1500&&id<=1659){if(formatAction(id))render();return;}
         if(id>=1180&&id<1300){if(fieldAction(id))render();return;}
         if(id>=1100&&id<1500){if(toolAction(id,held))render();return;}
-        if(id>=100&&id<=106){fieldIndex=-1;tool=-1;propertyPage=0;group=0;starsOnly=false;toolPage=0;editSource=0;}
+        if(id>=100&&id<=106){fieldIndex=-1;tool=-1;propertyPage=0;group=0;starsOnly=false;toolPage=0;editSource=0;sourceOpen=false;classic=false;librarian=false;templateChoice=-1;previewOnly=false;drawer=false;fold=false;}
         if(id==170||id==171){
             rail.step(id==170?-1:1,reduced);layoutRail();return;
         }
@@ -995,7 +1008,11 @@ public:
     void update(float dt)override{
         if(closing)return;
         if(rail.advance(dt))layoutRail();
-        if(codeInput)syncEditor();
+        if(page==3)tickProject();
+        if(codeInput&&page==3&&sourceOpen){
+            auto face=codeInput->getContentLabel();
+            if(face->isQuadsDirty()||face->isTextDirty()||canvas->getOpacity()!=paintOpacity){paintProjectSource();paintOpacity=canvas->getOpacity();}
+        }else if(codeInput)syncEditor();
     }
     static HyperPanel* create(CCPoint origin){auto p=new HyperPanel;if(p->init(origin)){p->autorelease();return p;}delete p;return nullptr;}
     void registerWithTouchDispatcher()override{CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this,-2000,true);}
@@ -1005,6 +1022,7 @@ public:
         for(auto const& bounds:editorInputs)if(bounds.containsPoint(p))return false;
         active=touch;start=p;pressed=std::chrono::steady_clock::now();
         railDragging=false;interrupted=false;
+        if(projectStart(p))return;
         if(hit(p)==1184){sliderDrag=true;adjustSlider(p.x);return true;}
         windowGesture=!expanded&&hit(p)<0&&p.x>=0&&p.x<=fullWidth&&p.y>=height-31&&p.y<=height;
         windowMoved=false;
@@ -1024,6 +1042,7 @@ public:
     }
     void ccTouchMoved(CCTouch* touch,CCEvent*)override{
         if(active!=touch)return;
+        if(dragging>=0||divider){moveProject(canvas->convertToNodeSpace(touch->getLocation()),false);return;}
         if(sliderDrag){adjustSlider(canvas->convertToNodeSpace(touch->getLocation()).x);return;}
         if(windowGesture){dragWindow(touch);return;}
         if(!railGesture)return;
@@ -1040,6 +1059,7 @@ public:
         if(active!=touch)return;
         ccTouchMoved(touch,nullptr);
         active=nullptr;
+        if(dragging>=0||divider){moveProject(canvas->convertToNodeSpace(touch->getLocation()),true);return;}
         if(sliderDrag){sliderDrag=false;return;}
         if(windowGesture){finishWindowDrag();return;}
         const auto end=canvas->convertToNodeSpace(touch->getLocation());
@@ -1053,6 +1073,10 @@ public:
             return;
         }
         railGesture=false;
+        if(page==3&&fieldIndex<0&&drawer&&selectedItem()&&selectedItem()->drawable()&&previewRoot&&
+           start.x>paneLeft+paneWidth&&std::abs(dx)>26&&std::abs(dx)>std::abs(dy)*1.5f){
+            tab=(tab+(dx<0?1:3))%4;propertyPage=0;revealPage=true;render();return;
+        }
         if(std::abs(dx)>12||std::abs(dy)>12)return;
         const int id=hit(start);
         if(id!=hit(end))return;
@@ -1063,6 +1087,8 @@ public:
         if(active!=touch)return;
         active=nullptr;
         if(windowGesture)finishWindowDrag();
+        sliderDrag=false;
+        if(dragging>=0||divider){dragging=-1;divider=0;render();return;}
         if(railGesture){rail.resume(reduced);layoutRail();}
         railGesture=false;railDragging=false;interrupted=false;
     }
@@ -1070,6 +1096,9 @@ public:
         if(closing)return;
         if(fieldIndex>=0){fieldIndex=-1;render();return;}
         if(page==1&&tool>=0){tool=-1;render();return;}
+        if(page==3&&(sourceOpen||classic||librarian||templateChoice>=0||drawer||previewOnly)){
+            sourceOpen=false;classic=false;librarian=false;templateChoice=-1;drawer=false;previewOnly=false;render();return;
+        }
         if(page==4&&pane!=StudioPane::Editor){pane=StudioPane::Editor;render();return;}
         close();
     }

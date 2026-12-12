@@ -224,7 +224,8 @@
             return;
         }
         if(pane==StudioPane::More){
-            heading("Editor tools",x+10,top-13,9);
+            heading("Editor tools",x+10,top-13,8,white,69);
+            command("hm-design.png"_spr,"HUD project",x+w-116,top-21,88,16,1660,true,7);
             plainIcon("hm-close.png"_spr,x+w-13,top-13,10,716,17);
             const float bw=(w-24)/2;
             command("hm-undo.png"_spr,"Undo",x+10,top-42,bw,18,710);

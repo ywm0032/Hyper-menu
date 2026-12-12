@@ -51,5 +51,14 @@
     "success": "circle-check",
     "warning": "circle-alert",
     "error": "circle-x",
-    "info": "info"
+    "info": "info",
+    "activity": "activity",
+    "image": "image",
+    "variable": "variable",
+    "bookmark": "bookmark",
+    "copy": "copy",
+    "up": "arrow-up",
+    "down": "arrow-down",
+    "stop": "pause",
+    "import": "folder-input"
 }
