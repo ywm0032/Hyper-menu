@@ -37,6 +37,43 @@ inline double advanceSpeed(double current,double target,double dt,double duratio
     double next=std::lerp(current,target,amount);
     return std::abs(target-next)<.0005?target:next;
 }
-inline string keys="Off|A|B|C|D|E|F|G|H|I|J|K|L|M|N|O|P|Q|R|S|T|U|V|W|X|Y|Z|0|1|2|3|4|5|6|7|8|9";
 inline bool matches(string const& key,int code){return key.size()==1&&int(key[0])==code;}
+} // namespace hypermenu::hx
+
+namespace hypermenu::hx {
+struct FixedClock {
+    double backlog=0;
+    int take(double dt,double rate){
+        if(!std::isfinite(dt)||dt<=0||!std::isfinite(rate)||rate<1)return 0;
+        backlog=std::min(backlog+dt,.25);
+        int steps=std::min(32,int(std::floor(backlog*rate+1e-8)));
+        backlog=std::max(0.,backlog-steps/rate);
+        return steps;
+    }
+};
+inline const Fields menuOptions={
+    {"uiScale","UI scale",1,.65,1.25,.05},{"dim","Background opacity",.91,0,1,.05},
+    {"orbScale","Button scale",1,.65,1.6,.05},{"orbAlpha","Button opacity",1,.2,1,.05},
+    {"orbShow","Button visibility","Everywhere","Everywhere|Main and pause|Main only"},flagField("follow","Smooth dragging",true),
+    {"key","Menu key","Off",keyChoices},flagField("pop","Pop while held",true),
+    flagField("animate","Menu animations",true),flagField("fadeIn","Fade on opening",true),flagField("scaleIn","Scale on opening",true),
+    {"slide","Page transition","Left","Left|Right|Up|Down|Scale|Off"},{"duration","Transition (ms)",230,80,650,10},
+    flagField("snow","Menu snow"),flagField("suspend","Disable cheats in menu",true),
+    {"theme","Theme","Transparent","Transparent|Dark|Gradient|Image"},
+    tintField("upper","Top colour","#311044"),tintField("lower","Bottom colour","#080510"),
+    flagField("accentOn","Custom accent"),tintField("accent","Accent","#9419EA"),
+    {"language","Menu language","English","English|Español|简体中文"},
+    flagField("blur","Blur game behind menu")
+};
+inline const Fields shortcuts={
+    flagField("float","Floating shortcuts"),{"size","Scale",1,.65,1.65,.05},
+    {"x","Horizontal %",3,0,100,1},{"y","Vertical %",50,0,100,1},
+    tintField("tint","Icon colour","#FFFFFF"),tintField("back","Button colour","#8822C8"),
+    {"alpha","Opacity",.9,.2,1,.05},flagField("hold","Hold to run"),
+    {"restart","Restart key","Off",keyChoices},{"practice","Practice key","Off",keyChoices},
+    {"pause","Pause key","Off",keyChoices},{"step","Step key","Off",keyChoices},
+    flagField("restartOn","Restart button",true),flagField("practiceOn","Practice button",true),
+    flagField("pauseOn","Pause button",true),flagField("speedOn","Speed button",true)
+};
+inline void setDefaults(Bag& bag,Fields const& fields){for(auto& f:fields)bag.put(f.key,f.initial);}
 } // namespace hypermenu::hx

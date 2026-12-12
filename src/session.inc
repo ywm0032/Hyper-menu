@@ -10,7 +10,28 @@ std::string toolKey(int i){return "lab-"+std::to_string(i)+"-";}
 bool quietMotion(){return flag("motion")||flag("lab-quiet");}
 struct Workspace {
     hx::Config cfg;
-    hx::Bag menu;
+    hx::Bag menu,shortcuts;
+    hx::FixedClock clock;
+    bool speedHeld=false,speedBeforeHold=false,menuOpen=false,capturing=false;
+    int confirm=-1;
+    double deadline=0;
+    bool previewFinish=false;
+    int shortcutAction=-1;
+    void preferences(bool save){
+        auto io=[&](hx::Bag& bag,hx::Fields const& fields,std::string prefix){
+            for(auto const& f:fields){
+                auto key=prefix+f.key;
+                if(save)mod()->setSavedValue(key,f.read(bag));
+                else{
+                    auto val=mod()->getSavedValue<std::string>(key,f.initial);
+                    auto v=f.checked(val);bag.put(f.key,v.empty()?f.initial:v);
+                }
+            }
+        };
+        io(menu,hx::menuOptions,"appearance-");io(shortcuts,hx::shortcuts,"shortcut-");
+        overrideAccent=menu.yes("accentOn")?menu.color("accent"):-1;
+        menuLanguage=menu.get("language");++appearanceRevision;
+    }
     hx::Journal journal;
     hx::EventBus events;
     hx::Stats stats;
@@ -65,7 +86,7 @@ struct Workspace {
     }
     void load(){
         if(loaded)return;
-        loaded=true;
+        loaded=true;preferences(false);
         for(int i=0;i<hx::Tools;++i){
             auto k=toolKey(i);cfg.enabled[i]=flag(k+"enabled");cfg.suspended[i]=mod()->getSavedValue<int>(k+"paused",-1);
             for(auto const& f:hx::options(i)){
@@ -133,7 +154,7 @@ struct Workspace {
         }
     }
     void open(PlayLayer* l){
-        load();owner=l;stats={};resetEvents();nearby.clear();selectedStart=-1;
+        load();owner=l;stats={};speedHeld=false;shortcutAction=confirm=-1;resetEvents();nearby.clear();selectedStart=-1;
         checkpointNames.clear();cpHistory.clear();modeDeaths={};
         auto level=l->m_level;
         key="session-"+std::to_string(level?int(level->m_levelID):0)+"-"+
@@ -146,7 +167,7 @@ struct Workspace {
         resolve(l);fire("onLevelStart");
     }
     void restart(PlayLayer* l){
-        stats.reset();resolve(l);
+        stats.reset();resolve(l);clock={};previewFinish=false;confirm=shortcutAction=-1;
         cpTime=0;attemptAt=nowSeconds();deadAt=-10;contactAt=-10;needReset=false;restartFull=false;restartAt=-1;
         frameSteps=0;inputAt=-1;previousProgress=0;musicSync=true;lastClock=0;cpPending=false;
         if(l->m_player1){checkpoint=frozen=l->m_player1->getPosition();lastUpsideDown=l->m_player1->m_isUpsideDown;lastSpeed=l->m_player1->m_playerSpeed;}
@@ -159,7 +180,7 @@ struct Workspace {
             for(auto const& f:hx::options(i))cfg.opt[i].put(f.key,f.initial);
             persist(i);
         }
-        budget=false;restartAt=-1;frameSteps=0;speed=1;resolve(owner);
+        budget=false;restartAt=-1;frameSteps=0;speed=1;clock={};speedHeld=false;shortcutAction=-1;resolve(owner);
     }
 } lab;
 double processMemory(){
@@ -207,6 +228,8 @@ void musicSettings(PlayLayer* l){
     }
     if(!use&&lab.originalMusic>=0){audio->setBackgroundMusicVolume(float(lab.originalMusic));lab.originalMusic=-1;}
     double pitch=l&&lab.on(hx::Speed)&&lab.opt(hx::Speed).yes("sync",true)?lab.speed:1;
+    if(l&&lab.on(hx::Pitch))pitch*=std::exp2(lab.opt(hx::Pitch).n("shift",0,-12,12)/12);
+    pitch=std::clamp(pitch,.05,6.);
     if(std::abs(lab.lastPitch-pitch)>.004||(pitch==1&&lab.lastPitch!=1)){
         audio->setChannelPitch(0,AudioTargetType::MusicChannel,float(pitch));lab.lastPitch=pitch;
     }

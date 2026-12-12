@@ -22,11 +22,13 @@ struct Field {
 inline Field flagField(string key,string name,bool on=false){return {key,name,on?"1":"0","bool"};}
 inline Field tintField(string key="color",string name="Colour",string val="#A855F7"){return {key,name,val,"color"};}
 using Fields=std::vector<Field>;
+inline const string keyChoices="Off|A|B|C|D|E|F|G|H|I|J|K|L|M|N|O|P|Q|R|S|T|U|V|W|X|Y|Z|0|1|2|3|4|5|6|7|8|9";
+// Existing ids are also save keys. Append new IDs at the tail.
 enum Tool { Noclip, Speed, Restart, NoDeath, Freeze, TestBox, Mirror, Shake, Zoom, Rotation, Offset, Flash, Particles, Pulse, WavePulse, Transition, Background, Ground, Deco,
     Start, Music, AutoCP, Checkpoints, Step, AutoRestart, Section, Ghost, PauseDeath,
     Fps, Performance, Adaptive, FrameTime, Stability, Vsync, Detail, Memory, Profiler,
     Boxes, BoxTrail, WaveTrail, Trail, DeathFX, Progress, BgTint, FloorTint, ObjectTint, Opacity, Transparent, HidePlayer, HidePause, HidePractice, HideAttempt, HideBar, HideEnd,
-    Collision, Coach, Heat, Timeline, Timing, Compare, Modes, Difficulty, SessionInfo, Challenge, Tools };
+    Collision, Coach, Heat, Timeline, Timing, Compare, Modes, Difficulty, SessionInfo, Challenge, Pitch, ClockRate, ConfirmRestart, ConfirmPractice, Tools };
 struct ToolSpec {string title,description;Fields fields;bool assist=false;};
 inline const std::array<ToolSpec,Tools> specs=[]{
     auto f=[](string k,string title,bool on=false){return flagField(k,title,on);};auto c=tintField;
@@ -37,8 +39,10 @@ inline const std::array<ToolSpec,Tools> specs=[]{
         f("counter","Death counter",true),f("accuracy","Accuracy",true),{"limit","Deaths (0 unlimited)",0,0,999},{"minimum","Minimum %",0,0,100,.1},f("auto","Restart on limit",true)},true};
     a[Speed]={"Speedhack","Scale the game clock for the selected mode.",{
         {"factor","Multiplier",1,0.1,4,.05},{"step","Increment",.05,.01,1,.01},f("sync","Sync music",true),
-        {"smooth","Transition (ms)",200,0,2000,50}},true};
-    a[Restart]={"Instant Restart","Shorten the delay after a death.",{{"delay","Delay (ms)",40,0,1500,10},f("animate","Fade on restart"),{"key","Restart key","R","R|T|Y|Off"}}};
+        {"smooth","Transition (ms)",200,0,2000,50},f("range","Auto in range"),{"from","Start %",0,0,99.9,.1},{"to","End %",100,.1,100,.1},
+        {"key","Toggle key","Off",keyChoices},{"slower","Slower key","Off",keyChoices},{"faster","Faster key","Off",keyChoices},
+        f("hold","Hold toggle key"),f("meter","Show multiplier",true)},true};
+    a[Restart]={"Instant Restart","Shorten the delay after a death.",{{"delay","Delay (ms)",40,0,1500,10},f("animate","Fade on restart"),{"key","Restart key","R",keyChoices}}};
     a[NoDeath]={"No Death Effect","Suppress selected parts of the death sequence.",{f("parts","Hide particles",true),f("sound","Mute death sound",true),f("shake","No shake",true)}};
     a[Freeze]={"Freeze Player","Lock position on selected axes in practice.",{f("x","Lock X",true),f("y","Lock Y",true)},true};
     a[TestBox]={"Hitbox Customisation","Draw scaled boxes and highlight test overlaps in practice.",{{"player","Player scale",1,.1,3,.05},{"object","Object scale",1,.1,3,.05},f("test","Test overlap",true)},true};
@@ -104,20 +108,24 @@ inline const std::array<ToolSpec,Tools> specs=[]{
     a[Difficulty]={"Difficulty Analysis","Estimate difficult sections from inputs and collisions.",{}};
     a[SessionInfo]={"Session Intelligence","Compare this level with local personal records.",{}};
     a[Challenge]={"Personal Challenge","Complete consecutive runs above your targets.",{{"goal","Required runs",3,1,100},{"accuracy","Minimum accuracy",98,0,100,.1},{"progress","Progress goal",75,1,100}}};
+    a[Pitch]={"Pitch Shifter","Adjust music pitch by semitones. Combine with speed sync.",{{"shift","Semitones",0,-12,12,.5}},false};
+    a[ClockRate]={"Fixed Update Rate","Request fixed update steps. GD still owns its internal physics ticks.",{{"rate","Steps per second",240,30,480,10}},true};
+    a[ConfirmRestart]={"Confirm Restart","Repeat a manual restart to confirm.",{{"window","Confirm within (s)",2,1,5,.5}}};
+    a[ConfirmPractice]={"Confirm Practice","Repeat a practice switch to confirm.",{{"window","Confirm within (s)",2,1,5,.5}}};
     return a;
 }();
-inline int category(int t){return t<Start?0:t<Fps?1:t<Boxes?2:t<Collision?3:4;}
+inline int category(int t){if(t==Pitch||t==ClockRate)return 8;if(t>=ConfirmRestart)return 0;return t<Start?0:t<Fps?1:t<Boxes?2:t<Collision?3:4;}
 inline bool practiceLocked(int t){return t==Step||t==Section||t==AutoCP||t==Music||t==Freeze||t==TestBox||t==Checkpoints;}
 inline bool conflicting(int a,int b){
     if(a>b)std::swap(a,b);
-    return (a==Speed&&b==Step)||(a==Restart&&b==PauseDeath)||(a==NoDeath&&b==DeathFX)||
+    return (a==Speed&&b==Step)||(a==Step&&b==ClockRate)||(a==Restart&&b==PauseDeath)||(a==NoDeath&&b==DeathFX)||
         (a==Freeze&&b==Step)||(a==AutoRestart&&b==Section)||(a>=Opacity&&b<=HidePlayer&&a!=b)||
         (a==Restart&&b==AutoRestart)||(a==Noclip&&b==PauseDeath);
 }
 inline Fields options(int tool){
     auto out=specs[tool].fields;
-    if(!practiceLocked(tool)&&tool!=Ghost&&tool<Fps)out.push_back(flagField("practice","Practice only",specs[tool].assist));
-    if(tool<Fps||(tool>=Boxes&&tool<Collision)||tool==Heat)out.emplace_back("mode","Gamemode","Any",modes);
+    if(!practiceLocked(tool)&&tool!=Ghost&&(tool<Fps||tool==ClockRate||tool==Pitch))out.push_back(flagField("practice","Practice only",specs[tool].assist));
+    if(tool<Fps||(tool>=Boxes&&tool<Collision)||tool==Heat||tool==Pitch||tool==ClockRate)out.emplace_back("mode","Gamemode","Any",modes);
     if(!specs[tool].assist)out.push_back(flagField("protect","Auto Safe trigger"));
     return out;
 }
@@ -132,7 +140,7 @@ struct Config {
     void resolve(bool practice,View mode,bool automatic){
         count=0;protect=false;
         for(int i=0;i<Tools;++i){
-            active[i]=enabled[i]&&(practice||(!practiceLocked(i)&&!opt[i].yes("practice",i==Ghost||(specs[i].assist&&i<Fps))));
+            active[i]=enabled[i]&&(practice||(!practiceLocked(i)&&!opt[i].yes("practice",i==Ghost||(specs[i].assist&&(i<Fps||i==ClockRate)))));
             if(active[i]&&opt[i].data.contains("mode")){
                 auto const& m=opt[i].data.at("mode");if(m!="Any"&&m!=mode)active[i]=false;
             }

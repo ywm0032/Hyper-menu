@@ -5,6 +5,7 @@
 #include "workspace.hpp"
 #include "telemetry.hpp"
 #include "inspector.hpp"
+#include "controls.hpp"
 #include <vector>
 #undef hyper
 #include <limits>

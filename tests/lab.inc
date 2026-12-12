@@ -38,6 +38,19 @@
     CHECK(hx::pose(*doc.find(ani),0,true).scale==1);
     doc.erase(event);CHECK(doc.find(label)->link("event")==0);
     CHECK(j.commit().empty());j.step(false);CHECK(doc.save()==saved);j.step(true);CHECK(!doc.find(event));
+    auto centred=hx::centreCaption(11,4,53);
+    CHECK(centred.icon-5.5f==-(centred.text+26.5f));
+    CHECK(hx::pressedScale(54,24)>1&&hx::pressedScale(200,30)<1.04);
+    CHECK(hx::matchScore("Speedhack","SpdHk")>=0&&hx::matchScore("Speedhack","xyz")<0);
+    CHECK(hx::matches("M",77)&&!hx::matches("Off",79));
+    hx::Bag speedOptions;speedOptions.set("factor",2);speedOptions.set("from",30);speedOptions.set("to",80);speedOptions.set("range",1);
+    CHECK(hx::speedTarget(speedOptions,29)==1&&hx::speedTarget(speedOptions,30)==2&&hx::speedTarget(speedOptions,80)==1);
+    speedOptions.set("to",20);CHECK(!hx::inSpeedRange(speedOptions,25));
+    CHECK(hx::advanceSpeed(1,2,.1,0)==2&&hx::advanceSpeed(1,2,.1,200)>1.89);
+    hx::FixedClock steps;
+    CHECK(steps.take(1./120,60)==0&&steps.take(1./120,60)==1);
+    CHECK(steps.take(.5,480)==32&&steps.take(-1,60)==0);
+    for(auto const* sheet:{&hx::menuOptions,&hx::shortcuts})for(auto const& f:*sheet)CHECK(!f.checked(f.initial).empty());
     hx::Config cfg;
     for(int i=0;i<hx::Tools;++i){
         CHECK(!hx::specs[i].title.empty());

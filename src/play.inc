@@ -1,15 +1,16 @@
 constexpr char PLAY_INK[]="ywm0032.hyper-menu/play-ink";
 constexpr char WORLD_INK[]="ywm0032.hyper-menu/world-ink";
 constexpr char PLAY_REPORT[]="ywm0032.hyper-menu/readout";
-inline bool enabled(int t){return lab.owner&&lab.on(t);}
+inline bool enabled(int t){return lab.owner&&lab.on(t)&&!(lab.menuOpen&&lab.menu.yes("suspend",true));}
 void applySettings(PlayLayer* l){
     lab.resolve(l);updateProtection(l);lab.musicSync=true;
     frameLimit(l!=nullptr);musicSettings(l);
     if(!l||!l->m_player1)return;
-    if(enabled(hx::Freeze))lab.frozen=l->m_player1->getPosition();
-    if(!enabled(hx::AutoRestart)&&!enabled(hx::Section)&&!enabled(hx::Noclip)&&!lab.restartFull)lab.restartAt=-1;
+    if(lab.on(hx::Freeze))lab.frozen=l->m_player1->getPosition();
+    if(lab.deadAt<0&&!lab.on(hx::AutoRestart)&&!lab.on(hx::Section)&&!lab.on(hx::Noclip)&&!lab.restartFull)lab.restartAt=-1;
     if(!enabled(hx::Step))lab.frameSteps=0;
     if(!enabled(hx::Speed))lab.speed=1;
+    if(!enabled(hx::ClockRate))lab.clock={};
 }
 void syncMode(PlayLayer* l){
     auto p=l->m_player1;
@@ -143,7 +144,8 @@ void readout(PlayLayer* l,double now){
     if(!lab.cfg.count)return;
     bool display=lab.restartAt>=0||(enabled(PauseDeath)&&lab.deadAt>=0)||(enabled(Adaptive)&&lab.budget);
     for(int t:{Noclip,Section,Stability,FrameTime,Memory,Profiler,Progress})display|=enabled(t);
-    for(int t=Collision;t<Tools;++t)display|=enabled(t);
+    for(int t=Collision;t<=Challenge;++t)display|=enabled(t);
+    display|=enabled(Speed)&&lab.opt(Speed).yes("meter",true);
     if(!display)return;
     auto root=CCNode::create();root->setID(PLAY_REPORT);l->addChild(root,103);
     float y=size.height-33;
@@ -155,6 +157,7 @@ void readout(PlayLayer* l,double now){
         if(a.yes("counter",true))row("Noclip deaths   "+decimal(s.current.clips));
         if(a.yes("accuracy",true))row("Accuracy   "+decimal(s.current.accuracy(),2)+"%");
     }
+    if(enabled(Speed)&&lab.opt(Speed).yes("meter",true))row("Speed   "+decimal(lab.speed,2)+"x");
     if(enabled(Section))row("Section   "+decimal(s.sections)+" / "+lab.opt(Section).get("goal"));
     if(enabled(Challenge))row("Streak   "+decimal(s.successes)+" / "+lab.opt(Challenge).get("goal"));
     if(enabled(Stability))row("FPS   "+decimal(s.low,0)+" / "+decimal(s.average,0)+" / "+decimal(s.maximum,0));

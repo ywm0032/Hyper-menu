@@ -28,7 +28,7 @@ class $modify(HyperPlay,PlayLayer){
         lab.fire("onCheckpoint");
     }
     void pauseGame(bool unfocused){
-        if(lab.owner==this){lab.fire("onPause");lab.remember();lab.lastClock=0;lab.dirty=true;}
+        if(lab.owner==this){releaseSpeed();lab.confirm=-1;lab.fire("onPause");lab.remember();lab.lastClock=0;lab.dirty=true;}
         PlayLayer::pauseGame(unfocused);
     }
     void resume(){
@@ -37,7 +37,7 @@ class $modify(HyperPlay,PlayLayer){
     }
     void onQuit(){
         if(lab.owner==this){
-            lab.finish();lab.remember();
+            releaseSpeed();lab.shortcutAction=-1;lab.finish();lab.remember();
             musicSettings(nullptr);lab.nearby.clear();lab.owner=nullptr;lab.resolve(nullptr);frameLimit(false);
         }
         PlayLayer::onQuit();
@@ -78,7 +78,7 @@ class $modify(HyperPlay,PlayLayer){
     }
     void showCompleteEffect(){if(!enabled(hx::HideEnd))PlayLayer::showCompleteEffect();}
     void levelComplete(){
-        if(this==lab.owner){
+        if(this==lab.owner&&!lab.previewFinish){
             lab.stats.current.progress=100;lab.previousProgress=100;
             if(m_isPracticeMode)++lab.stats.completed;
             lab.finish();lab.fire("onLevelEnd");lab.remember();
@@ -146,6 +146,21 @@ class $modify(HyperClock,GJBaseGameLayer){
         auto l=lab.owner;
         if(!l||l!=static_cast<GJBaseGameLayer*>(this)||!l->m_player1||l->m_isPaused){GJBaseGameLayer::update(dt);return;}
         const double now=nowSeconds();
+        if(lab.shortcutAction>=0&&!lab.restartFull&&!l->m_hasCompletedLevel){
+            auto action=Quick(lab.shortcutAction);lab.shortcutAction=-1;
+            if(action==Quick::Restart){l->resetLevel();return;}
+            if(action==Quick::Practice){l->togglePracticeMode(!l->m_isPracticeMode);return;}
+            if(action==Quick::Pause){l->pauseGame(false);return;}
+            if(action==Quick::Finish&&l->m_isPracticeMode&&!l->m_player1->m_isDead){
+                updateProtection(l,false,true);
+                if(markedAttempt(l)){
+                    lab.previewFinish=true;
+                    TestResultScope scope(l);
+                    l->playEndAnimationToPos(l->m_player1->getPosition());
+                }
+                return;
+            }
+        }
         if(lab.restartAt>=0&&lab.restartAt<=now){
             lab.restartAt=-1;lab.flashAt=now;
             if(lab.restartFull){lab.restartFull=false;l->resetLevelFromStart();}
@@ -161,13 +176,22 @@ class $modify(HyperClock,GJBaseGameLayer){
         }
         if(enabled(hx::Speed)){
             auto& opt=lab.opt(hx::Speed);double t=opt.n("smooth");
-            lab.speed=std::lerp(lab.speed,opt.n("factor",1,.1,4),t<=0?1:std::min(1.,actual*4000/t));
+            lab.speed=hx::advanceSpeed(lab.speed,hx::speedTarget(opt,lab.previousProgress),actual,t);
         }else lab.speed=1;
-        if(enabled(hx::Speed)||lab.lastPitch!=1||lab.musicSync||lab.originalMusic>=0)musicSettings(l);
+        if(enabled(hx::Speed)||enabled(hx::Pitch)||lab.lastPitch!=1||lab.musicSync||lab.originalMusic>=0)musicSettings(l);
         if(enabled(hx::Step)&&lab.frameSteps>0){--lab.frameSteps;dt=1.f/240;}
         else dt=float(dt*lab.speed);
         int before=m_tickIndex;
-        GJBaseGameLayer::update(dt);
+        if(enabled(hx::ClockRate)&&!enabled(hx::Step)&&!l->m_player1->m_isDead){
+            auto rate=lab.opt(hx::ClockRate).n("rate",240,30,480);
+            auto count=lab.clock.take(dt,rate);int done=0;auto attempt=lab.stats.attempts;
+            while(done<count){
+                GJBaseGameLayer::update(float(1./rate));++done;
+                if(lab.owner!=l||lab.stats.attempts!=attempt)return;
+                if(l->m_isPaused||!l->m_player1||l->m_player1->m_isDead||l->m_hasCompletedLevel||lab.restartFull)break;
+            }
+            dt=float(done/rate);
+        }else GJBaseGameLayer::update(dt);
         if(lab.owner!=l)return;
         lab.updateCost=(nowSeconds()-now)*1000;
         lab.ticks+=std::max(0,m_tickIndex-before);lab.tickTime+=actual;
@@ -221,9 +245,32 @@ class $modify(HyperKeys,CCKeyboardDispatcher){
     bool dispatchKeyboardMSG(enumKeyCodes code,bool down,bool repeat,double time){
         auto l=lab.owner;
         auto scene=CCDirector::sharedDirector()->getRunningScene();
-        if(l&&!l->m_isPaused&&down&&!repeat&&enabled(hx::Restart)&&scene&&!scene->getChildByID(PANEL_ID)){
-            auto key=lab.opt(hx::Restart).get("key","R");
-            if(key.size()==1&&int(code)==int(key[0])){lab.restartAt=nowSeconds();return true;}
+        auto& speed=lab.opt(hx::Speed);
+        if(!down&&lab.speedHeld&&hx::matches(speed.get("key"),int(code))){releaseSpeed();return true;}
+        if(scene&&!scene->getChildByID(PANEL_ID)&&down&&!repeat){
+            if((!l||l->m_isPaused)&&hx::matches(lab.menu.get("key"),int(code))){
+                auto size=CCDirector::sharedDirector()->getWinSize();
+                openHyper({size.width*.5f,size.height*.5f});return true;
+            }
+            if(l&&!l->m_isPaused){
+                auto hit=[&](const hx::Bag& bag,const char* key){return hx::matches(bag.get(key),int(code));};
+                if(hit(speed,"key")){
+                    if(speed.yes("hold")){
+                        if(lab.speedHeld)return true;
+                        lab.speedHeld=true;lab.speedBeforeHold=lab.cfg.enabled[hx::Speed];
+                        if(lab.speedBeforeHold)return true;
+                    }
+                    queueQuick(Quick::Speed);return true;
+                }
+                if(hit(speed,"faster")){queueQuick(Quick::Faster);return true;}
+                if(hit(speed,"slower")){queueQuick(Quick::Slower);return true;}
+                if(hit(lab.shortcuts,"practice")){queueQuick(Quick::Practice);return true;}
+                if(hit(lab.shortcuts,"pause")){queueQuick(Quick::Pause);return true;}
+                if(hit(lab.shortcuts,"step")){queueQuick(Quick::Step);return true;}
+                if(hit(lab.shortcuts,"restart")||(enabled(hx::Restart)&&hit(lab.opt(hx::Restart),"key"))){
+                    queueQuick(Quick::Restart);return true;
+                }
+            }
         }
         return CCKeyboardDispatcher::dispatchKeyboardMSG(code,down,repeat,time);
     }

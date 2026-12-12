@@ -11,6 +11,7 @@ struct WidgetState{
 };
 class HyperOverlay final:public CCLayer {
     int revision=-1,touchID=-1,scrollID=-1;
+    FloatingControls floating;
     hx::Layout layout;
     CCTouch* tracked=nullptr;
     float scrollY=0;
@@ -32,7 +33,7 @@ public:
         v->addChild(v->area);parent->addChild(v,97);v->scheduleUpdate();return v;
     }
     void onExit()override{
-        touchID=scrollID=-1;tracked=nullptr;
+        floating.lift(true);touchID=scrollID=-1;tracked=nullptr;
         if(game&&lab.owner==game){
             lab.finish();lab.remember();musicSettings(nullptr);
             lab.nearby.clear();lab.owner=nullptr;lab.resolve(nullptr);frameLimit(false);
@@ -44,6 +45,7 @@ public:
         auto scene=CCDirector::sharedDirector()->getRunningScene();
         if(tracked||!game||game!=lab.owner||game->m_isPaused||!scene||scene->getChildByID(PANEL_ID))return false;
         auto pos=area->convertToNodeSpace(touch->getLocation());
+        if(floating.begin(touch,pos))return true;
         if(lastStep&&CCRect(390,36,44,36).containsPoint(pos)){lab.frameSteps=int(lab.opt(hx::Step).n("count",1,1,60));return true;}
         hx::Item const* top=nullptr;int z=-51;
         for(auto const& it:lab.journal.project.items){
@@ -76,6 +78,10 @@ public:
         return false;
     }
     void ccTouchMoved(CCTouch* t,CCEvent*)override{
+        if(t==floating.touch){
+            if(!floating.slots[floating.held].bounds.containsPoint(area->convertToNodeSpace(t->getLocation())))floating.lift(true);
+            return;
+        }
         if(t!=tracked)return;
         if(scrollID>=0){
             float y=area->convertToNodeSpace(t->getLocation()).y;
@@ -87,8 +93,8 @@ public:
         auto b=layout.at(touchID);double p=node->convertToNodeSpace(t->getLocation()).x/b.w;lab.dirty=true;
         lab.events.overrides.set(var->title(),std::lerp(item->n("min"),item->n("max",100),std::clamp(p,0.,1.)));
     }
-    void ccTouchEnded(CCTouch* t,CCEvent*)override{if(t==tracked){touchID=scrollID=-1;tracked=nullptr;}}
-    void ccTouchCancelled(CCTouch* t,CCEvent* e)override{ccTouchEnded(t,e);}
+    void ccTouchEnded(CCTouch* t,CCEvent*)override{if(t==floating.touch)floating.lift(false);if(t==tracked){touchID=scrollID=-1;tracked=nullptr;}}
+    void ccTouchCancelled(CCTouch* t,CCEvent* e)override{if(t==floating.touch)floating.lift(true);else ccTouchEnded(t,e);}
     void update(float)override{
         if(game&&lab.owner!=game)return;
         // Completion effects can stop the game's physics ticks. Keep the
@@ -100,6 +106,8 @@ public:
         bool change=revision!=lab.journal.revision;
         if(change){layout.build(doc);tracked=nullptr;touchID=scrollID=-1;area->removeAllChildrenWithCleanup(true);views.clear();stepButton=nullptr;revision=lab.journal.revision;}
         if(game){
+            if(!change&&game->m_isPaused)floating.lift(true);
+            floating.update(area,change);
             lastStep=lab.on(hx::Step);
             if(!stepButton&&lastStep){
                 stepButton=CCNode::create();addChildButton();

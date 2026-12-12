@@ -140,6 +140,7 @@
     void settings(float){
         const float x=22.5f,w=width-x-12,c=(w-7)/2,rx=x+c+7;
         pageHeading("hm-settings.png"_spr,"Settings","Personalise Hyper Menu on this device.");
+        command("hm-palette.png"_spr,"Customise",x+w-84,187,84,20,1700,true);
         surface(x,61,c,114);surface(rx,61,c,114);
         glyph("hm-palette.png"_spr,x+15,160,11,purple);
         heading("Appearance",x+26,160,10);

@@ -1,5 +1,8 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
+#include <Geode/binding/MoreOptionsLayer.hpp>
+#include <Geode/binding/VideoOptionsLayer.hpp>
+#include <Geode/cocos/misc_nodes/CCRenderTexture.h>
 #include <Geode/modify/GJEffectManager.hpp>
 #include <Geode/modify/PlayerObject.hpp>
 #include <Geode/modify/GameObject.hpp>
@@ -97,7 +100,11 @@ void rect(CCDrawNode* d,float x,float y,float w,float h,float radius,ccColor4F f
     }
     d->drawPolygon(p.data(),static_cast<unsigned>(p.size()),fill,border.a>0?.23f:0.f,border);
 }
+int overrideAccent=-1,appearanceRevision=0;
+std::string menuLanguage;
+#include "language.inc"
 ccColor4F accent(){
+    if(overrideAccent>=0)return rgba((overrideAccent>>16)/255.f,((overrideAccent>>8)&255)/255.f,(overrideAccent&255)/255.f);
     static const std::array<ccColor4F,4> colors={rgba(.55f,.095f,.89f),rgba(.25f,.60f,.88f),rgba(.22f,.67f,.54f),rgba(.83f,.34f,.57f)};
     return colors[std::clamp(mod()->getSavedValue<int>("accent-index",0),0,3)];
 }
@@ -238,10 +245,10 @@ hypermenu::Safety safetySettings(){
 bool markedAttempt(PlayLayer* layer){return layer&&layer->getChildByID(SAFE_ID);}
 #include "notices.inc"
 #include "session.inc"
-void updateProtection(PlayLayer* layer,bool restart=false){
+void updateProtection(PlayLayer* layer,bool restart=false,bool force=false){
     if(!layer)return;
     auto marker=layer->getChildByID(SAFE_ID);
-    const bool protect=(lab.owner==layer&&lab.cfg.protect)||safetySettings().protectedRun(marker!=nullptr,restart);
+    const bool protect=force||(lab.owner==layer&&lab.cfg.protect)||safetySettings().protectedRun(marker!=nullptr,restart);
     if(!protect){
         if(marker)marker->removeFromParent();
         return;
@@ -274,6 +281,7 @@ void applyFeature(int i){
     refreshHUD(PlayLayer::get());
 }
 #include "paint.inc"
+#include "quick.inc"
 #include "widgets.inc"
 #include "play.inc"
 #include "snapshot.inc"
@@ -358,7 +366,7 @@ class HyperPanel final:public CCLayer {
     }
     void caption(CCNode* parent,char const* file,std::string const& title,float w,float h,float size){
         float iconSize=file?std::min(h*.57f,w*.31f):0, gap=file?std::min(4.f,h*.20f):0;
-        auto body=text(parent,title,0,0,size,white,false,std::max(1.f,w-8-iconSize-gap),true);
+        auto body=text(parent,localised(title),0,0,size,white,false,std::max(1.f,w-8-iconSize-gap),true);
         float tw=body?body->getContentSize().width*body->getScaleX():0;
         auto centre=hx::centreCaption(iconSize,gap,tw);
         if(file)asset(parent,file,centre.icon,0,iconSize,iconSize,white,255,2);
@@ -381,8 +389,8 @@ class HyperPanel final:public CCLayer {
         roundedAsset(node,buttonTexture(selected),0,0,w,h,std::min(h*.32f,7.f),selected?tint(accent()):white);
         caption(node,nullptr,title,w,h,std::min(11.5f,h*.55f));
     }
-    void label(std::string const& value,float x,float y,float s=11,ccColor3B c=white,float max=0){text(canvas,value,x,y,s,c,true,max,s>=13);}
-    void heading(std::string const& value,float x,float y,float s=13,ccColor3B c=white,float max=0){text(canvas,value,x,y,s,c,true,max,true);}
+    void label(std::string const& value,float x,float y,float s=11,ccColor3B c=white,float max=0){text(canvas,localised(value),x,y,s,c,true,max,s>=13);}
+    void heading(std::string const& value,float x,float y,float s=13,ccColor3B c=white,float max=0){text(canvas,localised(value),x,y,s,c,true,max,true);}
     void icon(int index,float x,float y,float size=17,bool selected=false){
         static const std::array<char const*,9> files={"hm-home.png"_spr,"hm-bolt.png"_spr,"hm-bag.png"_spr,"hm-type.png"_spr,"hm-code.png"_spr,"hm-calendar.png"_spr,"hm-settings.png"_spr,"hm-gauge.png"_spr,"hm-layers.png"_spr};
         if(index<0||index>=static_cast<int>(files.size()))return;
@@ -501,13 +509,25 @@ class HyperPanel final:public CCLayer {
         mod()->setSavedValue("avatar-generation",generation);
         if(path!=previous)discardAvatarCopy(old,previous);
     }
-    static std::string importAvatar(asp::fs::Path const& chosen){
+    static std::string importAvatar(asp::fs::Path const& chosen,bool theme){
         auto size=asp::fs::fileSize(chosen);
         if(size.isOk()&&std::move(size).unwrap()>hypermenu::maxAvatarBytes)return "PNG limit is 2 MB";
         auto bytes=geode::utils::file::readBinary(chosen);
         if(!bytes.isOk())return "Could not read image";
         auto data=std::move(bytes).unwrap();
         if(!hypermenu::validAvatarPng(data))return "PNG only, up to 1024 px";
+        if(theme){
+            int serial=std::clamp(mod()->getSavedValue<int>("theme-sequence",0),0,999999)+1;
+            auto path=mod()->getSaveDir()/("menu-image-"+std::to_string(serial)+".png");
+            if(path==chosen||!geode::utils::file::writeBinary(path,data).isOk()||!CCSprite::create(path.string().c_str()))return "Image import failed";
+            auto old=mod()->getSavedValue<std::string>("theme-path","");
+            if(serial>1&&!old.empty()&&old==(mod()->getSaveDir()/("menu-image-"+std::to_string(serial-1)+".png")).string()){
+                CCTextureCache::sharedTextureCache()->removeTextureForKey(old.c_str());
+                (void)asp::fs::removeFile(asp::fs::Path(old));
+            }
+            mod()->setSavedValue("theme-sequence",serial);mod()->setSavedValue("theme-path",path.string());
+            lab.menu.put("theme","Image");lab.preferences(true);return "Theme updated";
+        }
         int n=std::clamp(mod()->getSavedValue<int>("avatar-generation",0),0,1000000);
         n=n>=1000000?1:n+1;
         auto dest=mod()->getSaveDir()/("avatar-"+std::to_string(n)+".png");
@@ -521,14 +541,14 @@ class HyperPanel final:public CCLayer {
         setAvatar(path,n);
         return "Profile updated";
     }
-    void pickAvatar(){
+    void pickAvatar(bool theme=false){
         if(pickingAvatar)return;
         pickingAvatar=true;
         const auto request=++pickerSerial;
         geode::utils::file::FilePickOptions options;
         options.filters.push_back({"PNG image",{"*.png"}});
         geode::async::spawn(geode::utils::file::pick(geode::utils::file::PickMode::OpenFile,std::move(options)),
-            [request](geode::utils::file::PickResult result){
+            [request,theme](geode::utils::file::PickResult result){
                 auto scene=CCDirector::sharedDirector()->getRunningScene();
                 if(!scene||pickerSerial!=request)return;
                 auto p=static_cast<HyperPanel*>(scene->getChildByID(PANEL_ID));
@@ -537,10 +557,10 @@ class HyperPanel final:public CCLayer {
                 if(result.isOk()){
                     auto chosen=std::move(result).unwrap();
                     if(!chosen)return;
-                    p->profileNotice=importAvatar(*chosen);
+                    p->profileNotice=importAvatar(*chosen,theme);
                 }else p->profileNotice="Image picker unavailable";
                 // A late picker result must not interrupt typing in Studio.
-                if((p->page==0||p->page==6)&&p->detail<0){toast(p->profileNotice,p->profileNotice=="Profile updated"?Notice::Success:Notice::Error);p->render();}
+                if((p->page==0||p->page==6)&&p->detail<0){toast(p->profileNotice,(p->profileNotice=="Profile updated"||p->profileNotice=="Theme updated")?Notice::Success:Notice::Error);p->render();}
             });
     }
     void updateCardControls(int i){
@@ -706,6 +726,8 @@ class HyperPanel final:public CCLayer {
 #include "studio_layout.inc"
 #include "fields.inc"
 #include "editor_tools.inc"
+#include "theme.inc"
+#include "decks.inc"
 #include "toolbox.inc"
 #include "formatting.inc"
     void changeProgram(int id){
@@ -921,12 +943,11 @@ class HyperPanel final:public CCLayer {
         if(screenFrame)screenFrame->removeFromParent();
         screenFrame=CCNodeRGBA::create();
         screenFrame->setCascadeOpacityEnabled(true);addChild(screenFrame,1);
-        asset(screenFrame,"hm-dim.png"_spr,s.width/2,s.height/2,s.width,s.height,
-              {255,255,255},expanded?231:36,0);
+        backdrop(s);
         if(expanded&&glow){
             const auto a=accent();
-            const ccColor3B c={static_cast<GLubyte>(a.r*278.f),static_cast<GLubyte>(a.g*65.f),
-                               static_cast<GLubyte>(a.b*280.f)};
+            const ccColor3B c={static_cast<GLubyte>(std::min(255.f,a.r*278.f)),static_cast<GLubyte>(a.g*65.f),
+                               static_cast<GLubyte>(std::min(255.f,a.b*280.f))};
             const float ratio=s.width/std::max(1.f,s.height);
             const char* tex=ratio>2.1f?"hm-ambient-wide.png"_spr:ratio<1.65f?"hm-ambient-narrow.png"_spr:"hm-ambient.png"_spr;
             emission(screenFrame,tex,s.width/2,s.height/2,s.width,s.height,c,255,1);
@@ -950,7 +971,8 @@ class HyperPanel final:public CCLayer {
         else switch(page){
             case 0:home();break;
             case 1:
-                if(group==7&&tool<0&&!starsOnly){
+                if(group==9&&tool<0&&!starsOnly)preferencesGrid(false);
+                else if(group==7&&tool<0&&!starsOnly&&!searching){
                     tools(height-3);
                     plainIcon("hm-back.png"_spr,34,197,13,1120,23);
                 }else toolGrid();
@@ -959,7 +981,7 @@ class HyperPanel final:public CCLayer {
             case 3:formatScreen();break;
             case 4:studioPage(height-3);break;
             case 5:changes(height-3);break;
-            default:settings(height-3);
+            default:if(extended)preferencesGrid(true);else settings(height-3);
         }
         // Keep the scrim and page opaque throughout navigation.
         if(revealPage&&!reduced&&lab.menu.yes("animate",true)){
@@ -982,7 +1004,7 @@ class HyperPanel final:public CCLayer {
     void close(){
         if(closing)return;
         if(windowGesture)finishWindowDrag();
-        closing=true;active=nullptr;lab.fire("onMenuClose");
+        closing=true;active=nullptr;lab.menuOpen=false;lab.fire("onMenuClose");
         if(codeInput)codeInput->unfocus();
         if(searchInput)searchInput->unfocus();
         if(nameInput)nameInput->unfocus();
@@ -1005,8 +1027,11 @@ class HyperPanel final:public CCLayer {
         }
         if(page==3&&id>=1500&&id<=1659){if(formatAction(id))render();return;}
         if(id>=1180&&id<1300){if(fieldAction(id))render();return;}
-        if(id>=1100&&id<1500){if(toolAction(id,held))render();return;}
-        if(id>=100&&id<=106){fieldIndex=-1;tool=-1;propertyPage=0;group=0;starsOnly=false;toolPage=0;editSource=0;sourceOpen=false;classic=false;librarian=false;templateChoice=-1;previewOnly=false;drawer=false;fold=false;}
+        if(id==1706){pickAvatar(true);return;}
+        if(id>=1750&&id<1760){shortcutCommand(id);return;}
+        if(id>=1700&&id<1800){deckAction(id,held);render();return;}
+        if((id>=1100&&id<1500)||(id>=2000&&id<2400)){if(toolAction(id,held))render();return;}
+        if(id>=100&&id<=106){extended=false;searching=false;speedTab=0;fieldIndex=-1;tool=-1;propertyPage=0;group=0;starsOnly=false;toolPage=0;editSource=0;sourceOpen=false;classic=false;librarian=false;templateChoice=-1;previewOnly=false;drawer=false;fold=false;}
         if(id==170||id==171){
             rail.step(id==170?-1:1,reduced);layoutRail();return;
         }
@@ -1046,7 +1071,7 @@ class HyperPanel final:public CCLayer {
         else if(id==613)toggle("no-glow");
         else if(id==614)toggle("orb-snap");
         else if(id==615){for(auto ctx:{"main","pause","editor","browse"}){mod()->setSavedValue(std::string("orb-")+ctx+"-x",.94f);mod()->setSavedValue(std::string("orb-")+ctx+"-y",.72f);}}
-        else if(id>=840&&id<844)mod()->setSavedValue("accent-index",id-840);
+        else if(id>=840&&id<844){lab.menu.set("accentOn",0);lab.preferences(true);mod()->setSavedValue("accent-index",id-840);}
         else if(id>=850&&id<853){page=4;detail=-1;studio=id-850;pane=StudioPane::Editor;studioNotice.clear();}
         else if(page==4&&((id>=700&&id<=768)||(id>=900&&id<908)||(id>=920&&id<928)))studioAction(id);
         if(id>=300&&id<304&&!held)toast(std::string(hypermenu::nativeFeatures[id-300].name)+(flag(featureKey(id-300))?" enabled":" disabled"),flag(featureKey(id-300))?Notice::Success:Notice::Info);
@@ -1055,9 +1080,9 @@ class HyperPanel final:public CCLayer {
         render();
     }
     bool init(CCPoint origin){
-        launcher=origin;lab.load();lab.resolve(lab.owner);lab.fire("onMenuOpen");
+        launcher=origin;lab.load();lab.menuOpen=true;lab.resolve(lab.owner);lab.fire("onMenuOpen");
         if(!CCLayer::init())return false;setID(PANEL_ID);setTouchEnabled(true);setKeypadEnabled(true);scheduleUpdate();
-        expanded=flag("fullscreen-dashboard",true);render();if(!reduced&&lab.menu.yes("animate",true)){
+        expanded=flag("fullscreen-dashboard",true);captureBackground();render();if(!reduced&&lab.menu.yes("animate",true)){
             const auto dest=canvas->getPosition();
             const auto start=CCPoint(dest.x+(launcher.x-dest.x)*.40f,dest.y+(launcher.y-dest.y)*.40f);
             canvas->setPosition(start);canvas->setScale(restScale*(lab.menu.yes("scaleIn",true)?.62f:1.f));
@@ -1081,6 +1106,7 @@ public:
             if(face->isQuadsDirty()||face->isTextDirty()||canvas->getOpacity()!=paintOpacity){paintProjectSource();paintOpacity=canvas->getOpacity();}
         }else if(codeInput)syncEditor();
     }
+    void onExit()override{lab.menuOpen=false;CCLayer::onExit();}
     static HyperPanel* create(CCPoint origin){auto p=new HyperPanel;if(p->init(origin)){p->autorelease();return p;}delete p;return nullptr;}
     void registerWithTouchDispatcher()override{CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this,-2000,true);}
     bool ccTouchBegan(CCTouch* touch,CCEvent*)override{
@@ -1166,6 +1192,7 @@ public:
         if(closing)return;
         if(fieldIndex>=0){fieldIndex=-1;render();return;}
         if(page==1&&tool>=0){tool=-1;render();return;}
+        if((page==6&&extended)||(page==1&&(searching||group==9))){extended=searching=false;group=0;render();return;}
         if(page==3&&(sourceOpen||classic||librarian||templateChoice>=0||drawer||previewOnly)){
             sourceOpen=false;classic=false;librarian=false;templateChoice=-1;drawer=false;previewOnly=false;render();return;
         }
@@ -1238,7 +1265,7 @@ public:
     static HyperOrb* create(std::string const& ctx){auto p=new HyperOrb;if(p->init(ctx)){p->autorelease();return p;}delete p;return nullptr;}
     void visit()override{
         auto scene=CCDirector::sharedDirector()->getRunningScene();
-        if(scene&&scene->getChildByID(PANEL_ID)){lastAccent=-1;return;}
+        if(lab.capturing||(scene&&scene->getChildByID(PANEL_ID))){lastAccent=-1;return;}
         if(lastAccent<0){restyle();restore();}
         CCLayer::visit();
     }
@@ -1312,6 +1339,10 @@ class $modify(HyperMainMenu,MenuLayer){
 };
 class $modify(HyperPause,PauseLayer){
     void customSetup(){PauseLayer::customSetup();addOrb(this,"pause");}
+    void onRestart(CCObject* p){if(confirmAction(Quick::Restart))PauseLayer::onRestart(p);}
+    void onRestartFull(CCObject* p){if(confirmAction(Quick::Full))PauseLayer::onRestartFull(p);}
+    void onPracticeMode(CCObject* p){if(confirmAction(Quick::Practice))PauseLayer::onPracticeMode(p);}
+    void onNormalMode(CCObject* p){if(confirmAction(Quick::Practice))PauseLayer::onNormalMode(p);}
 };
 class $modify(HyperEditor,EditorUI){
     bool init(LevelEditorLayer* editor){if(!EditorUI::init(editor))return false;lab.load();addOrb(this,"editor");HyperOverlay::mount(this,nullptr);return true;}
