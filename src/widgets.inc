@@ -6,7 +6,10 @@ struct WidgetState{
     bool visible=false;
 };
 class HyperOverlay final:public CCLayer {
-    int revision=-1,touchID=-1;
+    int revision=-1,touchID=-1,scrollID=-1;
+    hx::Layout layout;
+    CCTouch* tracked=nullptr;
+    float scrollY=0;
     PlayLayer* game=nullptr;
     std::map<int,WidgetState> views;
     CCNodeRGBA* area=nullptr;
@@ -25,7 +28,7 @@ public:
         v->addChild(v->area);parent->addChild(v,97);v->scheduleUpdate();return v;
     }
     void onExit()override{
-        touchID=-1;
+        touchID=scrollID=-1;tracked=nullptr;
         if(game&&lab.owner==game){
             lab.finish();lab.remember();musicSettings(nullptr);
             lab.nearby.clear();lab.owner=nullptr;lab.resolve(nullptr);frameLimit(false);
@@ -34,38 +37,58 @@ public:
     }
     void registerWithTouchDispatcher()override{CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this,-510,true);}
     bool ccTouchBegan(CCTouch* touch,CCEvent*)override{
-        if(!game||game!=lab.owner||game->m_isPaused||CCDirector::sharedDirector()->getRunningScene()->getChildByID(PANEL_ID))return false;
+        if(tracked||!game||game!=lab.owner||game->m_isPaused||CCDirector::sharedDirector()->getRunningScene()->getChildByID(PANEL_ID))return false;
         auto pos=area->convertToNodeSpace(touch->getLocation());
         if(lastStep&&CCRect(390,36,44,36).containsPoint(pos)){lab.frameSteps=int(lab.opt(hx::Step).n("count",1,1,60));return true;}
+        hx::Item const* top=nullptr;int z=-51;
         for(auto const& it:lab.journal.project.items){
             auto match=views.find(it.id);
             if(match==views.end()||!match->second.visible||it.kind!=hx::Component)continue;
             auto type=it.type();if(type!="Button"&&type!="Toggle"&&type!="Slider")continue;
-            auto b=hudBox(it);
-            if(!CCRect(b.x,b.y,b.w,b.h).containsPoint(pos))continue;
+            auto b=layout.at(it.id);
+            if(!match->second.node||!match->second.node->getScale()||match->second.node->getOpacity()==0)continue;
+            if(b.clip&&!layout.at(b.clip).contains(pos.x,pos.y))continue;
+            auto local=match->second.node->convertToNodeSpace(touch->getLocation());
+            if(CCRect(0,0,b.w,b.h).containsPoint(local)&&int(it.n("z"))>=z){z=int(it.n("z"));top=&it;}
+        }
+        if(top){
+            auto& it=*top;auto type=it.type();auto b=layout.at(it.id);
+            auto local=views.at(it.id).node->convertToNodeSpace(touch->getLocation());
             if(auto var=lab.journal.project.find(it.link("variable"));var&&var->kind==hx::Variable){
                 auto name=var->title();
-                double val=type=="Slider"?std::lerp(it.n("min"),it.n("max",100),double((pos.x-b.x)/b.w)):!lab.vars.yes(name);
+                double val=type=="Slider"?std::lerp(it.n("min"),it.n("max",100),double(local.x/b.w)):!lab.vars.yes(name);
                 lab.events.overrides.set(name,val);lab.vars.set(name,val);lab.dirty=true;
             }
             if(auto event=lab.journal.project.find(it.link("event")))lab.events.queue(*event,lab.vars,nowSeconds());
-            touchID=type=="Slider"?it.id:-1;return true;
+            touchID=type=="Slider"?it.id:-1;tracked=touch;return true;
+        }
+        for(auto const& [id,offset]:layout.scroll){
+            auto b=layout.at(id);
+            if(b.extent>0&&views.contains(id)&&views.at(id).visible&&b.contains(pos.x,pos.y)){
+                tracked=touch;scrollID=id;scrollY=pos.y;return true;
+            }
         }
         return false;
     }
     void ccTouchMoved(CCTouch* t,CCEvent*)override{
-        auto item=lab.journal.project.find(touchID);if(!item)return;
+        if(t!=tracked)return;
+        if(scrollID>=0){
+            float y=area->convertToNodeSpace(t->getLocation()).y;
+            layout.shift(scrollID,y-scrollY);scrollY=y;return;
+        }
+        auto item=lab.journal.project.find(touchID);if(!item||!views.contains(touchID))return;
         auto var=lab.journal.project.find(item->link("variable"));if(!var||var->kind!=hx::Variable)return;
-        auto b=hudBox(*item);double p=(area->convertToNodeSpace(t->getLocation()).x-b.x)/b.w;
+        auto node=views.at(touchID).node;if(!node||!node->getScale())return;
+        auto b=layout.at(touchID);double p=node->convertToNodeSpace(t->getLocation()).x/b.w;lab.dirty=true;
         lab.events.overrides.set(var->title(),std::lerp(item->n("min"),item->n("max",100),std::clamp(p,0.,1.)));
     }
-    void ccTouchEnded(CCTouch*,CCEvent*)override{touchID=-1;}
-    void ccTouchCancelled(CCTouch*,CCEvent*)override{touchID=-1;}
+    void ccTouchEnded(CCTouch* t,CCEvent*)override{if(t==tracked){touchID=scrollID=-1;tracked=nullptr;}}
+    void ccTouchCancelled(CCTouch* t,CCEvent* e)override{ccTouchEnded(t,e);}
     void update(float)override{
         if(game&&lab.owner!=game)return;
         auto& doc=lab.journal.project;auto now=nowSeconds();
         bool change=revision!=lab.journal.revision;
-        if(change){area->removeAllChildrenWithCleanup(true);views.clear();stepButton=nullptr;revision=lab.journal.revision;}
+        if(change){layout.build(doc);tracked=nullptr;touchID=scrollID=-1;area->removeAllChildrenWithCleanup(true);views.clear();stepButton=nullptr;revision=lab.journal.revision;}
         if(game){
             lastStep=lab.on(hx::Step);
             if(!stepButton&&lastStep){
@@ -102,6 +125,13 @@ public:
                 auto obj=item;
                 for(auto const& [k,value]:patch.props.data)obj.put(k,value);
                 bool show=shouldShow(obj,game);
+                auto q=doc.find(item.link("parent"));
+                for(int depth=0;show&&q&&depth<8;++depth){
+                    auto copy=*q;
+                    if(auto p=lab.events.state.find(q->id);p!=lab.events.state.end())
+                        for(auto const& [k,value]:p->second.props.data)copy.put(k,value);
+                    show=shouldShow(copy,game);q=doc.find(q->link("parent"));
+                }
                 if(show&&!v.visible)v.born=now;
                 v.visible=show;
                 v.next=now+obj.n("interval",150,50,5000)/1000;
@@ -113,14 +143,16 @@ public:
             hx::Pose pose;
             if(animation&&animation->kind==hx::Animation&&animation->visible()&&!patch.stopped&&(!item.link("event")||patch.start>=0))
                 pose=hx::pose(*animation,now-(patch.start>=0?patch.start:v.born),lab.reduced);
-            auto b=hudBox(item);
-            if(auto parent=doc.find(item.link("parent"));parent&&parent->drawable()){
-                auto p=hudBox(*parent);b.x+=p.x;b.y=p.y+p.h-b.h-float(item.n("y",8));
-            }
+            auto b=layout.at(item.id);
             if(!v.node){
                 v.node=CCNodeRGBA::create();v.node->setCascadeOpacityEnabled(true);
                 v.node->setContentSize({b.w,b.h});v.node->setAnchorPoint({.5,.5});v.node->ignoreAnchorPointForPosition(false);
-                area->addChild(v.node,int(item.n("z",0,-50,50)));
+                int z=int(item.n("z",0,-50,50));
+                if(b.clip){
+                    auto clip=layout.at(b.clip);
+                    auto frame=RailViewport::create(CCRect(clip.x,clip.y,clip.w,clip.h));
+                    area->addChild(frame,z);frame->addChild(v.node);
+                }else area->addChild(v.node,z);
             }
             if(due){
                 auto obj=item;

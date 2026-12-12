@@ -28,12 +28,12 @@ class $modify(HyperPlay,PlayLayer){
         lab.fire("onCheckpoint");
     }
     void pauseGame(bool unfocused){
-        if(lab.owner==this){lab.fire("onPause");lab.remember();lab.lastClock=0;}
+        if(lab.owner==this){lab.fire("onPause");lab.remember();lab.lastClock=0;lab.dirty=true;}
         PlayLayer::pauseGame(unfocused);
     }
     void resume(){
         PlayLayer::resume();
-        if(lab.owner==this){lab.lastClock=0;lab.fire("onResume");}
+        if(lab.owner==this){lab.lastClock=0;lab.fire("onResume");lab.dirty=true;}
     }
     void onQuit(){
         if(lab.owner==this){
@@ -51,7 +51,7 @@ class $modify(HyperPlay,PlayLayer){
         bool noclip=enabled(hx::Noclip)&&n.yes(player==m_player2?"p2":"p1",true);
         if(noclip&&!n.yes("auto",true)){
             auto const& run=lab.stats.current;
-            if((n.n("limit")>0&&run.contacts>=n.n("limit"))||run.accuracy()<n.n("minimum"))noclip=false;
+            if((n.n("limit")>0&&run.clips>=n.n("limit"))||run.accuracy()<n.n("minimum"))noclip=false;
         }
         auto& stats=lab.stats;auto before=stats.current.contacts;
         bool wasTouching=stats.touched;
@@ -59,7 +59,8 @@ class $modify(HyperPlay,PlayLayer){
         lab.collision=player->getPosition();
         if(before!=stats.current.contacts){
             ++lab.modeDeaths[gameMode(player)][stats.bucket(lab.previousProgress)];
-            lab.contactAt=nowSeconds();lab.fire("onCollision");
+            if(noclip){++stats.current.clips;stats.current.lastClip=stats.current.time;lab.contactAt=nowSeconds();}
+            lab.fire("onCollision");
             if(noclip)lab.fire("onNoclipDeath");
         }
         if(noclip&&markedAttempt(this))return;
@@ -90,6 +91,38 @@ class $modify(HyperPlay,PlayLayer){
             return;
         }
         PlayLayer::levelComplete();
+    }
+};
+// Scope the fallback guards to the exact level in the marked play session.
+// Opening another level or claiming a separate chest cannot consume this marker.
+static bool protectedLevel(GJGameLevel* level){
+    return lab.owner&&level&&lab.owner->m_level==level&&markedAttempt(lab.owner);
+}
+class $modify(HyperRewards,GameStatsManager){
+    int awardCurrencyForLevel(GJGameLevel* level){
+        return protectedLevel(level)?0:GameStatsManager::awardCurrencyForLevel(level);
+    }
+    int awardDiamondsForLevel(GJGameLevel* level){
+        return protectedLevel(level)?0:GameStatsManager::awardDiamondsForLevel(level);
+    }
+    void completedLevel(GJGameLevel* level){
+        if(!protectedLevel(level))GameStatsManager::completedLevel(level);
+    }
+#ifdef GEODE_IS_ANDROID
+    void checkCoinsForLevel(GJGameLevel* level){
+        if(!protectedLevel(level))GameStatsManager::checkCoinsForLevel(level);
+    }
+#endif
+};
+class $modify(HyperScores,GameLevelManager){
+#ifdef GEODE_IS_ANDROID
+    void saveLocalScore(int id,int value,int type){
+        auto level=lab.owner?lab.owner->m_level:nullptr;
+        if(!protectedLevel(level)||id!=int(level->m_levelID))GameLevelManager::saveLocalScore(id,value,type);
+    }
+#endif
+    void updateUserScore(){
+        if(!markedAttempt(lab.owner))GameLevelManager::updateUserScore();
     }
 };
 class $modify(HyperProgress,GJGameLevel){

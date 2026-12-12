@@ -8,6 +8,8 @@
     std::string query,scriptText,searchNeedle,replaceWith;
     std::deque<std::string> draftUndo,draftRedo;
     std::map<int,hx::Item> previewItems;
+    hx::Layout previewLayout;
+    int sampleFrame=-1;
     std::vector<int> variableMatches;
     static char const* formatIcon(int i){
         static const std::array<char const*,8> files={"hm-type.png"_spr,"hm-design.png"_spr,"hm-logic.png"_spr,"hm-activity.png"_spr,
@@ -77,7 +79,7 @@
             }
         }else if(kind==hx::Hud||kind==hx::Event){
             button("General",x+5,164,w*.46f,18,1540,tab==0);
-            button(kind==hx::Hud?"Animation":"More actions",x+w*.51f,164,w*.45f,18,1543,tab==3);
+            button(kind==hx::Hud?"Connections":"More actions",x+w*.51f,164,w*.45f,18,1543,tab==3);
         }
         if(!full&&tab!=0&&tab!=3)tab=0;
         fields=hx::properties(*p,tab);
@@ -137,8 +139,7 @@
         float cx=paneLeft,w=paneWidth;
         if(p->kind==hx::Animation){
             stageNode=CCNodeRGBA::create();previewRoot->addChild(stageNode,3);
-            roundedAsset(stageNode,"hm-accent.png"_spr,0,0,std::min(92.f,w-24),26,7,tint(accent()));
-            text(stageNode,"Hyper Menu",0,0,9,white,false,w-32,true);
+            sampleFrame=-1;
             return;
         }
         if(p->kind==hx::Event||p->kind==hx::Variable||p->kind==hx::Preset){
@@ -167,17 +168,25 @@
         for(int i=1;i<11;++i)grid->drawSegment({40.f*i,0},{40.f*i,245},.42f,rgba(.5,.4,.7,.19));
         for(int i=1;i<6;++i)grid->drawSegment({0,40.f*i},{440,40.f*i},.42f,rgba(.5,.4,.7,.19));
         int hud=p->kind==hx::Hud?p->id:p->link("hud");
-        int count=0;
-        for(auto const& item:doc.items){
-            if(!item.drawable()||(!item.visible()&&item.id!=selected)||item.link("hud")!=hud||count++>=40)continue;
-            auto b=hudBox(item);
-            if(auto parent=doc.find(item.link("parent"));parent&&parent->drawable()){
-                auto pb=hudBox(*parent);b.x+=pb.x;b.y=pb.y+pb.h-b.h-float(item.n("y",8));
-            }
+        int count=0;previewLayout.build(doc);
+        for(auto const& base:doc.items){
+            if(!base.drawable()||base.link("hud")!=hud||count++>=40)continue;
+            auto item=base;
+            if(auto patch=lab.events.state.find(item.id);patch!=lab.events.state.end())
+                for(auto const& [key,value]:patch->second.props.data)item.put(key,value);
+            if(!item.visible()&&item.id!=selected)continue;
+            if(item.type()=="Slider"||item.type()=="Toggle")
+                if(auto ref=doc.find(item.link("variable"));ref&&ref->kind==hx::Variable)item.put("value",ref->title());
+            auto b=previewLayout.at(item.id);
             auto node=CCNodeRGBA::create();node->setContentSize({b.w,b.h});node->setAnchorPoint({.5,.5});
             node->ignoreAnchorPointForPosition(false);node->setPosition({b.x+b.w/2,b.y+b.h/2});
             node->setScale(float(item.n("scale",1,.1,4)));node->setRotation(float(item.n("rotation")));
-            area->addChild(node,int(item.n("z",0,-50,50)));placed[item.id]=node;previewItems[item.id]=item;
+            auto depth=int(item.n("z",0,-50,50));
+            if(b.clip){
+                auto clip=previewLayout.at(b.clip);auto frame=RailViewport::create(CCRect(clip.x,clip.y,clip.w,clip.h));
+                area->addChild(frame,depth);frame->addChild(node);
+            }else area->addChild(node,depth);
+            placed[item.id]=node;previewItems[item.id]=item;
             paintWidget(node,item,lab.vars,{},lab.stats.rates);
             if(item.id==selected){
                 auto ring=CCDrawNode::create();node->addChild(ring,15);
@@ -225,11 +234,38 @@
         if(p->kind==hx::Animation&&stageNode){
             double elapsed=playing?now-previewClock:pausedAt;
             auto pose=hx::pose(*p,elapsed,reduced);
+            int sample=(pose.type||pose.count||pose.tint>=0)?int(pose.progress*60):0;
+            if(sample!=sampleFrame){
+                sampleFrame=sample;stageNode->removeAllChildrenWithCleanup(true);
+                roundedAsset(stageNode,"hm-accent.png"_spr,0,0,std::min(92.f,paneWidth-24),26,7,pose.tint>=0?colour(pose.tint):tint(accent()));
+                auto title=pose.count?"FPS  "+hx::decimal(pose.progress*120,0):std::string("Hyper Menu");
+                if(pose.type)title.resize(size_t(pose.progress*title.size()));
+                if(!title.empty())text(stageNode,title,0,0,9,white,false,paneWidth-32,true);
+            }
             stageNode->setPosition({paneLeft+paneWidth/2+float(pose.x),124+float(pose.y)});
             stageNode->setScale(float(pose.scale));stageNode->setRotation(float(pose.angle));
             static_cast<CCNodeRGBA*>(stageNode)->setCascadeOpacityEnabled(true);
             static_cast<CCNodeRGBA*>(stageNode)->setOpacity(GLubyte(pose.alpha*255));
             if(playhead)playhead->setPositionX(paneLeft+8+(paneWidth-16)*float(pose.progress));return;
+        }
+        for(auto const& [id,node]:placed){
+            auto& it=previewItems.at(id);
+            auto patch=lab.events.state.find(id);
+            if(patch!=lab.events.state.end()&&patch->second.stopped)continue;
+            auto a=lab.journal.project.find(it.link("animation"));
+            if(!a)if(auto h=lab.journal.project.find(it.link("hud")))a=lab.journal.project.find(h->link("animation"));
+            double from=previewClock;
+            if(patch!=lab.events.state.end()&&patch->second.start>=0){
+                from=patch->second.start;
+                if(patch->second.animation)a=lab.journal.project.find(patch->second.animation);
+            }
+            if(!a||a->kind!=hx::Animation||!a->visible())continue;
+            auto pose=hx::pose(*a,now-from,reduced);
+            auto b=previewLayout.at(id);
+            node->setPosition({b.x+b.w/2+float(pose.x),b.y+b.h/2+float(pose.y)});
+            node->setScale(float(it.n("scale",1,.1,4)*pose.scale));node->setRotation(float(it.n("rotation")+pose.angle));
+            auto rgbaNode=static_cast<CCNodeRGBA*>(node);rgbaNode->setCascadeOpacityEnabled(true);
+            rgbaNode->setOpacity(GLubyte(pose.alpha*255));
         }
         if(now<nextPreview)return;
         nextPreview=now+.4;sampleVariables(lab.owner,false);refreshPreview();
@@ -486,8 +522,8 @@
         else if(id==1569&&p){
             auto& bus=lab.events;
             if(!p->visible()||!hx::condition(lab.vars,p->get("condition"))){toast("Disabled or condition false",Notice::Info);return false;}
-            if(bus.pending.size()<64)bus.pending.push_back({p->id,nowSeconds()+p->n("delay",0,0,60000)/1000});
-            lab.dirty=true;toast("Event queued",Notice::Info);
+            if(!bus.queue(*p,lab.vars,nowSeconds())){toast("Cooldown or event limit reached",Notice::Info);return false;}
+            lab.dirty=true;toast("Event queued",Notice::Info);lab.runEvents(nowSeconds());
         }else if(id>=1600&&id<1612&&templateChoice>=0)newProjectItem(templateChoice,templatePage*12+id-1600+(templateChoice==hx::Component));
         else if(id>=1612&&id<1622){
             int i=templatePage*10+id-1612;
@@ -514,6 +550,7 @@
             auto const& q=previewItems.at(key);auto b=hudBox(q);
             auto at=n->getPosition();float pad=std::max(5.f,2.f/stageScale);
             if(q.yes("locked"))continue;
+            auto clip=previewLayout.at(key).clip;if(clip&&!previewLayout.at(clip).contains(point.x,point.y))continue;
             if(CCRect(at.x-b.w/2-pad,at.y-b.h/2-pad,b.w+pad*2,b.h+pad*2).containsPoint(point)){
                 int depth=key==selected?99:int(q.n("z",0,-50,50));
                 if(depth>=z){best=key;z=depth;}

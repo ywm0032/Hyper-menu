@@ -42,6 +42,8 @@
 #include <Geode/modify/EditorUI.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/GJGameLevel.hpp>
+#include <Geode/modify/GameStatsManager.hpp>
+#include <Geode/modify/GameLevelManager.hpp>
 #include <Geode/utils/file.hpp>
 #include <Geode/utils/async.hpp>
 #include "runtime.hpp"

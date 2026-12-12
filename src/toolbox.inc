@@ -62,10 +62,10 @@
         }else if(tool==Modes){
             for(int i=0;i<8;++i){
                 auto x0=x+11+(i%2)*w/2;auto y=137-(i/2)*20;
-                auto sec=s.seconds[i];auto v=sec?decimal(100*sec/(sec+s.hits[i]),1)+"%":"--";
+                auto sec=s.seconds[i];auto v=sec?decimal(100*(1-s.inContact[i]/sec),1)+"%":"--";
                 label(modeNames[i]+"    "+v+"    "+decimal(s.hits[i])+" hits",x0,y,7.4f,white,w/2-16);
             }
-            label("Estimated consistency by time and contacts",x+11,56,6.8f,muted,w-22);return;
+            label("Estimated contact-free time per mode",x+11,56,6.8f,muted,w-22);return;
         }else if(tool==Timeline){
             double window=10/lab.opt(tool).n("zoom",1,1,16);
             auto track=[&](Attempt const& a,float y,int col){

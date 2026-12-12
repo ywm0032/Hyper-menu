@@ -1,5 +1,6 @@
 #pragma once
 #include "lab.hpp"
+#include "layout.hpp"
 namespace hypermenu::hx {
 inline const std::array<string,4> sections={"General","Appearance","Transform","Connections"};
 inline Fields properties(Item const& t,int section){
@@ -14,6 +15,10 @@ inline Fields properties(Item const& t,int section){
         if(t.drawable()){
             string type=t.type();
             if(type=="Text"||type=="Button")add({{"text","Content",type=="Text"?"FPS: {fps:0}":"Action"}});
+            if(type=="Row"||type=="Column"||type=="Grid"||type=="Scroll view")
+                add({{"gap","Item spacing",4,0,60}});
+            if(type=="Grid")add({{"columns","Columns",2,1,12}});
+            if(type=="Scroll view")add({{"scroll","Scroll offset",0,0,5000,5}});
             if(type=="Icon")add({{"icon","Icon","Bolt","Bolt|Code|Shield|Star|Flame"}});
             if(type=="Graph"||type=="Slider"||type=="Toggle"||type=="Progress bar"){
                 add({{"value","Data source",type=="Graph"?"fps":"progress"},{"min","Minimum",0,-9999,9999},{"max","Maximum",100,0,100000}});

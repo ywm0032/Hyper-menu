@@ -7,6 +7,8 @@ struct Sample {double t,x,y;float progress;int state;};
 struct Input {double t;bool down;int key;};
 struct Attempt {
     double time=0,progress=0,contactTime=0,lastHit=-10,lastInput=-10;
+    int clips=0;
+    double lastClip=0;
     int contacts=0,clicks=0,releases=0,peak=0,shortTaps=0;
     std::vector<Input> inputs;
     std::vector<Sample> path;
@@ -46,12 +48,12 @@ struct Stats {
     Attempt current,previous,best;
     std::array<int,20> deaths{},density{},lastDeaths{};
     std::array<int,8> hits{};
-    std::array<double,8> seconds{};
+    std::array<double,8> seconds{},inContact{};
     std::deque<double> frames,rates;
     int attempts=0,realDeaths=0,spikes=0,completed=0,successes=0,sections=0,collisionID=0,lastMode=0;
     double session=0,maximum=0,low=0,average=0,frame=0,ms=0,gap=0;
     bool touched=false,recorded=false;
-    int bucket(double pct)const{return int(std::clamp(pct,0.,100.)/5)%21<20?int(std::clamp(pct,0.,100.)/5):19;}
+    int bucket(double pct)const{return std::isfinite(pct)?std::min(19,int(std::clamp(pct,0.,100.)/5)):0;}
     void contact(int id,int mode,double pct){
         if(current.hit()){
             collisionID=id;gap=current.lastInput<0?-1:(current.time-current.lastInput)*1000;

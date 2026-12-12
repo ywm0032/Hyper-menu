@@ -7,6 +7,8 @@
     CCNode* sliderPreview=nullptr;
     float sliderLeft=0,sliderSpan=0;
     std::string fieldDraft;
+    std::vector<std::pair<std::string,std::string>> choices;
+    std::vector<std::string> suggestions;
     int tool=-1,group=0,toolPage=0;
     bool starsOnly=false;
     int selected=0,kind=0,listPage=0,tab=0;
@@ -80,24 +82,18 @@
         auto bag=inspectBag();if(!bag)return;
         auto f=fields[index];auto v=f.read(*bag);
         if(f.options=="bool"){bag->set(f.key,v!="1");changed();return;}
+        choices.clear();
         if(f.options.starts_with("@")){
-            auto& doc=lab.journal.project;std::vector<int> ids{0};
-            for(auto& it:doc.items)if(it.id!=selected&&
-               (f.options=="@any"?(it.drawable()||it.kind==hx::Hud):hx::keyword[it.kind]==f.options.substr(1)))ids.push_back(it.id);
-            if(ids.size()==1){toast("Create a matching item first",Notice::Info);return;}
-            auto old=std::find(ids.begin(),ids.end(),int(bag->n(f.key)));
-            auto next=old==ids.end()||++old==ids.end()?0:*old;
-            bag->set(f.key,next);
-            if(f.key=="variable"&&kind==hx::Label&&next){
-                auto ref=doc.find(next);
-                if(ref)bag->put("text",bag->get("text")+" {"+ref->title()+"}");
-            }
-            changed();return;
+            choices.emplace_back("0","None");
+            for(auto& it:lab.journal.project.items)if(it.id!=selected&&
+               (f.options=="@any"?(it.drawable()||it.kind==hx::Hud):hx::keyword[it.kind]==f.options.substr(1)))
+                choices.emplace_back(std::to_string(it.id),it.title());
+            if(choices.size()==1&&v=="0"){toast("Create a matching item first",Notice::Info);return;}
+        }else if(f.options.find('|')!=std::string::npos){
+            for(auto const& t:hx::split(f.options))choices.emplace_back(t,t);
         }
-        if(f.options.find('|')!=std::string::npos){
-            auto choices=hx::split(f.options);auto i=std::find(choices.begin(),choices.end(),v);
-            bag->put(f.key,i==choices.end()||++i==choices.end()?choices.front():*i);changed();return;
-        }
+        suggestions=hx::variables;
+        for(auto& it:lab.journal.project.items)if(it.kind==hx::Variable&&it.visible())suggestions.push_back(it.title());
         editing=f;fieldDraft=v;fieldIndex=index;suggestionPage=0;revealPage=true;
     }
     void adjustSlider(float x){
@@ -115,6 +111,18 @@
         surface(x,18,w,191);
         heading(editing.name,x+13,192,11,white,w-45);
         plainIcon("hm-close.png"_spr,x+w-14,192,11,1181,20);
+        if(!choices.empty()){
+            int count=(int(choices.size())+11)/12;
+            suggestionPage=std::clamp(suggestionPage,0,count-1);
+            float cell=(w-32)/3;
+            for(int i=0;i<12&&suggestionPage*12+i<int(choices.size());++i){
+                auto const& choice=choices[suggestionPage*12+i];
+                button(choice.second,x+12+(cell+4)*(i%3),148-29*(i/3),cell,24,1220+i,fieldDraft==choice.first);
+            }
+            if(count>1)pager(x+w-109,41,93,suggestionPage,count,1185,1186);
+            command("hm-close.png"_spr,"Cancel",x+12,30,76,21,1181);
+            return;
+        }
         if(editing.options=="anchor"){
             auto names=hx::split(hx::anchors);float cell=(w-32)/3;
             for(int i=0;i<9;++i)button(names[i],x+12+(cell+4)*(i%3),139-34*(i/3),cell,28,1210+i,fieldDraft==std::to_string(i));
@@ -146,11 +154,11 @@
                     actions.push_back({CCRect(cx-10,96,20,22),1290+i++});
                 }
             }else if(multi){
-                pager(x+11,97,68,suggestionPage,int((hx::variables.size()+2)/3),1185,1186);
+                pager(x+11,97,68,suggestionPage,int((suggestions.size()+2)/3),1185,1186);
                 float tw=(w-98)/3;
                 for(int i=0;i<3;++i){
                     int index=suggestionPage*3+i;
-                    if(index<int(hx::variables.size()))button(hx::variables[index],x+84+(tw+2)*i,89,tw,16,1187+i);
+                    if(index<int(suggestions.size()))button(suggestions[index],x+84+(tw+2)*i,89,tw,16,1187+i);
                 }
             }
             updateFieldPreview();
@@ -178,6 +186,23 @@
             if(id>=1200&&id<1290){fieldSelect(id-1200);return true;}
             return false;
         }
+        if(!choices.empty()&&id>=1220&&id<1232){
+            size_t i=size_t(suggestionPage*12+id-1220);auto bag=inspectBag();
+            if(!bag||i>=choices.size())return false;
+            auto value=choices[i].first;bag->put(editing.key,value);
+            if(editing.key=="variable"&&kind==hx::Label&&page==3&&value!="0"){
+                auto token="{"+choices[i].second+"}";auto source=bag->get("text");
+                if(source.find(token)==source.npos)bag->put("text",source+" "+token);
+            }
+            if(editing.key=="parent"&&value!="0"){
+                auto parent=lab.journal.project.find(int(hx::number(value)));
+                if(parent){
+                    bag->set("hud",parent->link("hud"));bag->set("x",0);bag->set("y",0);
+                    bag->set("z",std::min(50.,parent->n("z")+1));
+                }
+            }
+            fieldIndex=-1;changed();return true;
+        }
         if(id==1180){
             auto value=editing.checked(fieldDraft);auto bag=inspectBag();
             if(!bag)return true;
@@ -194,9 +219,9 @@
             auto step=(page==1&&tool==hx::Speed&&editing.key=="factor")?lab.opt(tool).n("step",.05):editing.step;
             adjustSlider(sliderLeft+float((hx::number(fieldDraft)+(id==1183?step:-step)-editing.lo)/range)*sliderSpan);
         }
-        if(id==1185||id==1186){suggestionPage=std::clamp(suggestionPage+(id==1185?-1:1),0,int((hx::variables.size()-1)/3));return true;}
+        if(id==1185||id==1186){suggestionPage=std::clamp(suggestionPage+(id==1185?-1:1),0,choices.empty()?int((suggestions.size()-1)/3):int((choices.size()-1)/12));return true;}
         if(id>=1187&&id<=1189&&nameInput){
-            auto v=hx::variables.at(suggestionPage*3+id-1187);
+            auto v=suggestions.at(suggestionPage*3+id-1187);
             bool braces=editing.key=="text"||editing.key.starts_with("argument");
             auto pos=std::clamp(nameInput->getCursorPos(),0,int(hypermenu::studio::codepoints(fieldDraft)));
             size_t i=0;

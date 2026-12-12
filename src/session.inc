@@ -97,7 +97,7 @@ struct Workspace {
         }))return;
         vars.set("progress",to>0?to:previousProgress);
         vars.set("clicks",stats.current.clicks);vars.set("releases",stats.current.releases);
-        vars.set("deaths",stats.realDeaths);vars.set("noclip.deaths",stats.current.contacts);
+        vars.set("deaths",stats.realDeaths);vars.set("noclip.deaths",stats.current.clips);
         vars.set("attempt",owner?owner->m_attempts:stats.attempts);
         vars.put("gamemode",modeNames[mode]);vars.put("cheat.name",cheat);
         vars.set("practice",owner&&owner->m_isPracticeMode);
@@ -213,7 +213,7 @@ void musicSettings(PlayLayer* l){
 void sampleVariables(PlayLayer* l,bool slow){
     auto& v=lab.vars;auto& s=lab.stats;auto& r=s.current;
     auto p=l?l->m_player1:nullptr;auto level=l?l->m_level:nullptr;
-    v.set("fps",s.average);v.set("fps.average",s.average);v.set("fps.minimum",s.low);v.set("fps.maximum",s.maximum);
+    v.set("fps",s.frame>0?1000/s.frame:0);v.set("fps.average",s.average);v.set("fps.minimum",s.low);v.set("fps.maximum",s.maximum);
     v.set("fps.limit",1./std::max(.0001,CCDirector::sharedDirector()->getAnimationInterval()));
     v.set("frameTime",s.frame);v.set("frameSpikes",s.spikes);v.set("tps",lab.tps);v.set("inputDelay",lab.inputDelay);
     v.set("cps",r.cps());v.set("cps.maximum",r.peak);v.set("cps.average",r.clicks/std::max(1.,r.time));
@@ -226,7 +226,7 @@ void sampleVariables(PlayLayer* l,bool slow){
     v.set("player.rotation",p?p->getRotation():0);v.set("player.velocity",p?p->m_yVelocity:0);
     v.set("player.dual",l&&l->m_gameState.m_isDualMode);v.set("practice",l&&l->m_isPracticeMode);
     v.set("noclip.enabled",lab.on(hx::Noclip));v.set("noclip.accuracy",r.accuracy());v.set("noclipAccuracy",r.accuracy());
-    v.set("noclip.deaths",r.contacts);v.set("noclip.lastDeath",std::max(0.,r.lastHit));v.put("noclip.tintColor",lab.opt(hx::Noclip).get("color"));
+    v.set("noclip.deaths",r.clips);v.set("noclip.lastDeath",r.lastClip);v.put("noclip.tintColor",lab.opt(hx::Noclip).get("color"));
     v.set("collision.object",s.collisionID);v.set("collision.gap",s.gap);
     v.set("practice.completions",s.completed);v.set("section.runs",s.sections);v.set("currentBest",lab.record);
     v.set("runTime",r.time);v.set("sessionTime",lab.elapsed);v.set("totalPlaytime",lab.played+lab.elapsed);

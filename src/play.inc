@@ -136,10 +136,15 @@ void readout(PlayLayer* l,double now){
         if(enabled(Stability))chart(d,s.rates,9,12,110,32,0xbb83ff,{});
         if(enabled(FrameTime))chart(d,s.frames,enabled(Stability)?125:9,12,110,32,0x64e3ff,{});
     }else if(auto d=l->getChildByID(PLAY_INK))d->removeFromParent();
+    if(lab.events.until>now){toast(lab.events.notice,Notice::Info);lab.events.until=0;}
     if(now<lab.nextReport)return;
     lab.nextReport=now+.12;
     if(auto old=l->getChildByID(PLAY_REPORT))old->removeFromParent();
-    if(!lab.cfg.count&&now>lab.events.until)return;
+    if(!lab.cfg.count)return;
+    bool display=lab.restartAt>=0||(enabled(PauseDeath)&&lab.deadAt>=0)||(enabled(Adaptive)&&lab.budget);
+    for(int t:{Noclip,Section,Stability,FrameTime,Memory,Profiler,Progress})display|=enabled(t);
+    for(int t=Collision;t<Tools;++t)display|=enabled(t);
+    if(!display)return;
     auto root=CCNode::create();root->setID(PLAY_REPORT);l->addChild(root,103);
     float y=size.height-33;
     auto row=[&](std::string const& v){
@@ -147,7 +152,7 @@ void readout(PlayLayer* l,double now){
         text(root,v,size.width-129,y,8,white,true,124,true);y-=11;
     };
     if(enabled(Noclip)){
-        if(a.yes("counter",true))row("Noclip deaths   "+decimal(s.current.contacts));
+        if(a.yes("counter",true))row("Noclip deaths   "+decimal(s.current.clips));
         if(a.yes("accuracy",true))row("Accuracy   "+decimal(s.current.accuracy(),2)+"%");
     }
     if(enabled(Section))row("Section   "+decimal(s.sections)+" / "+lab.opt(Section).get("goal"));
@@ -161,14 +166,25 @@ void readout(PlayLayer* l,double now){
     if(lab.restartAt>=0&&lab.restartAt>now)row("Restart   "+decimal(lab.restartAt-now,1)+" s");
     if(enabled(Adaptive)&&lab.budget)row("Reduced detail");
     if(enabled(Collision))row("Hit #"+decimal(s.collisionID)+"    "+decimal(s.gap,0)+" ms");
-    if(now<lab.events.until){toast(lab.events.notice,Notice::Info);lab.events.until=0;}
+    if(enabled(Coach))row(s.report(Coach).front());
+    auto bucket=s.bucket(lab.previousProgress);
+    if(enabled(Heat))row("Heat   "+decimal(bucket*5)+"%     "+decimal(lab.opt(Heat).get("mode")=="Any"?s.deaths[bucket]:lab.modeDeaths[lab.mode][bucket])+" hits");
+    if(enabled(Timeline))row("Held   "+decimal(s.current.held(),3)+" s    "+decimal(s.current.cps())+" CPS");
+    if(enabled(Timing)){
+        auto timing=s.compare();
+        row(timing[2]?"Timing   "+decimal(timing[0],1)+" +/- "+decimal(timing[1],1)+" ms":"Timing   Record two runs");
+    }
+    if(enabled(Compare))row("Previous   "+decimal(s.previous.progress,1)+"%   Now   "+decimal(lab.previousProgress,1)+"%");
+    if(enabled(Modes))row(modeNames[lab.mode]+"    "+decimal(s.hits[lab.mode])+" hits    "+decimal(s.seconds[lab.mode],1)+" s");
+    if(enabled(Difficulty))row("Section density   "+decimal(s.density[bucket]+4*s.deaths[bucket]));
+    if(enabled(SessionInfo))row("Record   "+decimal(lab.record,2)+"%   Runs   "+decimal(s.attempts));
 }
 void practiceUpdate(PlayLayer* l,double now){
     using namespace hx;
     auto& s=lab.stats;auto& r=s.current;auto p=l->m_player1;auto pos=p->getPosition();
-    if(enabled(Noclip)&&r.contacts){
+    if(enabled(Noclip)&&r.clips){
         auto& n=lab.opt(Noclip);
-        bool over=(n.n("limit")>0&&r.contacts>=n.n("limit"))||r.accuracy()<n.n("minimum");
+        bool over=(n.n("limit")>0&&r.clips>=n.n("limit"))||r.accuracy()<n.n("minimum");
         if(over&&n.yes("auto",true)&&lab.restartAt<0)lab.restartAt=now;
     }
     if(enabled(AutoRestart)&&lab.restartAt<0){
@@ -202,12 +218,25 @@ struct RenderState {
     PlayLayer* l;
     unsigned char alpha=255,alpha2=255;bool changed=false;
     float pulse=0;HardStreak* wave=nullptr;
+    CCNode* zoomLayer=nullptr;CCPoint savedOrigin{};float zoomX=1,zoomY=1;
     void hide(CCNode* n){if(n&&n->isVisible()){hidden.emplace_back(n,true);n->setVisible(false);}}
     void color(CCSprite* n,ccColor3B c){if(n){tints.emplace_back(n,n->getColor());n->setColor(c);}}
     explicit RenderState(PlayLayer* game):l(game){
         using namespace hx;
         if(!game||game!=lab.owner||!game->m_player1)return;
         auto p=l->m_player1;
+        if(enabled(PauseDeath)&&lab.deadAt>=0&&l->m_objectLayer&&!lab.reduced){
+            zoomLayer=l->m_objectLayer;savedOrigin=zoomLayer->getPosition();
+            zoomX=zoomLayer->getScaleX();zoomY=zoomLayer->getScaleY();
+            auto focus=zoomLayer->convertToWorldSpace(lab.collision);
+            auto z=float(lab.opt(PauseDeath).n("zoom",1.2,1,2));
+            zoomLayer->setScaleX(zoomX*z);zoomLayer->setScaleY(zoomY*z);
+            auto after=zoomLayer->convertToWorldSpace(lab.collision);
+            if(auto parent=zoomLayer->getParent()){
+                auto a=parent->convertToNodeSpace(focus),b=parent->convertToNodeSpace(after);
+                zoomLayer->setPosition({savedOrigin.x+a.x-b.x,savedOrigin.y+a.y-b.y});
+            }
+        }
         if(enabled(Flash)||(enabled(Performance)&&lab.opt(Performance).yes("effects",true)))hide(l->m_flashNode);
         if(enabled(Background))hide(l->m_background);
         if(enabled(Ground)){hide(l->m_groundLayer);hide(l->m_groundLayer2);}
@@ -238,6 +267,7 @@ struct RenderState {
         for(auto& pair:tints)pair.first->setColor(pair.second);
         if(changed){l->m_player1->setOpacity(alpha);if(l->m_player2)l->m_player2->setOpacity(alpha2);}
         if(wave)wave->m_pulseSize=pulse;
+        if(zoomLayer){zoomLayer->setScaleX(zoomX);zoomLayer->setScaleY(zoomY);zoomLayer->setPosition(savedOrigin);}
     }
 };
 inline bool suppressDetail(){return enabled(hx::Detail)||lab.budget||(enabled(hx::Performance)&&lab.opt(hx::Performance).yes("deco",true));}
@@ -257,7 +287,7 @@ void afterPhysics(PlayLayer* l,double dt,double now){
         auto raw=double(l->getCurrentPercent());
         double pct=std::isfinite(raw)?std::clamp(raw,0.,100.):0;
         auto pos=p->getPosition();s.current.sample(dt,pct,pos.x,pos.y,s.touched);
-        s.seconds[lab.mode]+=dt;
+        s.seconds[lab.mode]+=dt;if(s.touched)s.inContact[lab.mode]+=dt;
         if(pct>lab.previousProgress)lab.fire("onProgressReached",lab.previousProgress,pct);
         lab.previousProgress=pct;
     }

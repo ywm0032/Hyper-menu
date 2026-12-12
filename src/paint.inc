@@ -1,12 +1,5 @@
 inline ccColor4F ink(int c,double a=1){auto k=colour(c);return rgba(k.r/255.f,k.g/255.f,k.b/255.f,float(a));}
-struct HudBox{float x,y,w,h;};
-HudBox hudBox(hx::Item const& it){
-    auto t=it.type();
-    float w=float(it.n("width",t=="Text"?128:100,8,440)),h=float(it.n("height",t=="Text"?19:t=="Progress bar"?10:48,4,245));
-    int anchor=int(it.n("anchor",0,0,8));
-    return {float((440-w)*(anchor%3)*.5+it.n("x",8,-440,440)),
-            float((245-h)*(1-anchor/3*.5)-it.n("y",8,-245,245)),w,h};
-}
+inline auto hudBox(hx::Item const& it){return hx::box(it);}
 void chart(CCDrawNode* d,std::deque<double> const& samples,float x,float y,float w,float h,int col,hx::Bag const& a){
     if(samples.empty()||w<=0||h<=0)return;
     auto lo=a.n("min"),hi=a.n("max",0);

@@ -55,3 +55,54 @@
     for(int i=0;i<600;++i)stats.tick(1./120,25);
     CHECK(stats.frames.size()==120&&std::abs(stats.average-120)<.001);
  }
+ {
+    namespace hx=hypermenu::hx;
+    hx::Project doc;hx::Layout layout;
+    auto panel=doc.add(hx::Component);auto a=doc.add(hx::Label),b=doc.add(hx::Label),c=doc.add(hx::Label);
+    doc.find(panel)->put("type","Row");
+    for(auto id:{a,b,c}){
+        auto q=doc.find(id);q->set("parent",panel);q->set("x",0);q->set("y",0);q->set("width",20);
+    }
+    layout.build(doc);
+    CHECK(layout.at(b).x-layout.at(a).x==24&&layout.at(a).y==layout.at(b).y);
+    doc.find(panel)->put("type","Grid");layout.build(doc);
+    CHECK(layout.at(c).x==layout.at(a).x&&layout.at(c).y==layout.at(a).y-23);
+    doc.find(panel)->put("type","Scroll view");layout.build(doc);
+    CHECK(layout.at(c).clip==panel&&layout.at(panel).extent==23);
+    layout.shift(panel,500);CHECK(layout.at(c).y==layout.at(panel).y+3);
+    layout.shift(panel,-501);CHECK(layout.at(c).y==layout.at(panel).y-20);
+    doc.find(panel)->put("type","Column");layout.build(doc);
+    CHECK(layout.at(a).y==layout.at(c).y+46);
+    CHECK(doc.load(doc.save()).empty());
+    auto t=doc.add(hx::Event);auto e=doc.find(t);e->put("action","Notify");e->put("argument","{fps:0}");
+    hx::Bag env;env.set("fps",144);hx::EventBus bus;
+    for(auto const& name:hx::split(hx::triggers)){
+        e->put("trigger",name);e->set("limit",1);bus={};
+        bus.fire(doc,name,env,4,49,51);bus.fire(doc,name,env,5,50,52);CHECK(bus.pending.size()==1);
+        bus.tick(doc,env,6);CHECK(bus.notice=="144");
+        CHECK(!bus.queue(*e,env,7));
+    }
+    auto animation=doc.add(hx::Animation);
+    for(auto const& effect:hx::split(hx::effects)){
+        auto q=doc.find(animation);q->put("effect",effect);q->set("keyframe",1);q->set("reverse",1);
+        auto pose=hx::pose(*q,.15,false);
+        CHECK(std::isfinite(pose.x+pose.y+pose.angle+pose.scale)&&pose.alpha>=0&&pose.alpha<=1);
+        auto still=hx::pose(*q,.15,true);CHECK(still.alpha==1&&still.scale==1&&!still.type&&!still.count);
+    }
+    auto styled=hx::format("<panel opacity=0.85><b><i><u><s><font=Inter><color=#FF00AA>A</color></font></s></u></i></b></panel>",env);
+    CHECK(styled.error.empty()&&styled.plain=="A"&&styled.spans.front().style.yes("b"));
+    CHECK(styled.spans.front().style.color("color")==0xff00aa);
+    CHECK(hx::format("{max(ceil(2.1),floor(3.9)) + abs(-1)}",env).plain=="4");
+    CHECK(hx::format("{min(60, fps)} {round(sin(0) + cos(0) + log(1), 2)}",env).plain=="60 1");
+    CHECK(hx::format("<if fps != 144 || false>Oops<else>Yes</if>",env).plain=="Yes");
+    CHECK(hx::format("<gradient=#9333EA,#D8B4FE>OK</gradient>",env).spans.front().style.yes("gradient"));
+    CHECK(!hx::format("<gradient=no>bad</gradient>",env).error.empty());
+    CHECK(!hx::format("<if true>missing",env).error.empty());
+    CHECK(!hx::format("{fps:0.123}",env).error.empty());
+    CHECK(!doc.load("@variable 1\nname fps\n").empty());
+    CHECK(!doc.load("@label 1\nname A\nname B\n").empty());
+    CHECK(!doc.load("@label 1\nparent 2\n@component 2\nparent 1\n").empty());
+    CHECK(!doc.load("@variable 1\nname x\n@variable 2\nname x\n").empty());
+    for(auto const& item:doc.items)for(int tab=0;tab<4;++tab)
+        for(auto const& f:hx::properties(item,tab))CHECK(!f.name.empty()&&!f.key.empty());
+ }
