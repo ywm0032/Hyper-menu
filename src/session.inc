@@ -16,7 +16,7 @@ struct Workspace {
     bool injecting=false,platformOverride=false;
     bool originalPlatform=false,originalFirst=false,originalSecond=false;
     bool stopping=false;
-    bool speedHeld=false,speedBeforeHold=false,menuOpen=false,capturing=false;
+    bool speedHeld=false,menuOpen=false,capturing=false;
     int confirm=-1;
     double deadline=0;
     bool previewFinish=false;
@@ -115,7 +115,12 @@ struct Workspace {
         load();autoSafe=flag("auto-safe");reduced=quietMotion();
         mode=gameMode(l?l->m_player1:nullptr);
         inPractice=l&&l->m_isPracticeMode;
+        // Holding a key is transient. Never write a temporary switch or its
+        // compatibility changes into the next session's preferences.
+        auto savedSpeed=cfg.enabled[hx::Speed];
+        if(speedHeld&&!cfg.enabled[hx::Step])cfg.enabled[hx::Speed]=true;
         cfg.resolve(inPractice,modeNames[mode],autoSafe);
+        cfg.enabled[hx::Speed]=savedSpeed;
         dirty=true;
     }
     void fire(hx::View name,double from=0,double to=0){

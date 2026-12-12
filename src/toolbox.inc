@@ -1,4 +1,4 @@
-    int bookmarkPage=0,backupSlot=0;
+    int bookmarkPage=0,backupSlot=0,safetyTab=0;
     hx::Bag editorFields;
     std::string editorResult;
     std::deque<double> editorHeat;
@@ -164,19 +164,45 @@
             button(groups[i],x+(i%5)*(bw+3),163-(i/5)*20,bw,17,1120+i,group==i&&!starsOnly);
         }
         if(group==5&&!starsOnly){editorTools(x,w);return;}
-        if(group==6&&!starsOnly){
+        if(group==6&&!starsOnly&&!searching){
             surface(x,46,w,91);
             preference("Safe Mode",x,123,w/2,630,flag("safe-mode"));
             preference("Auto Safe Mode",x+w/2,123,w/2,631,flag("auto-safe"));
-            label("Assists always protect the current attempt. Optional triggers use Auto Safe Mode.",x+9,103,6.9f,muted,w-18);
-            std::string list,disabled;
-            for(int i=0;i<hx::Tools;++i){
-                if(lab.cfg.active[i])list+=hx::specs[i].title+"   ";
-                if(lab.cfg.suspended[i]>=0)disabled+=hx::specs[i].title+"   ";
+            static const std::array<std::string,3> names={"Safe Mode reasons","Active tools","Waiting & conflicts"};
+            for(int i=0;i<3;++i)button(names[i],x+6+i*(w-9)/3,95,(w-18)/3,18,1140+i,safetyTab==i);
+            auto protection=safetySettings();
+            std::vector<std::pair<int,std::string>> rows;
+            auto row=[&](std::string text,int id=-1){rows.emplace_back(id,std::move(text));};
+            if(safetyTab==0){
+                if(protection.manual)row("Manual Safe Mode");
+                if(protection.automatic)for(unsigned i=0;i<hypermenu::nativeFeatures.size();++i)
+                    if((protection.triggers&protection.enabled)&(1u<<i))row(std::string(hypermenu::nativeFeatures[i].name)+"   /   Auto Safe");
             }
-            label("Active    "+(list.empty()?"None":list),x+9,85,7.3f,white,w-18);
-            label("Conflicts paused    "+(disabled.empty()?"None":disabled),x+9,69,7.3f,muted,w-18);
-            label("Disabling the conflicting tool restores its previous partner.",x+9,55,6.7f,muted,w-18);
+            for(int i=0;i<hx::Tools;++i){
+                auto& s=hx::specs[i];
+                if(safetyTab==0&&lab.on(i)&&(s.assist||(protection.automatic&&lab.opt(i).yes("protect"))))
+                    row(s.title+(s.assist?"   /   Required":"   /   Auto Safe"),i);
+                if(safetyTab==1&&lab.on(i))row(s.title,i);
+                if(safetyTab==2){
+                    int blocker=lab.cfg.suspended[i];
+                    if(blocker>=0&&blocker<hx::Tools)row(s.title+"   /   Paused by "+hx::specs[blocker].title,i);
+                    else if(lab.cfg.enabled[i]&&!lab.on(i))row(s.title+"   /   "+lab.cfg.reason(i),i);
+                }
+            }
+            if(safetyTab==0&&lab.previewFinish&&lab.owner)row("Practice finish preview");
+            if(rows.empty()){
+                if(safetyTab==0)row(markedAttempt(lab.owner)?"Earlier assist   /   Protected until restart":"No protection triggers active");
+                else row(safetyTab==1?"No active tools":"No tools waiting or suspended");
+            }
+            int pages=(int(rows.size())+3)/4;
+            toolPage=std::clamp(toolPage,0,pages-1);
+            for(int i=0;i<4&&toolPage*4+i<int(rows.size());++i){
+                auto& [id,line]=rows[toolPage*4+i];
+                float bw=(w-15)/2,xx=x+6+i%2*(bw+3),yy=72-i/2*21;
+                if(id>=0)button(line,xx,yy,bw,18,2200+id);
+                else label(line,xx+3,yy+9,7.2f,muted,bw-6);
+            }
+            pager(x+w-82,29,82,toolPage,pages,1114,1115);
         }else{
             auto ids=groupedTools();
             int pages=std::max(1,(int(ids.size())+7)/8);toolPage=std::clamp(toolPage,0,pages-1);
@@ -207,6 +233,7 @@
         else if(id>=2000&&id<2400){tool=(id-2000)%200;if(tool>=hx::Tools){tool=-1;return false;}speedTab=0;propertyPage=0;showReport=tool>=hx::Collision&&tool<hx::Challenge;loadBookmark();revealPage=true;}
         else if(id>=1120&&id<1130){group=id-1120;gadgetPage=0;searching=false;starsOnly=false;toolPage=0;tool=-1;}
         else if(id==1100){tool=-1;propertyPage=0;revealPage=true;}
+        else if(id>=1140&&id<=1142){safetyTab=id-1140;toolPage=0;}
         else if(id==1112){searching=false;starsOnly=!starsOnly;toolPage=0;}
         else if(id==1113){lab.resetAll();applySettings(lab.owner);toast("Gameplay tools reset",Notice::Warning);}
         else if(id==1114||id==1115)toolPage+=id==1114?-1:1;

@@ -44,7 +44,7 @@ void queueQuick(Quick action){
 void releaseSpeed(){
     if(!lab.speedHeld)return;
     lab.speedHeld=false;
-    if(lab.cfg.enabled[hx::Speed]!=lab.speedBeforeHold)flipTool(hx::Speed);
+    applySettings(lab.owner);
 }
 struct FloatingControls {
     struct Slot {CCNodeRGBA* face;Quick action;CCRect bounds;};
@@ -76,7 +76,7 @@ struct FloatingControls {
                 slots.push_back({face,Quick(i),CCRect(x-side/2,y-side/2,side,side)});y-=gap;
             }
         }
-        if(held>=0&&!fired&&lab.shortcuts.yes("hold")&&nowSeconds()-start>=.45){
+        if(held>=0&&!fired&&lab.owner&&!lab.owner->m_isPaused&&lab.shortcuts.yes("hold")&&nowSeconds()-start>=.45){
             fired=true;queueQuick(slots[held].action);
         }
     }

@@ -89,3 +89,9 @@
 - Added eight connected Formatting managers, item and workspace transfers, HyperFormat, event actions, animations, a HUD canvas and project editing in Studio.
 - Added editor search, alignment, camera focus, a target group connection view, density statistics and five local backup slots.
 - Kept the Community Catalogue scheduled for v1.50. See [feature status](docs/FEATURES.md) for limits and remaining tests.
+### v1.00 · Control feedback, gameplay modes and speed
+
+- Added press and release motion, centred captions, opaque page changes, configurable themes and launcher settings.
+- Fixed normal-mode Noclip defaults. Previously saved practice filters are visible and can be changed directly. Added player checks, a guard against unprotected assists and a Safety view with active tools, reasons and conflicts.
+- Added a dedicated Speedhack page, range activation, keybindings, three local preset slots, pitch controls, fixed update requests, floating shortcuts and manual confirmation options.
+- Expanded practice controls, collision displays, cosmetic effects, touch drawing, pause settings and playtest trails. See [coverage and limits](docs/FEATURES.md) for details.

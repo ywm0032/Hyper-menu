@@ -73,6 +73,20 @@
     cfg.opt[hx::Noclip].set("practice",0);cfg.resolve(false,"Cube",false);CHECK(cfg.protect);
     cfg.toggle(hx::Speed);cfg.toggle(hx::Step);CHECK(!cfg.enabled[hx::Speed]&&cfg.enabled[hx::Step]);
     cfg.toggle(hx::Step);CHECK(cfg.enabled[hx::Speed]);
+    hx::Config chain;
+    chain.toggle(hx::Step);chain.toggle(hx::Speed);chain.toggle(hx::ClockRate);chain.toggle(hx::Speed);
+    CHECK(!chain.enabled[hx::Step]&&chain.suspended[hx::Step]==hx::ClockRate);
+    chain.toggle(hx::ClockRate);CHECK(chain.enabled[hx::Step]);
+    for(int i=0;i<hx::Tools;++i){
+        hx::Config one;
+        for(auto const& f:hx::options(i))one.opt[i].put(f.key,f.initial);
+        one.toggle(i);one.resolve(false,"Cube",false);
+        CHECK(one.active[i]==(!hx::practiceLocked(i)&&!hx::defaultsToPractice(i)));
+        if(one.active[i]&&hx::specs[i].assist)CHECK(one.protect);
+        one.resolve(true,"Cube",false);CHECK(one.active[i]&&one.count==1);
+        if(hx::specs[i].assist)CHECK(one.protect);
+        one.toggle(i);one.resolve(true,"Cube",false);CHECK(!one.active[i]&&one.count==0&&!one.protect);
+    }
     hx::ClickCycle cycle;int presses=0,releases=0;
     auto countEdges=[&](bool down){if(down)++presses;else ++releases;};
     for(int frame=0;frame<119;++frame)cycle.tick(true,1./120,10,.5,countEdges);

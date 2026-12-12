@@ -319,8 +319,10 @@ class $modify(HyperKeys,CCKeyboardDispatcher){
                 if(hit(speed,"key")){
                     if(speed.yes("hold")){
                         if(lab.speedHeld)return true;
-                        lab.speedHeld=true;lab.speedBeforeHold=lab.cfg.enabled[hx::Speed];
-                        if(lab.speedBeforeHold)return true;
+                        if(lab.cfg.enabled[hx::Step]){toast("Disable Frame Stepper first",Notice::Info);return true;}
+                        lab.speedHeld=true;applySettings(l);
+                        if(!lab.on(hx::Speed))toast(lab.cfg.reason(hx::Speed),Notice::Info);
+                        return true;
                     }
                     queueQuick(Quick::Speed);return true;
                 }

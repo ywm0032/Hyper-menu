@@ -244,9 +244,12 @@ struct Config {
             }
         }else{
             for(int i=0;i<Tools;++i)if(suspended[i]==t){
-                bool blocked=false;
-                for(int j=0;j<Tools;++j)if(enabled[j]&&conflicting(i,j))blocked=true;
-                if(!blocked){enabled[i]=true;suspended[i]=-1;note="Restored "+specs[i].title;}
+                // A second, compatible tool may still conflict with the
+                // suspended one. Let the last blocker restore it.
+                int blocker=-1;
+                for(int j=0;j<Tools;++j)if(enabled[j]&&conflicting(i,j)){blocker=j;break;}
+                suspended[i]=blocker;
+                if(blocker<0){enabled[i]=true;note="Restored "+specs[i].title;}
             }
         }
         return note;

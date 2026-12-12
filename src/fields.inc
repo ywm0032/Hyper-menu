@@ -65,20 +65,20 @@
         if(index<0||index>=int(fields.size()))return;
         auto bag=inspectBag();if(!bag)return;
         auto& f=fields[index];auto v=fieldValue(f,*bag);bool state=f.options=="bool";
-        plate(x,y,w,h,false,4);
-        const float mid=y+h/2;
+        auto item=control(x,y,w,h,1200+index);
+        roundedAsset(item,buttonTexture(false),0,0,w,h,4,white,1);
+        auto start=-w*.5f;
         if(state){
-            label(f.name,x+5,mid,dense?6.6f:7.3f,white,w-34);
+            text(item,localised(f.name),start+5,0,dense?6.6f:7.3f,white,true,w-34);
             bool on=v=="On";
-            asset(canvas,on?"hm-switch-on.png"_spr:"hm-switch-off.png"_spr,x+w-15,mid,19,10,on?tint(accent()):white);
-            dot(x+w-15+(on?4:-4),mid,7,white);
+            asset(item,on?"hm-switch-on.png"_spr:"hm-switch-off.png"_spr,w*.5f-15,0,19,10,on?tint(accent()):white);
+            asset(item,"hm-dot.png"_spr,w*.5f-15+(on?4:-4),0,7,7,white,255,3);
         }else{
-            label(f.name,x+5,mid,dense?6.5f:7.2f,muted,w*.47f-5);
-            if(f.options=="color")dot(x+w*.52f,mid,7,colour(bag->color(f.key,hx::rgb(f.initial))));
+            text(item,localised(f.name),start+5,0,dense?6.5f:7.2f,muted,true,w*.47f-5);
+            if(f.options=="color")asset(item,"hm-dot.png"_spr,w*.02f,0,7,7,colour(bag->color(f.key,hx::rgb(f.initial))),255,3);
             float pad=f.options=="color"?w*.58f:w*.51f;
-            text(canvas,v,x+pad,mid,dense?6.5f:7.2f,white,true,w-pad-5,true);
+            text(item,v,start+pad,0,dense?6.5f:7.2f,white,true,w-pad-5,true);
         }
-        actions.push_back({CCRect(x,y,w,h),1200+index});
     }
     void fieldSelect(int index){
         if(index<0||index>=int(fields.size()))return;

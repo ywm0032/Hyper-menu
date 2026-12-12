@@ -30,10 +30,8 @@
     }
     void editorTools(float x,float w){
         auto l=LevelEditorLayer::get();
-        button("Search",x,118,w*.24f,18,1150,editorTab==0);
-        button("Layout",x+w*.25f,118,w*.24f,18,1151,editorTab==1);
-        button("Versions",x+w*.5f,118,w*.24f,18,1152,editorTab==2);
-        button("Stats",x+w*.75f,118,w*.25f,18,1153,editorTab==3);
+        const char* tabs[]={"Search","Layout","Versions","Stats","Playtest"};
+        for(int i=0;i<5;++i)button(tabs[i],x+i*(w+3)/5,118,(w-12)/5,18,i==4?1169:1150+i,editorTab==i);
         if(!l||!l->m_editorUI){label("Open Hyper Menu from the level editor to use these tools.",x+10,85,8,muted,w-15);return;}
         int n=l->m_objects?int(l->m_objects->count()):0;
         auto row=[&](int i,std::string const& title,int id){float bw=editorTab<2?(w-12)/5:(w-9)/4;button(title,x+i*(bw+3),68,bw,19,id);};
@@ -42,7 +40,7 @@
             fieldCell(x,92,w*.49f,20,0);fieldCell(x+w*.51f,92,w*.49f,20,1);
             row(0,"Inspect",1154);row(1,"Select",1155);row(2,"Deselect",1156);row(3,"Density",1157);row(4,"Links",1167);
         }else if(editorTab==1){
-            fields={{"grid","Grid",30,1,120},{"zoom","Zoom",1,.2,4,.1}};
+            fields={{"grid","Grid",30,1,120},{"zoom","Zoom",1,.05,12,.05}};
             fieldCell(x,92,w*.49f,20,0);fieldCell(x+w*.51f,92,w*.49f,20,1);
             row(0,"Set grid",1158);row(1,"Set zoom",1159);row(2,"Align X",1160);row(3,"Align Y",1161);row(4,"Focus",1168);
         }else if(editorTab==2){
@@ -50,6 +48,12 @@
             label("Version "+std::to_string(backupSlot+1)+"   /   "+s,x+5,102,7.4f,white,w-105);
             preference("Auto",x+w-96,103,96,1166,flag("lab-backup"));
             row(0,"Previous",1162);row(1,"Next",1163);row(2,"Back up",1164);row(3,"Restore copy",1165);
+        }else if(editorTab==4){
+            preference("Editor wave trail",x,102,w*.5f,1170,editorPreview.wave);
+            preference("Editor ghost trail",x+w*.5f,102,w*.5f,1171,editorPreview.ghost);
+            preference("Smooth trail",x,77,w*.5f,1172,editorPreview.smooth);
+            button(l->m_editorUI->m_uiHidden?"Show editor UI":"Hide editor UI",x+w*.5f+4,67,w*.5f-8,20,1173);
+            if(editorResult.empty())editorResult="Playtest to preview your trail. Use the eye to restore controls.";
         }else{
             label("Objects   "+std::to_string(n)+"   /   Session   "+hx::decimal(nowSeconds()-editorAt,0)+" s   /   FPS   "+hx::decimal(editorFPS,1),x+6,102,8,white,w-15);
             if(!editorHeat.empty()){hx::Bag a;a.put("graph","Heatmap");chart(draw,editorHeat,x+6,70,w-12,19,0xfa4e78,a);}
@@ -62,6 +66,12 @@
         auto l=LevelEditorLayer::get();if(!l||!l->m_editorUI)return;
         auto ui=l->m_editorUI;editorResult="";
         if(id==1166){toggle("lab-backup");return;}
+        if(id==1169){editorTab=4;return;}
+        if(id>=1170&&id<=1172){
+            const char* keys[]={"editor-wave","editor-ghost","editor-smooth"};
+            toggle(keys[id-1170]);editorPreview.load();return;
+        }
+        if(id==1173){ui->showUI(ui->m_uiHidden);return;}
         if(id==1167){showLinks(l);return;}
         if(id==1168){
             auto selection=ui->getSelectedObjects();

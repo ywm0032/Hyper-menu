@@ -24,3 +24,12 @@ Run on Windows and Android64 with a disposable local level. Keep the development
 - Compare the saved percentage, completion flag, currency, diamonds, coins, pending local scores and score updates before and after a marked death, mid-attempt toggle, quit, practice exit, assisted completion and subsequent unassisted retry. Use a disposable local level. Check other levels for unintended changes.
 - Test Player 2, mode changes, restart delays, speed and music restoration, moving objects, section checkpoints and editor test play. Time the overlay on a dense level with effects enabled and disabled.
 - Back up a disposable local level and restore it as a separate copy. Check object and trigger counts, metadata and the original before relying on automatic backups.
+
+### Controls and Noclip regression checks
+
+1. In a disposable local level, leave Noclip off and collide with a spike. Check for a normal death. Enable Noclip, allow both modes, choose Any and enable Player 1. Look for the green shield, tint and counter on a repeat collision. Confirm that the run continues.
+2. Enable Practice only. Confirm the amber status and normal death in a new normal attempt. Enter practice and check that the same collision is skipped. Try the shortcut for both modes on an older save. Test each player in a dual section and change the gamemode filter.
+3. Set a death limit and try automatic restart on and off. Disable Noclip mid-run and verify that the shield remains until a clean restart. Check percentage and rewards before and after protected finishes and the practice finish preview.
+4. Hold and cancel H, tiles, gears, controls and floating shortcuts. Check text alignment and transitions in compact and full screen. Repeat at different aspect ratios with Reduced Motion enabled.
+5. Try 0.5× between 20% and 40%, test the key release during a pause, verify music recovery and load a saved speed slot. Compare Frame Stepper and fixed updates separately. Check that switching off the last conflicting clock tool restores the suspended one.
+6. Verify Hide Pause Menu can be undone, touch markers leave gameplay input intact, and editor trail previews clear after playtest. Check PNG themes, blur, font fallback and launch shortcuts on each platform.

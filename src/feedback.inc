@@ -6,7 +6,7 @@ class HyperTouchFeedback final:public CCLayer {
     std::map<CCTouch*,CCPoint> points;
     std::deque<Stroke> strokes;
     bool drawn=false;
-    bool accepting()const{
+    bool accepting(){
         return lab.owner==getParent()&&lab.owner&&!lab.owner->m_isPaused&&!lab.menuOpen&&
                (lab.on(hx::TouchDots)||lab.on(hx::PaintInput));
     }

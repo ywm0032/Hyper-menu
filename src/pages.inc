@@ -3,8 +3,8 @@
         asset(canvas,file,x,y,size,size,color,255,3);
     }
     void plainIcon(char const* file,float x,float y,float size,int id,float target,ccColor3B color=white){
-        glyph(file,x,y,size,color);
-        actions.push_back({CCRect(x-target/2,y-target/2,target,target),id});
+        auto item=control(x-target/2,y-target/2,target,target,id);
+        asset(item,file,0,0,size,size,color,255,3);
     }
     void plate(float x,float y,float w,float h,bool active=false,float radius=5){
         roundedAsset(canvas,buttonTexture(active),x+w/2,y+h/2,w,h,radius,
@@ -132,9 +132,9 @@
         };
         row(156,"hm-code.png"_spr,"Formatting and Studio","Design HUDs with labels, images, variables, events and animations.");
         separator(x+10,136,w-20);
-        row(116,"hm-shield.png"_spr,"Cheats","Practice tools, live statistics, editor utilities and automatic Safe Mode.");
+        row(116,"hm-shield.png"_spr,"Cheats","Noclip mode status, speed presets, touch feedback and Safe Mode reasons.");
         separator(x+10,96,w-20);
-        row(76,"hm-move.png"_spr,"Interface","Larger H on Create and Search, smoother opening and timed notices.");
+        row(76,"hm-move.png"_spr,"Interface","Hold to expand controls. Switch pages without a flash. Choose a theme in Settings.");
         command("hm-bag.png"_spr,"Community Cheat and Extension Catalogue   /   v1.50",x,21,w,26,102);
     }
     void settings(float){

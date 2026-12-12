@@ -4,6 +4,7 @@
     void preferencesGrid(bool appearance){
         const float x=22,w=width-34;
         pageHeading("hm-settings.png"_spr,appearance?"Personalisation":"Shortcuts",appearance?"Motion, themes and launcher controls":"Actions while playing. Hold mode runs an action after 0.45 seconds.");
+        if(!appearance)glyph("hm-settings.png"_spr,34,197,14);
         command("hm-back.png"_spr,"Back",x+w-60,187,60,20,1702);
         fields=appearance?hx::menuOptions:hx::shortcuts;
         auto& bag=appearance?lab.menu:lab.shortcuts;
@@ -63,7 +64,10 @@
             static const std::array<std::string,3> parts={"factor|step|sync|smooth|practice|meter","range|from|to|mode","key|hold|slower|faster"};
             for(auto& key:hx::split(parts[speedTab]))for(auto& field:all)if(field.key==key)fields.push_back(field);
             for(int i=0;i<int(fields.size());++i)fieldCell(rx+6+(rw-8)*.5f*(i%2),122-i/2*27,(rw-16)*.5f,23,i,true);
-            if(speedTab==1)label("Only active between Start and End.",rx+9,71,7.3f,muted,rw-18);
+            if(speedTab==1){
+                bool bad=opt.n("from")>=opt.n("to",100);
+                label(bad?"End must be higher than Start.":"Only active between Start and End.",rx+9,71,7.3f,bad?ccColor3B{255,165,114}:muted,rw-18);
+            }
             if(speedTab==2)label("Hold to apply speed until key release.",rx+9,71,7.1f,muted,rw-18);
         }
         const float bw=(w-12)/4;

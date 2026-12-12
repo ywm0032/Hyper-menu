@@ -1258,12 +1258,13 @@ class HyperOrb final:public CCLayer{
     bool init(std::string const& ctx){
         if(!CCLayer::init())return false;context=ctx;setID(ORB_ID);setTouchEnabled(true);
         lab.load();art=CCNodeRGBA::create();art->setCascadeOpacityEnabled(true);addChild(art);restyle();
-        if(context=="editor"){editorAt=nowSeconds();nextBackup=editorAt+120;scheduleUpdate();}
+        if(context=="editor"){editorPreview.load();editorAt=nowSeconds();nextBackup=editorAt+120;scheduleUpdate();}
         return true;
     }
 public:
     void update(float dt)override{
         if(dt>0)editorFPS=std::lerp(editorFPS,1./dt,.05);
+        editorPreview.update(LevelEditorLayer::get());
         if(nowSeconds()<nextBackup)return;
         nextBackup=nowSeconds()+120;
         auto l=LevelEditorLayer::get();

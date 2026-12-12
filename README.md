@@ -15,7 +15,15 @@ Tap the larger H orb on the main menu, Create, Search, level lists, level info, 
 
 All pages use translucent black panels, solid controls, padded high-resolution bitmap fonts and a soft rounded glow at the screen edges. Lucide SVGs are rasterised at build time from lucide-static 0.468.0. The package includes the icon licence, Inter and Roboto Mono licences. International names use the system font with a solid colour fallback. The interface works offline.
 
+## Controls and shortcuts
+
+Hold a button to lift it and release to settle it back. Page changes keep the background opaque. **Settings → Customise** controls transition direction, duration, button size and opacity, visibility, keyboard shortcut, UI scale and themes. The gradient and local PNG themes are optional. Reduced Motion disables animated controls, page travel and snow.
+
+**Cheats → Speedhack** opens the multiplier, range, key and preset panels. Hold a preset slot to save and tap to load. **Cheats → Shortcuts** includes keyboard bindings, optional floating controls and an Actions page. **Cheats → Safety** shows why a run is protected and which tools are waiting for a mode or another tool.
+
 ## Cheats and progress protection
+
+Noclip defaults to normal and practice with automatic attempt protection. If an older setting says **Practice only**, tap **Noclip in both modes** at the bottom of Cheats. The first Noclip settings page also shows the practice filter, gamemode and both player switches. An amber tile explains a waiting condition. See [the test checklist](docs/RELEASE.md) before testing protected attempts.
 
 Tap a tool to toggle it. Hold for 0.45 seconds or tap the gear to adjust settings, save a preset, restore defaults or add a favourite. Reset assists disables the new tools and restores their defaults. Your personal dashboard settings and Formatting project stay in place.
 
