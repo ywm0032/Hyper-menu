@@ -1,6 +1,7 @@
 #pragma once
 #include "lab.hpp"
 #include "layout.hpp"
+#include "markup.hpp"
 namespace hypermenu::hx {
 inline const std::array<string,4> sections={"General","Appearance","Transform","Connections"};
 inline Fields properties(Item const& t,int section){
@@ -22,6 +23,7 @@ inline Fields properties(Item const& t,int section){
             if(type=="Icon")add({{"icon","Icon","Bolt","Bolt|Code|Shield|Star|Flame"}});
             if(type=="Graph"||type=="Slider"||type=="Toggle"||type=="Progress bar"){
                 add({{"value","Data source",type=="Graph"?"fps":"progress"},{"min","Minimum",0,-9999,9999},{"max","Maximum",100,0,100000}});
+                if(type=="Progress bar")toggle("smooth","Smooth fill");
                 if(type=="Graph"){
                     add({{"graph","Chart","Line","Line|Bar|Area|Circular|Heatmap"},{"history","History (s)",10,1,60},{"stroke","Line width",1,.2,6,.2}});
                     toggle("smooth","Smooth");toggle("grid","Grid",true);color("low","Low colour","#492167");

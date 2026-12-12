@@ -1,4 +1,33 @@
     int editorTab=0;
+    static constexpr char const* connectionID="ywm0032.hyper-menu/group-links";
+    void showLinks(LevelEditorLayer* level){
+        auto layer=level->m_objectLayer;if(!layer||!level->m_objects)return;
+        if(auto existing=layer->getChildByID(connectionID)){
+            existing->removeFromParent();toast("Connection map cleared",Notice::Info);return;
+        }
+        auto group=int(editorFields.n("id",1));
+        if(group<1){toast("Choose a positive group number",Notice::Warning);return;}
+        std::vector<CCPoint> targets,sources;
+        for(auto obj:CCArrayExt<GameObject>(level->m_objects)){
+            if(!obj)continue;
+            if(obj->m_groups)for(int j=0;j<obj->m_groupCount&&j<9999;++j)
+                if(obj->getGroupID(j)==group){targets.push_back(obj->getPosition());break;}
+            if(auto effect=typeinfo_cast<EffectGameObject*>(obj);effect&&effect->m_targetGroupID==group)sources.push_back(effect->getPosition());
+        }
+        if(targets.empty()||sources.empty()){toast("No trigger links for this group",Notice::Info);return;}
+        auto d=canvasFor(layer,connectionID,9900);int count=0;
+        for(auto a:sources){
+            if(count>=256)break;
+            for(auto b:targets){
+                if(count>=256)break;
+                if(a.x==b.x&&a.y==b.y)continue;
+                d->drawSegment(a,b,.6f,ink(0xbe82ff,.64));
+                d->drawDot(b,2.5f,ink(0x54e8bf));++count;
+            }
+            d->drawDot(a,3.5f,ink(0xda9eff));
+        }
+        toast(std::to_string(count)+" links   /   Tap Links to clear",Notice::Info);
+    }
     void editorTools(float x,float w){
         auto l=LevelEditorLayer::get();
         button("Search",x,118,w*.24f,18,1150,editorTab==0);
@@ -7,15 +36,15 @@
         button("Stats",x+w*.75f,118,w*.25f,18,1153,editorTab==3);
         if(!l||!l->m_editorUI){label("Open Hyper Menu from the level editor to use these tools.",x+10,85,8,muted,w-15);return;}
         int n=l->m_objects?int(l->m_objects->count()):0;
-        auto row=[&](int i,std::string const& title,int id){float bw=(w-9)/4;button(title,x+i*(bw+3),68,bw,19,id);};
+        auto row=[&](int i,std::string const& title,int id){float bw=editorTab<2?(w-12)/5:(w-9)/4;button(title,x+i*(bw+3),68,bw,19,id);};
         if(editorTab==0){
             fields={{"find","Search by","Object ID","Object ID|Triggers|Group|Colour|Duplicates|Target group|Layer|Unused group"},{"id","Number",1,0,99999}};
             fieldCell(x,92,w*.49f,20,0);fieldCell(x+w*.51f,92,w*.49f,20,1);
-            row(0,"Inspect",1154);row(1,"Select",1155);row(2,"Deselect",1156);row(3,"Density",1157);
+            row(0,"Inspect",1154);row(1,"Select",1155);row(2,"Deselect",1156);row(3,"Density",1157);row(4,"Links",1167);
         }else if(editorTab==1){
             fields={{"grid","Grid",30,1,120},{"zoom","Zoom",1,.2,4,.1}};
             fieldCell(x,92,w*.49f,20,0);fieldCell(x+w*.51f,92,w*.49f,20,1);
-            row(0,"Set grid",1158);row(1,"Set zoom",1159);row(2,"Align X",1160);row(3,"Align Y",1161);
+            row(0,"Set grid",1158);row(1,"Set zoom",1159);row(2,"Align X",1160);row(3,"Align Y",1161);row(4,"Focus",1168);
         }else if(editorTab==2){
             auto k=editorKey(l);auto s=mod()->getSavedValue<std::string>(k+std::to_string(backupSlot)+"-title","Empty slot");
             label("Version "+std::to_string(backupSlot+1)+"   /   "+s,x+5,102,7.4f,white,w-105);
@@ -33,6 +62,17 @@
         auto l=LevelEditorLayer::get();if(!l||!l->m_editorUI)return;
         auto ui=l->m_editorUI;editorResult="";
         if(id==1166){toggle("lab-backup");return;}
+        if(id==1167){showLinks(l);return;}
+        if(id==1168){
+            auto selection=ui->getSelectedObjects();
+            if(!selection||!selection->count()){toast("Select objects to focus",Notice::Info);return;}
+            double x=0,y=0;int count=0;
+            for(auto obj:CCArrayExt<GameObject>(selection))if(obj){
+                x+=obj->getPositionX();y+=obj->getPositionY();++count;
+            }
+            if(count)ui->centerCameraOnPoint({float(x/count),float(y/count)});
+            return;
+        }
         if(id==1162||id==1163){backupSlot=(backupSlot+(id==1162?4:1))%5;return;}
         if(id==1164){backupSlot=snapshot(l);toast(backupSlot>=0?"Local backup saved":"Backup failed",backupSlot>=0?Notice::Success:Notice::Error);backupSlot=std::max(0,backupSlot);return;}
         if(id==1165){

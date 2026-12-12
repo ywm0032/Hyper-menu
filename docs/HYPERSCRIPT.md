@@ -1,5 +1,7 @@
 # HyperScript UI v1
 
+For the eight connected Formatting pages, see [workspace HyperScript](FEATURES.md). The commands below describe the original quick HUD file format.
+
 Hyper Studio edits a local HUD using a declarative language. Each `.hui` file can have up to 64 lines and 2,048 bytes. Use one command per line. Start a comment with `#`.
 
 ```text

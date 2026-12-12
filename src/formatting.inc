@@ -5,7 +5,7 @@
     double nextPreview=0;
     CCNodeRGBA* previewRoot=nullptr;
     CCNode* playhead=nullptr;
-    std::string query,scriptText,searchNeedle,replaceWith;
+    std::string query,scriptText,searchNeedle,replaceWith,activeDraft;
     std::deque<std::string> draftUndo,draftRedo;
     std::map<int,hx::Item> previewItems;
     hx::Layout previewLayout;
@@ -88,7 +88,11 @@
         propertyPage=std::clamp(propertyPage,0,pages-1);
         for(int i=0;i<per;++i)fieldCell(x+5,(full?131:145)-i*19,w-10,17,propertyPage*per+i,true);
         if(pages>1)pager(x+w/2-32,41,64,propertyPage,pages,1545,1546);
-        if(kind==hx::Hud)button("Add component",x+5,18,w-10,15,1548,true);
+        if(kind==hx::Label||kind==hx::Component){
+            button("Import",x+5,18,(w-13)/2,16,1573);
+            button("Export",x+(w+3)/2,18,(w-13)/2,16,1574);
+        }
+        else if(kind==hx::Hud)button("Add component",x+5,18,w-10,15,1548,true);
         else if(kind==hx::Image)button("Import PNG",x+5,18,w-10,15,1528,true);
         else if(kind==hx::Preset)button("Activate",x+5,18,w-10,15,1529,true);
         else if(kind==hx::Variable)button("Variable library",x+5,18,w-10,15,1527,true);
@@ -259,6 +263,8 @@
                 from=patch->second.start;
                 if(patch->second.animation)a=lab.journal.project.find(patch->second.animation);
             }
+            auto embedded=a?std::optional<hx::Item>{}:hx::inlineAnimation(it);
+            if(embedded)a=&*embedded;
             if(!a||a->kind!=hx::Animation||!a->visible())continue;
             auto pose=hx::pose(*a,now-from,reduced);
             auto b=previewLayout.at(id);
@@ -326,7 +332,13 @@
         if(!selectedItem()){toast("Create an item first",Notice::Info);return;}
         auto content=hx::document(*selectedItem());
         if(content.size()>8192){toast("Use project export for this large item",Notice::Info);return;}
-        scriptText=content;sourceOpen=true;sourceReturn=page;page=3;draftUndo.clear();draftRedo.clear();
+        scriptText=content;
+        auto key=std::to_string(selected)+"-"+std::to_string(std::hash<std::string>{}(content));
+        if(mod()->getSavedValue<std::string>("draft-item","")==key){
+            auto draft=mod()->getSavedValue<std::string>("draft-code","");
+            if(!draft.empty()&&draft.size()<=8192&&draft!=content){scriptText=draft;toast("Draft recovered",Notice::Info);}
+        }
+        activeDraft=key;sourceOpen=true;sourceReturn=page;page=3;draftUndo.clear();draftRedo.clear();
         filter.clear();revealPage=true;
     }
     void workspaceCode(){
@@ -376,13 +388,22 @@
             face->setCharColor(n++,{c.r,c.g,c.b,face->getDisplayedOpacity()});
         }
     }
+    void keepDraft(){
+        mod()->setSavedValue("draft-item",activeDraft);
+        mod()->setSavedValue("draft-code",scriptText);
+    }
     void recordScript(std::string const& src){
         if(src==scriptText)return;
         if(draftUndo.size()>=24)draftUndo.pop_front();
-        draftUndo.push_back(scriptText);draftRedo.clear();scriptText=src;
+        draftUndo.push_back(scriptText);draftRedo.clear();scriptText=src;keepDraft();
     }
     std::string parseScript(hx::Project& result){
-        auto err=result.load(scriptText);
+        std::string err;
+        if(hx::clean(scriptText).starts_with('<')){
+            if(!selectedItem())return "Item no longer available";
+            auto item=*selectedItem();err=hx::tagItem(scriptText,item);
+            if(err.empty())err=result.load(hx::document(item));
+        }else err=result.load(scriptText);
         if(!err.empty())return err;
         if(result.items.size()!=1||result.items.front().id!=selected||result.items.front().kind!=kind)return "Keep the item type and ID";
         auto& item=result.items.front();
@@ -395,7 +416,7 @@
         *full.find(selected)=item;return full.load(full.save());
     }
     bool sourceAction(int id){
-        if(id==1658){sourceOpen=false;page=sourceReturn;return true;}
+        if(id==1658){mod()->setSavedValue("draft-item",std::string{});sourceOpen=false;page=sourceReturn;return true;}
         if(id==1652){if(codeInput)codeInput->focus();return false;}
         if(id==1653){
             if(searchNeedle.empty()){toast("Enter search text",Notice::Info);return false;}
@@ -408,14 +429,14 @@
         }
         if(id==1654||id==1655){
             auto& from=id==1654?draftUndo:draftRedo;auto& to=id==1654?draftRedo:draftUndo;
-            if(!from.empty()){to.push_back(scriptText);scriptText=std::move(from.back());from.pop_back();}
+            if(!from.empty()){to.push_back(scriptText);scriptText=std::move(from.back());from.pop_back();keepDraft();}
             return true;
         }
         hx::Project parsed;auto error=parseScript(parsed);
         if(!error.empty()){toast(error,Notice::Error);return false;}
         if(id==1657){toast("HyperScript validated");return false;}
         if(id==1656){recordScript(hx::document(parsed.items.front()));return true;}
-        *selectedItem()=parsed.items.front();changed();sourceOpen=false;page=3;revealPage=true;
+        *selectedItem()=parsed.items.front();changed();mod()->setSavedValue("draft-item",std::string{});sourceOpen=false;page=3;revealPage=true;
         if(id==1651){
             auto p=selectedItem();auto link=p->link("event");
             if(p->kind!=hx::Event&&link&&lab.journal.project.find(link))selectProject(link);
@@ -425,7 +446,7 @@
         if(id==1650){if(kind==hx::Event){kind=hx::Hud;selected=0;}else{tab=0;propertyPage=0;}}
         toast("Workspace saved");return true;
     }
-    void chooseFile(bool png){
+    void chooseFile(bool png,bool merge=false){
         if(pickingFile)return;
         if(png&&(!selectedItem()||kind!=hx::Image)){toast("Create an image first",Notice::Info);return;}
         pickingFile=true;auto request=++pickerSerial;auto id=selected;auto revision=lab.journal.revision;
@@ -433,7 +454,7 @@
         if(png)options.filters.push_back({"PNG image",{"*.png"}});
         else options.filters.push_back({"HyperScript workspace",{"*.hui"}});
         geode::async::spawn(geode::utils::file::pick(geode::utils::file::PickMode::OpenFile,std::move(options)),
-            [request,id,revision,png](geode::utils::file::PickResult result){
+            [request,id,revision,png,merge](geode::utils::file::PickResult result){
                 auto scene=CCDirector::sharedDirector()->getRunningScene();
                 if(!scene||request!=pickerSerial)return;
                 auto panel=static_cast<HyperPanel*>(scene->getChildByID(PANEL_ID));
@@ -460,7 +481,15 @@
                 }else{
                     auto bytes=geode::utils::file::readString(*chosen);
                     if(!bytes.isOk()){toast("Cannot read project",Notice::Error);return;}
-                    hx::Project imported;auto err=imported.load(std::move(bytes).unwrap());
+                    auto source=std::move(bytes).unwrap();
+                    if(merge||source.starts_with("# HyperScript item v1")){
+                        int next=0;
+                        auto err=lab.journal.project.merge(source,next);
+                        if(!err.empty()){toast(err,Notice::Error);return;}
+                        panel->selectProject(next);panel->changed();panel->render();
+                        toast("Imported with connections");return;
+                    }
+                    hx::Project imported;auto err=imported.load(source);
                     if(!err.empty()){toast(err,Notice::Error);return;}
                     lab.journal.project=std::move(imported);panel->selectProject(0);
                 }
@@ -478,6 +507,13 @@
         }else if(id==1508||id==1509){
             lab.journal.step(id==1509);lab.save();selectProject(selected);
         }else if(id==1510||id==1528){chooseFile(id==1528);return false;}
+        else if(id==1573){chooseFile(false,true);return false;}
+        else if(id==1574&&p){
+            auto name="hyper-"+hx::keyword[kind]+"-"+std::to_string(selected)+".hui";
+            auto source=doc.bundle(selected);
+            bool saved=!source.empty()&&geode::utils::file::writeString(mod()->getSaveDir()/name,source).isOk();
+            toast(saved?"Exported "+name:"Export failed",saved?Notice::Success:Notice::Error);return false;
+        }
         else if(id==1511){
             auto path=mod()->getSaveDir()/"hyper-workspace.hui";
             bool saved=geode::utils::file::writeString(path,doc.save()).isOk();

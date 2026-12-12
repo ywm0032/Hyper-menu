@@ -252,7 +252,7 @@ struct Rich {
 };
 inline Rich format(View raw,Bag const& values,Bag style={}){
     Rich r;
-    struct Frame{string key;Bag style;bool show;};
+    struct Frame{string key;Bag style;bool show;bool alternate=false;};
     std::vector<Frame> stack;
     bool show=true;
     string buffer;
@@ -276,8 +276,11 @@ inline Rich format(View raw,Bag const& values,Bag style={}){
         if(raw.front()!='<'){buffer.push_back(raw.front());raw.remove_prefix(1);continue;}
         size_t end=1;
         while((end=raw.find('>',end))!=raw.npos){
-            if(raw.starts_with("<if ")&&end+1<raw.size()&&(raw[end+1]=='='||
-                (raw[end-1]==' '&&raw[end+1]==' '))){++end;continue;}
+            if(raw.starts_with("<if ")&&end+1<raw.size()){
+                auto next=raw.find_first_of("<>",end+1);
+                bool comparison=next!=raw.npos&&raw[next]=='>'&&next-end<=512;
+                if(raw[end+1]=='='||(raw[end-1]==' '&&raw[end+1]==' ')||comparison){++end;continue;}
+            }
             break;
         }
         if(end==raw.npos){r.error="Missing >";break;}
@@ -285,6 +288,8 @@ inline Rich format(View raw,Bag const& values,Bag style={}){
         flush();
         if(tag=="else"){
             if(stack.empty()||stack.back().key!="if"){r.error="Unexpected else";break;}
+            if(stack.back().alternate){r.error="Duplicate else";break;}
+            stack.back().alternate=true;
             show=stack.back().show&&!show;continue;
         }
         if(tag.starts_with('/')){

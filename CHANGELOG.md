@@ -81,3 +81,11 @@
 - Reorganised Cheats into four utility cards with favourites, manual Safe Mode and optional per-utility Auto Safe Mode triggers.
 - Added desktop and mobile Studio layouts with editable syntax colours, scrollable line numbers, file tabs, find, undo, redo and snippets. Design, Logic and Code share the same local HyperScript files.
 - Kept package version v1.0.0 and reserved the community catalogue for v1.50.
+
+### v1.00 · Connected Formatting and gameplay tools
+
+- Enlarged the H orb and added it to Create, Search, level browsers and other menu scenes. Added a softer shadow, optional halo, slower opening and timed notices with a shrinking bar.
+- Added tool categories, tap and hold controls, practice restrictions, conflicts, automatic protection, gameplay reset and analytics.
+- Added eight connected Formatting managers, item and workspace transfers, HyperFormat, event actions, animations, a HUD canvas and project editing in Studio.
+- Added editor search, alignment, camera focus, a target group connection view, density statistics and five local backup slots.
+- Kept the Community Catalogue scheduled for v1.50. See [feature status](docs/FEATURES.md) for limits and remaining tests.

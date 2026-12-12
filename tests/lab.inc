@@ -10,6 +10,8 @@
     CHECK(hx::format("{round(sqrt(pow(3, 2) + 16),2)}",env).plain=="5");
     CHECK(hx::format("<if fps >= 60><b>OK</b><else>Low</if>",env).plain=="OK");
     CHECK(hx::format("<if fps < 30>Low<else><if progress > 50>Yes<else>No</if></if>",env).plain=="Yes");
+    CHECK(hx::format("<if fps>59>Fast<else>Slow</if>",env).plain=="Fast");
+    CHECK(!hx::format("<if true>Y<else>N<else>Bad</if>",env).error.empty());
     CHECK(hx::condition(env,"fps >= 60 && gamemode == 'Wave' && !(progress < 70)"));
     CHECK(!hx::format("{1/0}",env).error.empty());
     CHECK(!hx::format("{sqrt(-1)}",env).error.empty());
@@ -105,4 +107,40 @@
     CHECK(!doc.load("@variable 1\nname x\n@variable 2\nname x\n").empty());
     for(auto const& item:doc.items)for(int tab=0;tab<4;++tab)
         for(auto const& f:hx::properties(item,tab))CHECK(!f.name.empty()&&!f.key.empty());
+ }
+ {
+    namespace hx=hypermenu::hx;
+    hx::Project doc;
+    int n=doc.add(hx::Label),hud=doc.add(hx::Hud),event=doc.add(hx::Event),anim=doc.add(hx::Animation),v=doc.add(hx::Variable);
+    auto label=doc.find(n);label->set("hud",hud);label->set("event",event);label->put("text","{multiplier * 2}");
+    doc.find(v)->put("name","multiplier");doc.find(event)->set("animation",anim);doc.find(event)->set("target",n);
+    doc.add(hx::Image);
+    auto bundle=doc.bundle(n);CHECK(bundle.find("@image")==std::string::npos);
+    hx::Project dest;dest.add(hx::Label);int root=0;
+    CHECK(dest.merge(bundle,root).empty());CHECK(root!=n&&dest.items.size()==6);
+    auto trig=dest.find(dest.find(root)->link("event"));
+    CHECK(trig&&trig->link("target")==root&&dest.find(trig->link("animation"))->kind==hx::Animation);
+    CHECK(dest.merge(bundle,root).empty()&&dest.list(hx::Variable).size()==1);
+    dest.find(dest.list(hx::Variable).front())->put("value","12");auto saved=dest.save();
+    CHECK(!dest.merge(bundle,root).empty()&&dest.save()==saved);
+    CHECK(!dest.merge("@label 1\nevent 2\n",root).empty()&&dest.save()==saved);
+    CHECK(!dest.load("@variable 2\nname a-b\n").empty());
+ }
+ {
+    namespace hx=hypermenu::hx;
+    hx::Item comp;comp.kind=hx::Component;comp.id=8;
+    CHECK(hx::tagItem("<progressbar value={progress} max=100 width=240 height=12 radius=6 color=#9333EA background=#262626 animation=smooth />",comp).empty());
+    CHECK(comp.type()=="Progress bar"&&comp.n("width")==240&&comp.get("value")=="progress"&&comp.yes("smooth"));
+    CHECK(hx::tagItem("<graph\ntype=line value={fps * 2} history=10s color=#A855F7 width=200 height=80 smooth=true />",comp).empty());
+    CHECK(comp.type()=="Graph"&&comp.get("graph")=="Line"&&comp.n("history")==10&&comp.get("value")=="fps * 2");
+    auto unchanged=hx::document(comp);
+    CHECK(!hx::tagItem("<image file='bad.png'/> <image/>",comp).empty()&&hx::document(comp)==unchanged);
+    CHECK(!hx::tagItem("<graph type='bad />",comp).empty());
+    CHECK(!hx::tagItem("<execute path=local/>",comp).empty());
+    CHECK(!hx::tagItem("<graph value={oops />",comp).empty());
+    CHECK(hx::tagItem("<text><b>Run</b> {runTime:mm:ss}</text>",comp).empty());
+    CHECK(comp.type()=="Text"&&comp.get("text")=="<b>Run</b> {runTime:mm:ss}");
+    comp.put("text","<animation type=fade-in duration=250ms>FPS: {fps}</animation>");
+    auto ani=hx::inlineAnimation(comp);CHECK(ani.has_value()&&ani->n("duration")==250&&ani->get("effect")=="fade-in");
+    CHECK(hx::pose(*ani,.125,false).alpha==.5);
  }

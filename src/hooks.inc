@@ -220,7 +220,8 @@ class $modify(HyperObjects,GameObject){
 class $modify(HyperKeys,CCKeyboardDispatcher){
     bool dispatchKeyboardMSG(enumKeyCodes code,bool down,bool repeat,double time){
         auto l=lab.owner;
-        if(l&&!l->m_isPaused&&down&&!repeat&&enabled(hx::Restart)&&!CCDirector::sharedDirector()->getRunningScene()->getChildByID(PANEL_ID)){
+        auto scene=CCDirector::sharedDirector()->getRunningScene();
+        if(l&&!l->m_isPaused&&down&&!repeat&&enabled(hx::Restart)&&scene&&!scene->getChildByID(PANEL_ID)){
             auto key=lab.opt(hx::Restart).get("key","R");
             if(key.size()==1&&int(code)==int(key[0])){lab.restartAt=nowSeconds();return true;}
         }

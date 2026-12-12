@@ -84,6 +84,10 @@ const ccColor3B white={250,248,253},muted={191,188,205},purple={199,154,255};
 void rect(CCDrawNode* d,float x,float y,float w,float h,float radius,ccColor4F fill,ccColor4F border=rgba(0,0,0,0)){
     if(w<=0||h<=0)return;
     radius=std::clamp(radius,0.f,std::min(w,h)*.5f);
+    if(radius<.05f){
+        CCPoint quad[]={{x,y},{x+w,y},{x+w,y+h},{x,y+h}};
+        d->drawPolygon(quad,4,fill,border.a>0?.23f:0.f,border);return;
+    }
     std::array<CCPoint,52> p{};
     const std::array<CCPoint,4> centers{{{x+w-radius,y+radius},{x+w-radius,y+h-radius},{x+radius,y+h-radius},{x+radius,y+radius}}};
     for(int c=0;c<4;++c)for(int i=0;i<13;++i){
@@ -611,9 +615,9 @@ class HyperPanel final:public CCLayer {
             dot(left+10.5f,yy,3.6f,c);
             label(value,left+16.5f,yy,6.4f,white,lw-21);
         };
-        summary("Added: Studio and Safe Mode",logTop-32,{179,57,245});
-        summary("Changed: panels and fonts",logTop-41.5f,{69,201,245});
-        summary("New: draggable compact UI",logTop-51,{70,231,108});
+        summary("Eight Formatting pages",logTop-32,{179,57,245});
+        summary("Practice tools and analytics",logTop-41.5f,{69,201,245});
+        summary("Larger H and timed notices",logTop-51,{70,231,108});
         label("Catalogue coming in v1.50",left+10,logTop-60,6.3f,muted,lw-17);
         roundedAsset(canvas,"hm-button.png"_spr,left+lw/2,bottom+10,lw-12,12,6,white);
         label("Tap to view full changelog",left+14,bottom+10,6.3f,muted,lw-31);
@@ -1232,4 +1236,4 @@ class $modify(HyperEditor,EditorUI){
     bool init(LevelEditorLayer* editor){if(!EditorUI::init(editor))return false;lab.load();addOrb(this,"editor");HyperOverlay::mount(this,nullptr);return true;}
 };
 #include "hooks.inc"
-$execute {log::info("Hyper Menu v1.00 interface development build loaded");}
+$execute {log::info("Hyper Menu v1.00 development build loaded");}

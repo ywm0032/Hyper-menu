@@ -3,6 +3,10 @@ struct WidgetState{
     double next=0,born=0;
     std::deque<double> history;
     int lastPhase=-1;
+    std::optional<hx::Item> embedded;
+    bool painted=false;
+    double sample=0;
+    bool sampled=false;
     bool visible=false;
 };
 class HyperOverlay final:public CCLayer {
@@ -37,7 +41,8 @@ public:
     }
     void registerWithTouchDispatcher()override{CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this,-510,true);}
     bool ccTouchBegan(CCTouch* touch,CCEvent*)override{
-        if(tracked||!game||game!=lab.owner||game->m_isPaused||CCDirector::sharedDirector()->getRunningScene()->getChildByID(PANEL_ID))return false;
+        auto scene=CCDirector::sharedDirector()->getRunningScene();
+        if(tracked||!game||game!=lab.owner||game->m_isPaused||!scene||scene->getChildByID(PANEL_ID))return false;
         auto pos=area->convertToNodeSpace(touch->getLocation());
         if(lastStep&&CCRect(390,36,44,36).containsPoint(pos)){lab.frameSteps=int(lab.opt(hx::Step).n("count",1,1,60));return true;}
         hx::Item const* top=nullptr;int z=-51;
@@ -86,6 +91,11 @@ public:
     void ccTouchCancelled(CCTouch* t,CCEvent* e)override{ccTouchEnded(t,e);}
     void update(float)override{
         if(game&&lab.owner!=game)return;
+        // Completion effects can stop the game's physics ticks. Keep the
+        // protected reset available on this independently scheduled layer.
+        if(game&&lab.restartFull&&lab.restartAt>=0&&!game->m_isPaused&&nowSeconds()>=lab.restartAt){
+            lab.restartAt=-1;lab.restartFull=false;game->resetLevelFromStart();return;
+        }
         auto& doc=lab.journal.project;auto now=nowSeconds();
         bool change=revision!=lab.journal.revision;
         if(change){layout.build(doc);tracked=nullptr;touchID=scrollID=-1;area->removeAllChildrenWithCleanup(true);views.clear();stepButton=nullptr;revision=lab.journal.revision;}
@@ -138,11 +148,15 @@ public:
                 if(v.node)v.node->setVisible(show);
             }
             if(!v.visible)continue;
+            if(!v.node)v.embedded=hx::inlineAnimation(item);
             auto animation=doc.find(patch.animation?patch.animation:item.link("animation"));
             if(!animation)if(auto h=doc.find(item.link("hud")))animation=doc.find(h->link("animation"));
+            if(!animation&&v.embedded)animation=&*v.embedded;
             hx::Pose pose;
             if(animation&&animation->kind==hx::Animation&&animation->visible()&&!patch.stopped&&(!item.link("event")||patch.start>=0))
                 pose=hx::pose(*animation,now-(patch.start>=0?patch.start:v.born),lab.reduced);
+            auto phase=pose.type||pose.count||pose.tint>=0?int(pose.progress*30):0;
+            due|=v.lastPhase!=phase;v.lastPhase=phase;
             auto b=layout.at(item.id);
             if(!v.node){
                 v.node=CCNodeRGBA::create();v.node->setCascadeOpacityEnabled(true);
@@ -167,7 +181,20 @@ public:
                 }
                 if(obj.type()=="Slider"||obj.type()=="Toggle")
                     if(auto ref=doc.find(item.link("variable"));ref&&ref->kind==hx::Variable)obj.put("value",ref->title());
-                v.node->removeAllChildrenWithCleanup(true);paintWidget(v.node,obj,lab.vars,pose,v.history);
+                if(obj.type()=="Progress bar"&&obj.yes("smooth")&&!lab.reduced){
+                    auto source=obj.get("value","progress");
+                    if(source.starts_with('{')&&source.ends_with('}'))source=source.substr(1,source.size()-2);
+                    hx::Expression expr(lab.vars,source);double target=hx::number(expr.evaluate());
+                    v.sample=v.sampled?std::lerp(v.sample,target,.56):target;
+                    v.sampled=true;obj.set("value",v.sample);
+                }
+                // A static image, icon, or panel should retain its native nodes throughout an attempt.
+                bool dynamic=obj.type()=="Graph"||obj.type()=="Progress bar"||obj.type()=="Toggle"||obj.type()=="Slider"||
+                    obj.type()=="Text"||obj.type()=="Button"||pose.tint>=0;
+                if(dynamic||!v.painted||lab.dirty){
+                    v.node->removeAllChildrenWithCleanup(true);paintWidget(v.node,obj,lab.vars,pose,v.history);
+                    v.painted=true;
+                }
             }
             v.node->setPosition({b.x+b.w/2+float(pose.x),b.y+b.h/2+float(pose.y)});
             v.node->setOpacity(GLubyte(pose.alpha*255));v.node->setScale(float(pose.scale*item.n("scale",1,.1,4)));

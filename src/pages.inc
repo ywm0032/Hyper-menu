@@ -132,11 +132,11 @@
             heading(name,x+38,y+5,9,white,w-51);
             label(description,x+38,y-7,7.3f,muted,w-51);
         };
-        row(156,"hm-code.png"_spr,"Hyper Studio","Desktop and mobile editors, syntax colours, tabs and a live line gutter.");
+        row(156,"hm-code.png"_spr,"Formatting and Studio","Design HUDs with labels, images, variables, events and animations.");
         separator(x+10,136,w-20);
-        row(116,"hm-shield.png"_spr,"Cheats","Safe Mode, automatic protection and individual triggers.");
+        row(116,"hm-shield.png"_spr,"Cheats","Practice tools, live statistics, editor utilities and automatic Safe Mode.");
         separator(x+10,96,w-20);
-        row(76,"hm-move.png"_spr,"Interface","Sharper fonts, matching dark panels and a draggable compact window.");
+        row(76,"hm-move.png"_spr,"Interface","Larger H on Create and Search, smoother opening and timed notices.");
         command("hm-bag.png"_spr,"Community Cheat and Extension Catalogue   /   v1.50",x,21,w,26,102);
     }
     void settings(float){

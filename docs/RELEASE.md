@@ -15,3 +15,12 @@ Run on Windows and Android64 with a disposable local level. Keep the development
 - Establish a baseline percentage, then test a death and a completion with manual protection. Check that the badge appears and the saved percentage stays unchanged.
 - Select one Auto trigger. Test with only an unselected utility active, then with the selected one active. Turn it off mid-attempt and verify protection ends on the next attempt. Check that normal records resume afterwards.
 - Repeat in practice mode and after leaving the level. Verify that protection does not change existing records, other levels or an existing test-mode state.
+
+### Additional v1.00 regression checks
+
+- Navigate Main → Create → Search → browser → level info and back. Repeat from the editor and pause screen. Check for exactly one draggable H, a restored position, usable underlying controls and a smooth opening at the correct point.
+- Toggle a feature, save a preset, cause an invalid colour and trigger a conflict. Check the icon, tint, newest-message replacement, right-to-left timer and dismissal after a scene transition. Repeat with Reduced Motion.
+- Link a label, HUD, event and animation using [the workspace guide](FEATURES.md). Resize and drag on desktop and Android landscape. Check nested group offsets, scroll clipping, transformed slider hit areas, layer order and portrait keyboard dismissal. Reopen after a restart.
+- Compare the saved percentage, completion flag, currency, diamonds, coins, pending local scores and score updates before and after a marked death, mid-attempt toggle, quit, practice exit, assisted completion and subsequent unassisted retry. Use a disposable local level. Check other levels for unintended changes.
+- Test Player 2, mode changes, restart delays, speed and music restoration, moving objects, section checkpoints and editor test play. Time the overlay on a dense level with effects enabled and disabled.
+- Back up a disposable local level and restore it as a separate copy. Check object and trigger counts, metadata and the original before relying on automatic backups.

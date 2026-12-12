@@ -34,6 +34,7 @@ inline string document(Item const& item){
     for(auto const& [k,v]:item.data)out+=k+" "+escape(v)+"\n";
     return out;
 }
+inline constexpr std::array<View,15> links={"event","animation","variable","component","hud","image","target","parent","label","preset","animation2","target2","target3","variable2","variable3"};
 struct Project {
     std::vector<Item> items;
     int next=1;
@@ -75,8 +76,7 @@ struct Project {
     }
     void erase(int id){
         std::erase_if(items,[id](auto const& o){return o.id==id;});
-        for(auto& it:items)for(auto k:{"event","animation","variable","component","hud","image","target","parent","label","preset","animation2","target2","target3","variable2","variable3"})
-            if(it.link(k)==id)it.data.erase(k);
+        for(auto& it:items)for(auto k:links)if(it.link(k)==id)it.data.erase(string(k));
     }
     void move(int id,int by){
         if(!by||!find(id))return;
@@ -91,6 +91,54 @@ struct Project {
         string out="# HyperScript workspace v1\n";
         for(auto const& it:items)out+=document(it);
         return out;
+    }
+    // An individual export carries its referenced records, including variables
+    // named inside expressions. A HUD export also takes its child components.
+    string bundle(int root)const{
+        auto item=find(root);if(!item)return "";
+        std::vector<int> queue{root};
+        auto include=[&](int id){
+            if(id&&find(id)&&std::find(queue.begin(),queue.end(),id)==queue.end())queue.push_back(id);
+        };
+        string out="# HyperScript item v1\n";
+        for(size_t i=0;i<queue.size();++i){
+            auto cur=find(queue[i]);
+            out+=document(*cur);
+            for(auto k:links)include(cur->link(k));
+            for(auto const& other:items){
+                if((item->kind==Hud&&other.link("hud")==root)||(cur->kind==Component&&other.link("parent")==cur->id))include(other.id);
+                if(other.kind==Variable)for(auto const& [key,value]:cur->data)
+                    if(key!="name"&&value.find(other.title())!=string::npos){include(other.id);break;}
+            }
+        }
+        return out;
+    }
+    string merge(string const& source,int& selected){
+        Project incoming;auto err=incoming.load(source);
+        if(!err.empty())return err;
+        if(incoming.items.empty())return "No items to import";
+        Project combined=*this;std::map<int,int> ids;
+        for(auto const& item:incoming.items){
+            if(item.kind==Variable){
+                for(auto const& local:items)if(local.kind==Variable&&local.title()==item.title()){
+                    if(item.data!=local.data)return "Variable already has a different value";
+                    ids[item.id]=local.id;break;
+                }
+            }
+            if(!ids.contains(item.id))ids[item.id]=combined.next++;
+        }
+        for(auto item:incoming.items){
+            if(combined.find(ids.at(item.id)))continue;
+            item.id=ids.at(item.id);
+            for(auto key:links)if(auto ref=item.link(key)){
+                if(!ids.contains(ref))return "Missing linked item";
+                item.set(string(key),ids.at(ref));
+            }
+            combined.items.push_back(std::move(item));
+        }
+        err=combined.load(combined.save());
+        if(!err.empty())return err;
+        selected=ids.at(incoming.items.front().id);*this=std::move(combined);return "";
     }
     // Decode into a temporary project so an invalid import never damages the open one.
     string load(string const& src){
@@ -120,7 +168,7 @@ struct Project {
         }
         if(temp.items.empty()&&src!="# HyperScript workspace v1\n")return "No project items";
         for(auto const& it:temp.items){
-            if(it.kind==Variable&&!identifier(it.title()))return "Invalid variable name";
+            if(it.kind==Variable&&(!identifier(it.title())||it.title().find('-')!=string::npos||it.title()=="true"||it.title()=="false"))return "Invalid variable name";
             if(it.kind==Variable&&std::find(variables.begin(),variables.end(),it.title())!=variables.end())return "Reserved variable name";
             if(it.kind==Variable&&std::count_if(temp.items.begin(),temp.items.end(),[&](auto const& v){return v.kind==Variable&&v.title()==it.title();})>1)return "Duplicate variable";
             if(it.kind==Image&&it.data.contains("asset")){

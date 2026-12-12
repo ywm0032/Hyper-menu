@@ -6,26 +6,30 @@ The **Community Cheat and Extension Catalogue** is scheduled for **v1.50**. The 
 
 ## Native dashboard
 
-Tap the H orb on the main menu, pause screen or editor. Drag the orb to reposition it. Use the window button beside Close to switch between fullscreen and compact mode. In compact mode, drag the title bar to move the window. The menu remembers its relative position and keeps the controls on screen. Orb positions are saved separately for each game screen.
+Tap the larger H orb on the main menu, Create, Search, level lists, level info, the pause screen or the editor. It has a soft shadow and an optional halo. The menu opens from the orb over about half a second. Drag the orb to reposition it. Use the window button beside Close to switch between fullscreen and compact mode. In compact mode, drag the title bar to move the window. The menu remembers its relative position and keeps the controls on screen. The main menu, browsing screens, pause screen and editor each remember a position. Browsing screens share one position.
 
 - The profile uses the signed-in GD account, then the local player name, with Guest as the fallback. Tap the avatar to choose a local PNG up to 2 MB and 1024 px per dimension. Appearance can reset the picture.
 - Swipe Popular Cheats, tap a neighbour or arrow, or select a dot. You can drag across multiple cards, reverse a snap or leave the page while cards are moving. Star and switch actions affect the centred utility. Tap a card or hold its switch for details.
-- The four built-in utilities are Attempt HUD, Compact HUD, FPS display and Reduced Motion. The retry HUD counts observed resets. The FPS display uses Cocos diagnostics. The mod does not change game speed or bypass FPS limits.
+- The dashboard keeps the four original shortcuts. Open Cheats for gameplay, practice, performance, visuals, analytics, level editing and safety. A status notice uses a coloured Lucide icon and a bar that shrinks from the right. The most recent message replaces the previous one.
 - Reduced Motion skips the opening, page and closing transitions and makes carousel selection immediate on release. The screen glow has a separate switch.
 
 All pages use translucent black panels, solid controls, padded high-resolution bitmap fonts and a soft rounded glow at the screen edges. Lucide SVGs are rasterised at build time from lucide-static 0.468.0. The package includes the icon licence, Inter and Roboto Mono licences. International names use the system font with a solid colour fallback. The interface works offline.
 
 ## Cheats and progress protection
 
-Star a utility to add it to Favourites. Its switch toggles the utility. Tap the title to open its settings.
+Tap a tool to toggle it. Hold for 0.45 seconds or tap the gear to adjust settings, save a preset, restore defaults or add a favourite. Reset assists disables the new tools and restores their defaults. Your personal dashboard settings and Formatting project stay in place.
 
 - **Safe Mode** protects the current and following attempts. Protected attempts skip new level percentage saves, and the game handles deaths and completions in test mode. A green shield and SAFE MODE badge mark the attempt.
-- **Auto Safe Mode** protects attempts when at least one enabled utility has its **Auto trigger** turned on. Pick triggers on the cards or in utility settings, then enable Auto Safe Mode. Both modes and all triggers start off.
-- Switching protection off during an attempt takes effect on the next attempt. Existing records are left alone. This feature targets level results. Local retry counts and other game statistics can still change.
+- **Automatic protection** stays active for flagged gameplay assists. Other tools offer optional per-tool triggers under Auto Safe Mode. The shield stays with a marked attempt even after a tool is turned off.
+- **Development build**. Test with disposable local levels. Completion, percentage, reward and score guards need verification on each platform. Local attempts and other counters can still change.
+
+## Formatting
+
+Labels, HUDs, Events, Animations, Images, Components, Variables and Presets each have a separate manager. Use the code icon on an item to edit its HyperScript, or choose **More → HUD project** in Hyper Studio. See the [workspace guide and feature status](docs/FEATURES.md) for a walkthrough, limits, and features still in development.
 
 ## Hyper Studio
 
-Design, Logic and Code edit the same local `.hui` file. Design controls labels, colour, size, panel and progress bar visibility. Logic controls refresh events, the statistic to track and the progress goal. Visual changes preserve unrelated source lines and comments. An edit that would invalidate the file is rejected.
+The original quick HUD editor remains available for older files. Its Design, Logic and Code modes edit the same local `.hui` file. Design controls labels, colour, size, panel and progress bar visibility. Logic controls refresh events, the statistic to track and the progress goal. Visual changes preserve unrelated source lines and comments. An edit that would invalidate the file is rejected.
 
 Windows opens the desktop layout with Project Explorer, snippets, console and a properties panel. Android opens the mobile layout with larger text, a right-hand tool strip and bottom mode buttons. Tap Desktop or Mobile to switch. The columns icon expands the editor. More includes larger text, undo, redo and export.
 
