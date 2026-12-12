@@ -23,7 +23,7 @@
     }
     void pageHeading(char const* file,std::string const& title,std::string const& subtitle){
         roundedAsset(canvas,"hm-accent.png"_spr,34,197,23,23,7,tint(accent()));
-        glyph(file,34,197,14);
+        if(page!=1)glyph(file,34,197,14);
         heading(title,52,202,12,white,width-145);
         label(subtitle,52,190,7.2f,muted,width-145);
     }

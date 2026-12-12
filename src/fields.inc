@@ -1,0 +1,213 @@
+    // The property editor is shared by cheat settings and the eight project managers.
+    hx::Fields fields;
+    hx::Field editing{"",""};
+    int fieldIndex=-1,propertyPage=0;
+    bool sliderDrag=false;
+    CCNode* sliderKnob=nullptr;
+    CCNode* sliderPreview=nullptr;
+    float sliderLeft=0,sliderSpan=0;
+    std::string fieldDraft;
+    int tool=-1,group=0,toolPage=0;
+    bool starsOnly=false;
+    int selected=0,kind=0,listPage=0,tab=0;
+    int confirmDelete=-1;
+    bool drawer=false,fold=false,previewOnly=false;
+    int splitSize=0;float splitStart=0;
+    int dragging=-1;
+    CCPoint dragOffset{};
+    float stageScale=1;CCRect stage{};
+    CCNode* stageNode=nullptr;
+    std::map<int,CCNode*> placed;
+    bool resizing=false;
+    double previewClock=0,pausedAt=0;
+    bool playing=true;
+    int editSource=0,suggestionPage=0;
+    std::string draft,filter;
+    hx::Item* selectedItem(){return lab.journal.project.find(selected);}
+    hx::Bag* inspectBag(){
+        if(page==1&&tool>=0&&tool<hx::Tools)return &lab.cfg.opt[tool];
+        if(page==1)return &editorFields;
+        return selectedItem();
+    }
+    void changed(){
+        if(page==1){
+            if(tool>=0&&tool<hx::Tools){
+                lab.persist(tool);applySettings(lab.owner);
+                if(tool==hx::Start||tool==hx::Checkpoints)saveBookmark();
+            }
+        }else{
+            auto error=lab.journal.commit();
+            if(error.empty())lab.save();else toast(error,Notice::Error);
+        }
+    }
+    void pager(float x,float y,float w,int pageNo,int count,int prev,int next){
+        plainIcon("hm-left.png"_spr,x+10,y,10,prev,18,pageNo>0?white:muted);
+        text(canvas,std::to_string(pageNo+1)+" / "+std::to_string(count),x+w/2,y,6.8f,muted,false,w-38);
+        plainIcon("hm-right.png"_spr,x+w-10,y,10,next,18,pageNo+1<count?white:muted);
+    }
+    std::string fieldValue(hx::Field const& f,hx::Bag const& bag){
+        auto v=f.read(bag);
+        if(f.options=="bool")return bag.yes(f.key,f.initial=="1")?"On":"Off";
+        if(f.options.starts_with("@")){
+            auto link=lab.journal.project.find(int(bag.n(f.key)));
+            return link?link->title():"None";
+        }
+        if(f.options=="anchor")return hx::split(hx::anchors)[int(bag.n("anchor",0,0,8))];
+        auto nl=v.find('\n');if(nl!=v.npos)v=v.substr(0,nl);
+        if(v.size()>32)v=v.substr(0,29)+"...";
+        return v.empty()?"Edit":v;
+    }
+    void fieldCell(float x,float y,float w,float h,int index,bool dense=false){
+        if(index<0||index>=int(fields.size()))return;
+        auto bag=inspectBag();if(!bag)return;
+        auto& f=fields[index];auto v=fieldValue(f,*bag);bool state=f.options=="bool";
+        plate(x,y,w,h,false,4);
+        const float mid=y+h/2;
+        if(state){
+            label(f.name,x+5,mid,dense?6.6f:7.3f,white,w-34);
+            bool on=v=="On";
+            asset(canvas,on?"hm-switch-on.png"_spr:"hm-switch-off.png"_spr,x+w-15,mid,19,10,on?tint(accent()):white);
+            dot(x+w-15+(on?4:-4),mid,7,white);
+        }else{
+            label(f.name,x+5,mid,dense?6.5f:7.2f,muted,w*.47f-5);
+            if(f.options=="color")dot(x+w*.52f,mid,7,colour(bag->color(f.key,hx::rgb(f.initial))));
+            float pad=f.options=="color"?w*.58f:w*.51f;
+            text(canvas,v,x+pad,mid,dense?6.5f:7.2f,white,true,w-pad-5,true);
+        }
+        actions.push_back({CCRect(x,y,w,h),1200+index});
+    }
+    void fieldSelect(int index){
+        if(index<0||index>=int(fields.size()))return;
+        auto bag=inspectBag();if(!bag)return;
+        auto f=fields[index];auto v=f.read(*bag);
+        if(f.options=="bool"){bag->set(f.key,v!="1");changed();return;}
+        if(f.options.starts_with("@")){
+            auto& doc=lab.journal.project;std::vector<int> ids{0};
+            for(auto& it:doc.items)if(it.id!=selected&&
+               (f.options=="@any"?(it.drawable()||it.kind==hx::Hud):hx::keyword[it.kind]==f.options.substr(1)))ids.push_back(it.id);
+            if(ids.size()==1){toast("Create a matching item first",Notice::Info);return;}
+            auto old=std::find(ids.begin(),ids.end(),int(bag->n(f.key)));
+            auto next=old==ids.end()||++old==ids.end()?0:*old;
+            bag->set(f.key,next);
+            if(f.key=="variable"&&kind==hx::Label&&next){
+                auto ref=doc.find(next);
+                if(ref)bag->put("text",bag->get("text")+" {"+ref->title()+"}");
+            }
+            changed();return;
+        }
+        if(f.options.find('|')!=std::string::npos){
+            auto choices=hx::split(f.options);auto i=std::find(choices.begin(),choices.end(),v);
+            bag->put(f.key,i==choices.end()||++i==choices.end()?choices.front():*i);changed();return;
+        }
+        editing=f;fieldDraft=v;fieldIndex=index;suggestionPage=0;revealPage=true;
+    }
+    void adjustSlider(float x){
+        if(!nameInput||!sliderKnob||sliderSpan<=0)return;
+        auto ratio=std::clamp((x-sliderLeft)/sliderSpan,0.f,1.f);
+        double step=editing.step;
+        if(page==1&&tool==hx::Speed&&editing.key=="factor")step=lab.opt(tool).n("step",.05,.01,1);
+        double val=std::lerp(editing.lo,editing.hi,double(ratio));
+        val=std::clamp(std::round(val/step)*step,editing.lo,editing.hi);
+        fieldDraft=hx::decimal(val);nameInput->setString(fieldDraft);
+        sliderKnob->setPositionX(sliderLeft+float((val-editing.lo)/(editing.hi-editing.lo))*sliderSpan);
+    }
+    void fieldEditor(){
+        const float x=23,w=width-x-12;
+        surface(x,18,w,191);
+        heading(editing.name,x+13,192,11,white,w-45);
+        plainIcon("hm-close.png"_spr,x+w-14,192,11,1181,20);
+        if(editing.options=="anchor"){
+            auto names=hx::split(hx::anchors);float cell=(w-32)/3;
+            for(int i=0;i<9;++i)button(names[i],x+12+(cell+4)*(i%3),139-34*(i/3),cell,28,1210+i,fieldDraft==std::to_string(i));
+        }else{
+            bool multi=editing.key=="text"||editing.key=="condition"||editing.key=="value"||editing.key.starts_with("argument");
+            const float bottom=multi?114:148;
+            plate(x+12,bottom,w-24,177-bottom);
+            editorPitch=10;
+            nameInput=inputAt(x+14,bottom+1,w-28,175-bottom,"Enter a value",fieldDraft,multi);
+            if(nameInput){
+                nameInput->setMaxCharCount(multi?1024:48);
+                nameInput->setCallback([this](std::string const& s){fieldDraft=s;updateFieldPreview();});
+            }
+            sliderPreview=CCNodeRGBA::create();canvas->addChild(sliderPreview,6);
+            if(editing.options=="number"){
+                sliderLeft=x+43;sliderSpan=w-86;
+                plainIcon("hm-left.png"_spr,x+23,117,12,1182,22);
+                plainIcon("hm-right.png"_spr,x+w-23,117,12,1183,22);
+                rect(draw,sliderLeft,115,sliderSpan,4,2,rgba(.39,.24,.60));
+                auto t=float((hx::number(fieldDraft)-editing.lo)/(editing.hi-editing.lo));
+                sliderKnob=asset(canvas,"hm-dot.png"_spr,sliderLeft+std::clamp(t,0.f,1.f)*sliderSpan,117,13,13,purple,255,4);
+                actions.push_back({CCRect(sliderLeft-6,105,sliderSpan+12,24),1184});
+                label(hx::decimal(editing.lo),sliderLeft,97,7,muted);
+                label(hx::decimal(editing.hi),sliderLeft+sliderSpan-10,97,7,muted);
+            }else if(editing.options=="color"){
+                label("HEX or RGB     #A855F7    /    168,85,247",x+15,134,7,muted,w-33);
+                int i=0;for(int c:{0xa855f7,0x53c5ff,0x42edb1,0xffd469,0xff5c83,0xffffff,0x19171f,0x000000}){
+                    float cx=x+26+i*(w-52)/7;dot(cx,107,16,colour(c));
+                    actions.push_back({CCRect(cx-10,96,20,22),1290+i++});
+                }
+            }else if(multi){
+                pager(x+11,97,68,suggestionPage,int((hx::variables.size()+2)/3),1185,1186);
+                float tw=(w-98)/3;
+                for(int i=0;i<3;++i){
+                    int index=suggestionPage*3+i;
+                    if(index<int(hx::variables.size()))button(hx::variables[index],x+84+(tw+2)*i,89,tw,16,1187+i);
+                }
+            }
+            updateFieldPreview();
+        }
+        command("hm-check.png"_spr,"Apply",x+12,30,78,21,1180,true);
+        command("hm-close.png"_spr,"Cancel",x+96,30,76,21,1181);
+    }
+    void updateFieldPreview(){
+        if(!sliderPreview)return;
+        sliderPreview->removeAllChildrenWithCleanup(true);
+        auto vars=lab.vars;lab.events.resolve(lab.journal.project,vars);
+        std::string result=fieldDraft,error;
+        if(editing.options=="color"){
+            int c=hx::rgb(fieldDraft);if(c<0)error="Invalid colour";
+            else {asset(sliderPreview,"hm-dot.png"_spr,45,69,12,12,colour(c));result="       "+hx::hex(c);}
+        }else if(editing.key=="text"||editing.key.starts_with("argument")){
+            auto fmt=hx::format(fieldDraft,vars);result=fmt.plain;error=fmt.error;
+        }else if((editing.key=="value"||editing.key=="condition")&&!fieldDraft.empty()){
+            hx::Expression e(vars,fieldDraft);result=e.evaluate();error=e.error;
+        }else if(editing.options=="number"&&editing.checked(fieldDraft).empty())error="Enter a number";
+        text(sliderPreview,error.empty()?result.substr(0,100):error,38,69,8,error.empty()?purple:ccColor3B{255,130,145},true,width-68);
+    }
+    bool fieldAction(int id){
+        if(fieldIndex<0){
+            if(id>=1200&&id<1290){fieldSelect(id-1200);return true;}
+            return false;
+        }
+        if(id==1180){
+            auto value=editing.checked(fieldDraft);auto bag=inspectBag();
+            if(!bag)return true;
+            if(value.empty()&&(editing.options=="number"||editing.options=="color"||editing.key=="name")){
+                toast("Check the value",Notice::Error);return false;
+            }
+            if(tool==hx::Section&&page==1&&((editing.key=="end"&&hx::number(value)<=bag->n("start"))||
+                (editing.key=="start"&&hx::number(value)>=bag->n("end")))){toast("End must follow start",Notice::Warning);return false;}
+            bag->put(editing.key,value);changed();fieldIndex=-1;return true;
+        }
+        if(id==1181){fieldIndex=-1;return true;}
+        if(id==1182||id==1183){
+            auto range=editing.hi-editing.lo;
+            auto step=(page==1&&tool==hx::Speed&&editing.key=="factor")?lab.opt(tool).n("step",.05):editing.step;
+            adjustSlider(sliderLeft+float((hx::number(fieldDraft)+(id==1183?step:-step)-editing.lo)/range)*sliderSpan);
+        }
+        if(id==1185||id==1186){suggestionPage=std::clamp(suggestionPage+(id==1185?-1:1),0,int((hx::variables.size()-1)/3));return true;}
+        if(id>=1187&&id<=1189&&nameInput){
+            auto v=hx::variables.at(suggestionPage*3+id-1187);
+            bool braces=editing.key=="text"||editing.key.starts_with("argument");
+            auto pos=std::clamp(nameInput->getCursorPos(),0,int(hx::codepoints(fieldDraft)));
+            size_t i=0;
+            while(i<fieldDraft.size()&&pos>0){++i;while(i<fieldDraft.size()&&(fieldDraft[i]&0xc0)==0x80)++i;--pos;}
+            fieldDraft.insert(i,braces?"{"+v+"}":v);nameInput->setString(fieldDraft);updateFieldPreview();
+        }
+        if(id>=1210&&id<=1218&&editing.options=="anchor"){fieldDraft=std::to_string(id-1210);return true;}
+        if(id>=1290&&id<=1297&&nameInput){
+            static constexpr int colours[]={0xa855f7,0x53c5ff,0x42edb1,0xffd469,0xff5c83,0xffffff,0x19171f,0x000000};
+            fieldDraft=hx::hex(colours[id-1290]);nameInput->setString(fieldDraft);updateFieldPreview();
+        }
+        return false;
+    }

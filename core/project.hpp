@@ -1,0 +1,269 @@
+#pragma once
+#include "hyperformat.hpp"
+namespace hypermenu::hx {
+enum Kind { Label, Hud, Event, Animation, Image, Component, Variable, Preset, Kinds };
+inline const std::array<string,Kinds> keyword={"label","hud","event","animation","image","component","variable","preset"};
+inline const std::array<string,Kinds> pages={"Labels","HUDs","Events","Animations","Images","Components","Variables","Presets"};
+struct Item : Bag {
+    int id=0,kind=Label;
+    bool visible()const{return yes("enabled",true);}
+    string title()const{return get("name",keyword[kind]+" "+std::to_string(id));}
+    string type()const{return kind==Image?"Image":kind==Label?"Text":get("type","Panel");}
+    bool drawable()const{return kind==Image||kind==Component||kind==Label;}
+    int link(View key)const{return int(n(key));}
+};
+inline string escape(View s){
+    string out;
+    for(char c:s){
+        if(c=='\n')out+="\\n";
+        else if(c=='\\')out+="\\\\";
+        else if(c!='\r')out+=c;
+    }
+    return out;
+}
+inline string unescape(View s){
+    string out;
+    for(size_t i=0;i<s.size();++i){
+        if(s[i]=='\\'&&i+1<s.size()){++i;out+=s[i]=='n'?'\n':s[i];}
+        else out+=s[i];
+    }
+    return out;
+}
+inline string document(Item const& item){
+    string out="@"+keyword[item.kind]+" "+std::to_string(item.id)+"\n";
+    for(auto const& [k,v]:item.data)out+=k+" "+escape(v)+"\n";
+    return out;
+}
+struct Project {
+    std::vector<Item> items;
+    int next=1;
+    static constexpr size_t maxSize=96*1024,capacity=96;
+    Item* find(int id) {
+        for(auto& item:items)if(item.id==id)return &item;
+        return nullptr;
+    }
+    Item const* find(int id)const{
+        for(auto const& item:items)if(item.id==id)return &item;
+        return nullptr;
+    }
+    std::vector<int> list(int kind)const{
+        std::vector<int> out;
+        for(auto const& item:items)if(item.kind==kind)out.push_back(item.id);
+        return out;
+    }
+    int add(int kind,int sample=0){
+        if(items.size()>=capacity||kind<0||kind>=Kinds||next>=999999)return 0;
+        Item it;it.id=next++;it.kind=kind;
+        it.put("name",keyword[kind]+" "+std::to_string(it.id));
+        if(kind==Label){
+            auto i=size_t(std::clamp(sample,0,int(defaults.size()-1)));
+            it.put("name",labelNames[i]);it.put("text",defaults[i]);
+        }
+        if(kind==Variable){it.put("name","value"+std::to_string(it.id));it.put("value","1");}
+        if(kind==Event){it.put("trigger","onDeath");it.put("action","Play");}
+        if(kind==Animation)it.put("effect","popup");
+        if(kind==Component){it.put("type","Progress bar");it.put("value","progress");}
+        if(it.drawable())it.set("y",8+(list(kind).size()%9)*20);
+        items.push_back(it);return it.id;
+    }
+    int copy(int id){
+        auto old=find(id);if(!old||items.size()>=capacity||next>=999999)return 0;
+        Item it=*old;it.id=next++;
+        it.put("name",it.kind==Variable?"value"+std::to_string(it.id):it.title().substr(0,36)+" copy");
+        if(it.drawable())it.set("y",it.n("y",8)+16);
+        items.push_back(it);return it.id;
+    }
+    void erase(int id){
+        std::erase_if(items,[id](auto const& o){return o.id==id;});
+        for(auto& it:items)for(auto k:{"event","animation","variable","component","hud","image","target","parent","label","preset","animation2","target2","target3","variable2","variable3"})
+            if(it.link(k)==id)it.data.erase(k);
+    }
+    void move(int id,int by){
+        if(!find(id))return;
+        for(int i=0;i<int(items.size());++i)if(items[i].id==id){
+            for(int j=i+by;j>=0&&j<int(items.size());j+=by)if(items[i].kind==items[j].kind){
+                std::swap(items[i],items[j]);return;
+            }
+            return;
+        }
+    }
+    string save()const{
+        string out="# HyperScript workspace v1\n";
+        for(auto const& it:items)out+=document(it);
+        return out;
+    }
+    // Decode into a temporary project so an invalid import never damages the open one.
+    string load(string const& src){
+        if(src.empty()||src.size()>maxSize||src.find('\0')!=src.npos)return "Invalid project size";
+        Project temp;std::istringstream in(src);string line;int row=0;
+        auto error=[&](string const& msg){return "Line "+std::to_string(row)+"  "+msg;};
+        while(std::getline(in,line)){
+            ++row;if(!line.empty()&&line.back()=='\r')line.pop_back();
+            if(line.empty()||line[0]=='#')continue;
+            auto space=line.find(' ');
+            if(space==line.npos||line.size()>8200)return error("Expected key and value");
+            auto key=line.substr(0,space),v=line.substr(space+1);
+            if(key.starts_with('@')){
+                auto k=std::find(keyword.begin(),keyword.end(),key.substr(1));
+                auto n=number(v,-1);
+                if(k==keyword.end()||n<=0||n>=999999||std::floor(n)!=n||temp.find(int(n)))return error("Invalid item or ID");
+                if(temp.items.size()>=capacity)return error("Project full");
+                Item it;it.kind=int(k-keyword.begin());it.id=int(n);temp.next=std::max(temp.next,it.id+1);
+                temp.items.push_back(it);continue;
+            }
+            if(temp.items.empty()||!identifier(key))return error("Unexpected property");
+            auto& it=temp.items.back();
+            if(it.data.size()>=120||it.data.contains(key))return error("Too many or duplicate properties");
+            auto decoded=unescape(v);
+            if(decoded.size()>4096||(key=="name"&&(decoded.empty()||decoded.size()>48)))return error("Invalid property length");
+            it.put(key,decoded);
+        }
+        if(temp.items.empty()&&src!="# HyperScript workspace v1\n")return "No project items";
+        for(auto const& it:temp.items){
+            if(it.kind==Variable&&!identifier(it.title()))return "Invalid variable name";
+            if(it.kind==Variable&&std::find(variables.begin(),variables.end(),it.title())!=variables.end())return "Reserved variable name";
+            if(it.kind==Variable&&std::count_if(temp.items.begin(),temp.items.end(),[&](auto const& v){return v.kind==Variable&&v.title()==it.title();})>1)return "Duplicate variable";
+            if(it.kind==Image&&it.data.contains("asset")){
+                auto s=it.get("asset");
+                if(s.size()>12||s.empty()||s.find_first_not_of("0123456789")!=s.npos)return "Invalid image reference";
+            }
+            if(it.link("parent")){
+                auto p=&it;int depth=0;
+                while(p&&p->link("parent")){
+                    if(++depth>8)return "Cyclic or deep grouping";
+                    p=temp.find(p->link("parent"));
+                }
+            }
+        }
+        if(temp.save().size()>maxSize)return "Project too large";
+        *this=std::move(temp);return "";
+    }
+};
+struct Journal {
+    Project project;
+    std::deque<string> past,future;
+    string saved=project.save();
+    int revision=0;
+    string commit(){
+        auto next=project.save();if(next==saved)return "";
+        Project check;auto err=check.load(next);
+        if(!err.empty()){project.load(saved);return err;}
+        if(past.size()>=20)past.pop_front();
+        past.push_back(saved);future.clear();saved=std::move(next);++revision;return "";
+    }
+    void step(bool redo){
+        auto& from=redo?future:past;auto& to=redo?past:future;
+        if(from.empty())return;
+        to.push_back(saved);saved=std::move(from.back());from.pop_back();project.load(saved);++revision;
+    }
+};
+struct Patch {Bag props;int animation=0;double start=-1;bool stopped=false;};
+struct EventBus {
+    struct Due {int id;double at;};
+    struct Counter{int hits=0;double last=-1000000;};
+    std::map<int,Counter> counts;
+    std::vector<Due> pending;
+    std::map<int,Patch> state;
+    Bag overrides;
+    int hud=0;
+    string notice,sound;
+    double until=0;
+    void fire(Project const& doc,View name,Bag const& vars,double now,double from=0,double to=0){
+        for(auto const& e:doc.items){
+            if(e.kind!=Event||!e.visible()||e.get("trigger","onDeath")!=name)continue;
+            if(name=="onProgressReached"&&!(from<e.n("threshold",50)&&to>=e.n("threshold",50)))continue;
+            if(!condition(vars,e.get("condition")))continue;
+            auto& c=counts[e.id];
+            if((e.n("limit")>0&&c.hits>=e.n("limit"))||now-c.last<e.n("cooldown",0,0)/1000||pending.size()>=64)continue;
+            c.hits++;c.last=now;pending.push_back({e.id,now+e.n("delay",0,0,60000)/1000});
+        }
+    }
+    void tick(Project const& doc,Bag& vars,double now){
+        for(auto it=pending.begin();it!=pending.end();){
+            if(it->at>now){++it;continue;}
+            auto e=doc.find(it->id);it=pending.erase(it);if(!e||!e->visible())continue;
+            for(string suffix:{"","2","3"}){
+                string op=e->get("action"+suffix,suffix.empty()?"Play":"None");
+                if(op=="None")continue;
+                string raw=e->get("argument"+suffix,"1");
+                auto v=format(raw,vars);
+                if(!v.error.empty())continue;
+                auto value=v.plain.substr(0,512);
+                if(op=="Notify"){notice=value;until=now+2;continue;}
+                if(op=="Sound"){sound=value=="click"?"click":"notify";continue;}
+                if(op=="Switch HUD"){hud=e->link("target"+suffix);continue;}
+                if(op=="Set variable"||op=="Add variable"){
+                    auto t=doc.find(e->link("variable"+suffix));
+                    if(t&&t->kind==Variable){
+                        if(op=="Add variable")value=decimal(vars.n(t->title())+number(value));
+                        overrides.put(t->title(),value);vars.put(t->title(),value);
+                    }
+                    continue;
+                }
+                for(auto const& t:doc.items){
+                    if(!t.drawable()&&t.kind!=Hud)continue;
+                    auto target=e->link("target"+suffix);
+                    if(target?target!=t.id&&target!=t.link("hud"):t.link("event")!=e->id)continue;
+                    auto& p=state[t.id];
+                    if(op=="Show"||op=="Hide")p.props.set("enabled",op=="Show");
+                    else if(op=="Text")p.props.put("text",value);
+                    else if(op=="Colour"&&rgb(value)>=0)p.props.put("color",hex(rgb(value)));
+                    else if(op=="Opacity")p.props.set("opacity",std::clamp(number(value),0.,1.));
+                    else if(op=="Stop")p.stopped=true;
+                    else if(op=="Play"){p.stopped=false;p.animation=e->link("animation");p.start=now;}
+                }
+            }
+        }
+    }
+    void resolve(Project const& doc,Bag& vars)const{
+        for(auto const& it:doc.items)if(it.kind==Variable&&it.visible()){
+            auto key=it.title();
+            if(overrides.data.contains(key)){vars.put(key,overrides.get(key));continue;}
+            Expression ex(vars,it.get("value","1"));
+            auto value=ex.evaluate();
+            vars.put(key,ex.error.empty()?value:"0");
+        }
+    }
+};
+struct Pose {
+    double alpha=1,scale=1,angle=0,x=0,y=0,progress=1;
+    bool type=false,count=false;
+    int tint=-1;
+};
+inline Pose pose(Item const& a,double elapsed,bool reduced){
+    Pose out;if(reduced)return out;
+    double ms=elapsed*1000-a.n("delay",0,0,60000);
+    double u=std::max(0.,ms/a.n("duration",300,16,60000));
+    int repeats=int(a.n("repeat",1,1,100));
+    double p=!a.yes("loop")&&u>=repeats?1:u-std::floor(u);
+    if(a.yes("reverse"))p=1-p;
+    string ease=a.get("ease","Smooth");
+    if(ease=="Smooth")p=p*p*(3-2*p);
+    if(ease=="In")p*=p;
+    if(ease=="Out")p=1-(1-p)*(1-p);
+    if(a.yes("keyframe")){
+        double at=a.n("at",.5,.01,.99),v=a.n("mid",.8,0,1);
+        p=p<at?p/at*v:v+(p-at)/(1-at)*(1-v);
+    }
+    p=std::lerp(a.n("from",0,-2,2),a.n("to",1,-2,2),p);
+    out.progress=std::clamp(p,0.,1.);
+    double m=a.n("intensity",1,0,5),s=std::sin(p*3.14159265);
+    auto t=a.get("effect","popup");
+    if(t=="fade-in")out.alpha=p;
+    if(t=="fade-out")out.alpha=1-p;
+    if(t=="popup"){out.scale=.75+.25*p+.18*m*s;out.alpha=p*2;}
+    if(t=="scale-in")out.scale=p;
+    if(t=="scale-out")out.scale=1-p;
+    if(t=="pulse")out.scale=1+.14*s*m;
+    if(t=="rotate")out.angle=p*360*m;
+    if(t=="shake")out.x=6*m*std::sin(p*31.4159)*(1-p);
+    if(t=="bounce")out.y=std::abs(std::sin(p*9.42478))*(1-p)*18*m;
+    if(t=="slide-left"||t=="slide-right")out.x=(t=="slide-left"?1:-1)*(1-p)*36*m;
+    if(t=="slide-up"||t=="slide-down")out.y=(t=="slide-up"?-1:1)*(1-p)*36*m;
+    if(t=="typewriter")out.type=true;
+    if(t=="count-up")out.count=true;
+    if(t=="color-transition")out.tint=blend(a.color("color",0x9333ea),a.color("endColor"),p);
+    out.alpha=std::clamp(out.alpha,0.,1.);out.scale=std::clamp(out.scale,0.,3.);
+    return out;
+}
+} // namespace hypermenu::hx

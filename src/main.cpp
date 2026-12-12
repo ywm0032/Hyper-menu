@@ -1,4 +1,29 @@
 #include <Geode/Geode.hpp>
+#include <Geode/modify/GJBaseGameLayer.hpp>
+#include <Geode/modify/GJEffectManager.hpp>
+#include <Geode/modify/PlayerObject.hpp>
+#include <Geode/modify/GameObject.hpp>
+#include <Geode/modify/CCKeyboardDispatcher.hpp>
+#include <Geode/cocos/support/zip_support/ZipUtils.h>
+#include <Geode/binding/HardStreak.hpp>
+#include <Geode/binding/CheckpointObject.hpp>
+#include <Geode/binding/StartPosObject.hpp>
+#include <Geode/binding/GJGroundLayer.hpp>
+#include <Geode/binding/GJSpriteColor.hpp>
+#include <Geode/binding/EffectGameObject.hpp>
+#include <Geode/binding/UILayer.hpp>
+#include <Geode/binding/LevelEditorLayer.hpp>
+#include <Geode/binding/GameLevelManager.hpp>
+#include <Geode/binding/FMODAudioEngine.hpp>
+#include "telemetry.hpp"
+#include <ctime>
+#include <set>
+#include <fstream>
+#ifdef GEODE_IS_WINDOWS
+#include <psapi.h>
+#else
+#include <unistd.h>
+#endif
 #include <Geode/modify/MenuLayer.hpp>
 #include <Geode/modify/LeaderboardsLayer.hpp>
 #include <Geode/modify/GauntletLayer.hpp>
@@ -203,10 +228,12 @@ hypermenu::Safety safetySettings(){
     return state;
 }
 bool markedAttempt(PlayLayer* layer){return layer&&layer->getChildByID(SAFE_ID);}
+#include "notices.inc"
+#include "session.inc"
 void updateProtection(PlayLayer* layer,bool restart=false){
     if(!layer)return;
     auto marker=layer->getChildByID(SAFE_ID);
-    const bool protect=safetySettings().protectedRun(marker!=nullptr,restart);
+    const bool protect=(lab.owner==layer&&lab.cfg.protect)||safetySettings().protectedRun(marker!=nullptr,restart);
     if(!protect){
         if(marker)marker->removeFromParent();
         return;
@@ -238,7 +265,10 @@ void applyFeature(int i){
     updateProtection(PlayLayer::get());
     refreshHUD(PlayLayer::get());
 }
-#include "notices.inc"
+#include "paint.inc"
+#include "widgets.inc"
+#include "play.inc"
+#include "snapshot.inc"
 class HyperPanel final:public CCLayer {
     struct Action{CCRect bounds;int id;};
     std::vector<Action> actions;
@@ -617,6 +647,9 @@ class HyperPanel final:public CCLayer {
     std::string scriptName(int i){return mod()->getSavedValue<std::string>(hypermenu::studio::fileKey(i,"name"),hypermenu::studio::defaultName(i));}
 #include "editor.inc"
 #include "studio_layout.inc"
+#include "fields.inc"
+#include "editor_tools.inc"
+#include "toolbox.inc"
     void changeProgram(int id){
         namespace studioUI=hypermenu::studio;
         const auto source=scriptSource(scriptSlot);
@@ -811,8 +844,9 @@ class HyperPanel final:public CCLayer {
         active=nullptr;
         rail.jump(rail.selected());
         railDots={};railCards={};railGesture=false;railDragging=false;interrupted=false;
-        reduced=flag("motion");
+        reduced=quietMotion();
         actions.clear();editorInputs.clear();
+        sliderKnob=nullptr;sliderPreview=nullptr;sliderDrag=false;stageNode=nullptr;placed.clear();
         if(codeInput)codeInput->unfocus();
         if(searchInput)searchInput->unfocus();
         if(nameInput)nameInput->unfocus();
@@ -852,10 +886,16 @@ class HyperPanel final:public CCLayer {
         }
         draw=CCDrawNode::create();canvas->addChild(draw,1);
         if(page!=4||detail>=0)nav(height-3);
-        if(detail>=0)details(height-3);
+        if(fieldIndex>=0)fieldEditor();
+        else if(detail>=0)details(height-3);
         else switch(page){
             case 0:home();break;
-            case 1:tools(height-3);break;
+            case 1:
+                if(group==7&&tool<0&&!starsOnly){
+                    tools(height-3);
+                    plainIcon("hm-back.png"_spr,34,197,13,1120,23);
+                }else toolGrid();
+                break;
             case 2:catalogue(height-3);break;
             case 3:formatting(height-3);break;
             case 4:studioPage(height-3);break;
@@ -873,11 +913,11 @@ class HyperPanel final:public CCLayer {
     void close(){
         if(closing)return;
         if(windowGesture)finishWindowDrag();
-        closing=true;active=nullptr;
+        closing=true;active=nullptr;lab.fire("onMenuClose");
         if(codeInput)codeInput->unfocus();
         if(searchInput)searchInput->unfocus();
         if(nameInput)nameInput->unfocus();
-        if(flag("motion")||!canvas){closeNow();return;}
+        if(quietMotion()||!canvas){closeNow();return;}
         canvas->stopAllActions();screenFrame->stopAllActions();
         screenFrame->runAction(CCFadeTo::create(.16f,0));
         canvas->runAction(CCSpawn::create(CCEaseSineIn::create(CCScaleTo::create(.16f,canvas->getScale()*.91f)),CCFadeTo::create(.16f,0),nullptr));
@@ -886,6 +926,9 @@ class HyperPanel final:public CCLayer {
     void invoke(int id,bool held){
         if(id==191){close();return;}
         if(id==712){findNext();return;}
+        if(id>=1180&&id<1300){if(fieldAction(id))render();return;}
+        if(id>=1100&&id<1500){if(toolAction(id,held))render();return;}
+        if(id>=100&&id<=106){fieldIndex=-1;tool=-1;propertyPage=0;group=0;starsOnly=false;toolPage=0;editSource=0;}
         if(id==170||id==171){
             rail.step(id==170?-1:1,reduced);layoutRail();return;
         }
@@ -898,7 +941,7 @@ class HyperPanel final:public CCLayer {
             else applyFeature(index);
             if(id>=400)toast(favourite(index)?"Added to favourites":"Removed from favourites",Notice::Info);
             else toast(std::string(hypermenu::nativeFeatures[index].name)+(flag(featureKey(index))?" enabled":" disabled"),flag(featureKey(index))?Notice::Success:Notice::Info);
-            reduced=flag("motion");
+            reduced=quietMotion();
             updateCardControls(index);
             return;
         }
@@ -906,7 +949,7 @@ class HyperPanel final:public CCLayer {
         if(id==190){expanded=!expanded;mod()->setSavedValue("fullscreen-dashboard",expanded);revealPage=true;}
         else if(id==192)detail=-1;
         else if(id>=100&&id<=106){profileNotice.clear();pane=StudioPane::Editor;deleteSlot=-1;page=id-100;detail=-1;if(page==1)favourites=false;}
-        else if(id==180){favourites=page==1?!favourites:true;page=1;detail=-1;}
+        else if(id==180){group=7;tool=-1;starsOnly=false;favourites=page==1?!favourites:true;page=1;detail=-1;}
         else if(id>=200&&id<204){detail=id-200;}
         else if(id>=300&&id<304){if(held){detail=id-300;revealPage=true;}else applyFeature(id-300);}
         else if(id>=400&&id<404)toggle("fav-"+featureKey(id-400));
@@ -915,7 +958,7 @@ class HyperPanel final:public CCLayer {
             if(id==630)toggle("safe-mode");
             else if(id==631)toggle("auto-safe");
             else toggle("protect-"+featureKey(id-640));
-            updateProtection(PlayLayer::get());
+            lab.resolve(lab.owner);updateProtection(PlayLayer::get());
         }
         else if(id==610)toggle("orb-lock");
         else if(id==611)toggle("orb-small");
@@ -934,7 +977,7 @@ class HyperPanel final:public CCLayer {
         render();
     }
     bool init(CCPoint origin){
-        launcher=origin;
+        launcher=origin;lab.load();lab.resolve(lab.owner);lab.fire("onMenuOpen");
         if(!CCLayer::init())return false;setID(PANEL_ID);setTouchEnabled(true);setKeypadEnabled(true);scheduleUpdate();
         expanded=flag("fullscreen-dashboard",true);render();if(!reduced){
             const auto dest=canvas->getPosition();
@@ -962,6 +1005,7 @@ public:
         for(auto const& bounds:editorInputs)if(bounds.containsPoint(p))return false;
         active=touch;start=p;pressed=std::chrono::steady_clock::now();
         railDragging=false;interrupted=false;
+        if(hit(p)==1184){sliderDrag=true;adjustSlider(p.x);return true;}
         windowGesture=!expanded&&hit(p)<0&&p.x>=0&&p.x<=fullWidth&&p.y>=height-31&&p.y<=height;
         windowMoved=false;
         if(windowGesture){
@@ -980,6 +1024,7 @@ public:
     }
     void ccTouchMoved(CCTouch* touch,CCEvent*)override{
         if(active!=touch)return;
+        if(sliderDrag){adjustSlider(canvas->convertToNodeSpace(touch->getLocation()).x);return;}
         if(windowGesture){dragWindow(touch);return;}
         if(!railGesture)return;
         const auto p=canvas->convertToNodeSpace(touch->getLocation());
@@ -995,6 +1040,7 @@ public:
         if(active!=touch)return;
         ccTouchMoved(touch,nullptr);
         active=nullptr;
+        if(sliderDrag){sliderDrag=false;return;}
         if(windowGesture){finishWindowDrag();return;}
         const auto end=canvas->convertToNodeSpace(touch->getLocation());
         const float dx=end.x-start.x,dy=end.y-start.y;
@@ -1022,6 +1068,8 @@ public:
     }
     void keyBackClicked()override{
         if(closing)return;
+        if(fieldIndex>=0){fieldIndex=-1;render();return;}
+        if(page==1&&tool>=0){tool=-1;render();return;}
         if(page==4&&pane!=StudioPane::Editor){pane=StudioPane::Editor;render();return;}
         close();
     }
@@ -1058,9 +1106,18 @@ class HyperOrb final:public CCLayer{
     }
     bool init(std::string const& ctx){
         if(!CCLayer::init())return false;context=ctx;setID(ORB_ID);setTouchEnabled(true);
-        art=CCNode::create();addChild(art);restyle();return true;
+        art=CCNode::create();addChild(art);restyle();
+        if(context=="editor"){editorAt=nowSeconds();nextBackup=editorAt+120;scheduleUpdate();}
+        return true;
     }
 public:
+    void update(float dt)override{
+        if(dt>0)editorFPS=std::lerp(editorFPS,1./dt,.05);
+        if(nowSeconds()<nextBackup)return;
+        nextBackup=nowSeconds()+120;
+        auto l=LevelEditorLayer::get();
+        if(l&&flag("lab-backup")&&snapshot(l)>=0)toast("Local backup saved",Notice::Info);
+    }
     static HyperOrb* create(std::string const& ctx){auto p=new HyperOrb;if(p->init(ctx)){p->autorelease();return p;}delete p;return nullptr;}
     void visit()override{
         auto scene=CCDirector::sharedDirector()->getRunningScene();
@@ -1134,43 +1191,13 @@ class $modify(HyperLeaderboardsLayer,LeaderboardsLayer){
     bool init(LeaderboardType type, LeaderboardStat stat){if(!LeaderboardsLayer::init(type, stat))return false;addOrb(this,"browse");return true;}
 };
 class $modify(HyperMainMenu,MenuLayer){
-    bool init(){if(!MenuLayer::init())return false;addOrb(this,"main");return true;}
+    bool init(){if(!MenuLayer::init())return false;lab.load();frameLimit(false);addOrb(this,"main");return true;}
 };
 class $modify(HyperPause,PauseLayer){
     void customSetup(){PauseLayer::customSetup();addOrb(this,"pause");}
 };
 class $modify(HyperEditor,EditorUI){
-    bool init(LevelEditorLayer* editor){if(!EditorUI::init(editor))return false;addOrb(this,"editor");return true;}
+    bool init(LevelEditorLayer* editor){if(!EditorUI::init(editor))return false;lab.load();addOrb(this,"editor");HyperOverlay::mount(this,nullptr);return true;}
 };
-class $modify(HyperPlay,PlayLayer){
-    void setupHasCompleted(){
-        PlayLayer::setupHasCompleted();
-        updateProtection(this,true);
-        refreshHUD(this);
-    }
-    void resetLevel(){
-        PlayLayer::resetLevel();
-        updateProtection(this,true);
-        const int n=retries();
-        if(n<std::numeric_limits<int>::max())mod()->setSavedValue("observed-retries",n+1);
-        if(!flag("studio-hud")||
-           hypermenu::studio::parse(mod()->getSavedValue<std::string>("studio-active-source","")).onReset||
-           !getChildByID(HUD_ID))refreshHUD(this);
-    }
-    void destroyPlayer(PlayerObject* player,GameObject* object){
-        TestResultScope scope(this);
-        PlayLayer::destroyPlayer(player,object);
-    }
-    void levelComplete(){
-        TestResultScope scope(this);
-        PlayLayer::levelComplete();
-    }
-};
-class $modify(HyperProgress,GJGameLevel){
-    void savePercentage(int percent,bool practice,int clicks,int attempts,bool valid){
-        auto layer=PlayLayer::get();
-        if(layer&&layer->m_level==this&&markedAttempt(layer))return;
-        GJGameLevel::savePercentage(percent,practice,clicks,attempts,valid);
-    }
-};
+#include "hooks.inc"
 $execute {log::info("Hyper Menu v1.00 interface development build loaded");}

@@ -1,0 +1,116 @@
+#pragma once
+#include "lab.hpp"
+#include <numeric>
+
+namespace hypermenu::hx {
+struct Sample {double t,x,y;float progress;int state;};
+struct Input {double t;bool down;int key;};
+struct Attempt {
+    double time=0,progress=0,contactTime=0,lastHit=-10,lastInput=-10;
+    int contacts=0,clicks=0,releases=0,peak=0,shortTaps=0;
+    std::vector<Input> inputs;
+    std::vector<Sample> path;
+    std::array<double,6> holds{};
+    double accuracy()const{return time>0?std::clamp(100*(1-contactTime/time),0.,100.):100.;}
+    int cps()const{
+        int n=0;for(auto i=inputs.rbegin();i!=inputs.rend()&&i->t>time-1;++i)if(i->down)++n;
+        return n;
+    }
+    void press(bool down,int key,bool record){
+        if(key<0||key>=6)return;
+        if(down){++clicks;holds[key]=time+1;lastInput=time;}
+        else {++releases;if(holds[key]&&time+1-holds[key]<=1./240.+.0001)++shortTaps;holds[key]=0;}
+        if(record){
+            if(inputs.size()==4096)inputs.erase(inputs.begin(),inputs.begin()+1024);
+            inputs.push_back({time,down,key});
+        }
+        peak=std::max(peak,cps());
+    }
+    double held()const{double h=0;for(auto start:holds)if(start>0)h=std::max(h,time+1-start);return h;}
+    bool hit(){
+        bool edge=time-lastHit>.08;
+        lastHit=time;if(edge)++contacts;return edge;
+    }
+    void sample(double delta,double pct,double x,double y,bool touched){
+        time+=delta;progress=std::max(progress,pct);
+        if(touched)contactTime+=delta;
+        if(path.size()<14400&&(path.empty()||time-path.back().t>=1./60.-.0001))
+            path.push_back({time,x,y,float(pct),touched?2:held()>0?1:0});
+    }
+    Sample const* at(double t)const{
+        auto i=std::lower_bound(path.begin(),path.end(),t,[](auto const& p,double time){return p.t<time;});
+        return i==path.end()?nullptr:&*i;
+    }
+};
+struct Stats {
+    Attempt current,previous,best;
+    std::array<int,20> deaths{},density{},lastDeaths{};
+    std::array<int,8> hits{};
+    std::array<double,8> seconds{};
+    std::deque<double> frames,rates;
+    int attempts=0,realDeaths=0,spikes=0,completed=0,successes=0,sections=0,collisionID=0,lastMode=0;
+    double session=0,maximum=0,low=0,average=0,frame=0,ms=0,gap=0;
+    bool touched=false,recorded=false;
+    int bucket(double pct)const{return int(std::clamp(pct,0.,100.)/5)%21<20?int(std::clamp(pct,0.,100.)/5):19;}
+    void contact(int id,int mode,double pct){
+        if(current.hit()){
+            collisionID=id;gap=current.lastInput<0?-1:(current.time-current.lastInput)*1000;
+            ++deaths[bucket(pct)];++hits[mode];
+        }
+        touched=true;
+    }
+    void finish(double goal,double accuracy){
+        if(recorded||current.time<=0)return;
+        recorded=true;
+        if(current.progress>=goal&&current.accuracy()>=accuracy)++successes;else successes=0;
+        if(current.progress>best.progress)best=current;
+        previous=current;
+    }
+    void reset(){current={};current.path.reserve(600);current.inputs.reserve(100);++attempts;recorded=false;touched=false;}
+    void tick(double dt,double warn){
+        if(dt<=0||dt>1||!std::isfinite(dt))return;
+        session+=dt;frame=dt*1000;if(frame>warn)++spikes;
+        frames.push_back(frame);if(frames.size()>120)frames.pop_front();
+        if(session-lastSummary>=.1||rates.empty()){
+            lastSummary=session;ms=std::accumulate(frames.begin(),frames.end(),0.)/frames.size();
+            auto [mn,mx]=std::minmax_element(frames.begin(),frames.end());
+            maximum=1000/ *mn;low=1000/ *mx;average=1000/ms;
+            rates.push_back(average);if(rates.size()>120)rates.pop_front();
+        }
+    }
+    double lastSummary=0;
+    std::array<double,3> compare()const{
+        auto const& a=current.inputs;auto const& b=previous.inputs;
+        double sum=0,sq=0,n=0;
+        for(size_t i=0;i<std::min(a.size(),b.size());++i)if(a[i].down&&b[i].down&&a[i].key==b[i].key){
+            double d=(a[i].t-b[i].t)*1000;sum+=d;sq+=d*d;++n;
+        }
+        if(!n)return {};
+        return {sum/n,std::sqrt(std::max(0.,sq/n-sum*sum/n/n)),n};
+    }
+    std::vector<string> report(int tool)const{
+        auto const& r=current;
+        auto diff=compare();auto peak=std::max_element(deaths.begin(),deaths.end());
+        int start=int(peak-deaths.begin())*5;
+        switch(tool){
+            case Collision:return {"Last object  "+(collisionID?std::to_string(collisionID):"None"),
+                "Time since press  "+(gap<0?string("No input"):decimal(gap,1)+" ms"),
+                "Contacts this run  "+decimal(r.contacts),"Per minute  "+decimal(60*r.contacts/std::max(1.,r.time),1)};
+            case Coach:return {*peak?"Practise "+decimal(start)+" - "+decimal(start+5)+"%":"Record a collision first",
+                "Current contacts  "+decimal(*peak),"Last session  "+decimal(lastDeaths[start/5]),
+                "Suggested clean runs  "+decimal(std::clamp(2+*peak/3,2,10))};
+            case Timing:return {"Matched presses  "+decimal(diff[2]),"Mean shift  "+decimal(diff[0],2)+" ms",
+                "Deviation  "+decimal(diff[1],2)+" ms",diff[2]?(diff[0]<0?"Earlier than previous":"Later or equal"):"Complete two runs"};
+            case Compare:{
+                auto p=previous.at(r.time);
+                auto delta=p&&!r.path.empty()?decimal(std::hypot(p->x-r.path.back().x,p->y-r.path.back().y),1):"No overlap";
+                return {"Now  "+decimal(r.progress,2)+"%","Previous  "+decimal(previous.progress,2)+"%",
+                    "Movement gap  "+delta,"Timing shift  "+decimal(diff[0],1)+" ms"};
+            }
+            case SessionInfo:return {"Attempts  "+decimal(attempts),"Best  "+decimal(best.progress,2)+"%",
+                "Deaths  "+decimal(realDeaths),"Played  "+decimal(session,1)+"s"};
+            default:return {};
+        }
+    }
+};
+} // namespace hypermenu::hx

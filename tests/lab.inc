@@ -1,0 +1,57 @@
+ {
+    namespace hx=hypermenu::hx;
+    hx::Bag env;for(auto& var:hx::variables)env.put(var,"0");
+    env.set("fps",60);env.set("progress",72.9);env.set("runTime",3661);
+    env.put("gamemode","Wave");
+    CHECK(hx::defaults.size()==30&&hx::labelNames.size()==hx::defaults.size());
+    for(auto const& preset:hx::defaults)CHECK(hx::format(preset,env).error.empty());
+    CHECK(hx::format("{runTime:hh:mm:ss} {runTime:mm:ss}",env).plain=="01:01:01 61:01");
+    CHECK(hx::format("{clamp(fps * 2, 10, 90)} {progress:0.00}%",env).plain=="90 72.90%");
+    CHECK(hx::format("{round(sqrt(pow(3, 2) + 16),2)}",env).plain=="5");
+    CHECK(hx::format("<if fps >= 60><b>OK</b><else>Low</if>",env).plain=="OK");
+    CHECK(hx::format("<if fps < 30>Low<else><if progress > 50>Yes<else>No</if></if>",env).plain=="Yes");
+    CHECK(hx::condition(env,"fps >= 60 && gamemode == 'Wave' && !(progress < 70)"));
+    CHECK(!hx::format("{1/0}",env).error.empty());
+    CHECK(!hx::format("{sqrt(-1)}",env).error.empty());
+    CHECK(!hx::format("{unsafe(0)}",env).error.empty());
+    CHECK(!hx::format("<b>oops</i>",env).error.empty());
+    CHECK(!hx::format("{"+std::string(100,'!')+"1}",env).error.empty());
+    CHECK(hx::rgb("168,85,247")==hx::rgb("#A855F7")&&hx::rgb("300,0,0")==-1);
+    hx::Journal j;auto& doc=j.project;
+    int label=doc.add(hx::Label),hud=doc.add(hx::Hud),event=doc.add(hx::Event),ani=doc.add(hx::Animation),var=doc.add(hx::Variable);
+    doc.find(label)->set("hud",hud);doc.find(label)->set("event",event);doc.find(label)->set("animation",ani);
+    doc.find(label)->put("text","test\\a\n{fps}");doc.find(var)->put("name","counter");
+    auto e=doc.find(event);e->set("cooldown",300);e->set("delay",100);e->set("limit",2);
+    e->put("action2","Add variable");e->set("variable2",var);e->put("argument2","3");
+    CHECK(j.commit().empty());auto saved=j.saved;
+    CHECK(doc.load(saved).empty()&&doc.save()==saved);
+    CHECK(!doc.load("@label 1\nparent 1\n").empty()&&doc.save()==saved);
+    CHECK(!doc.load("@image 1\nasset ../x\n").empty());
+    CHECK(!doc.load("@label 1\n@label 1\n").empty());
+    CHECK(!doc.load(std::string(99000,'x')).empty());
+    hx::EventBus bus;bus.resolve(doc,env);bus.fire(doc,"onDeath",env,5);bus.fire(doc,"onDeath",env,5.1);
+    CHECK(bus.pending.size()==1);bus.tick(doc,env,5.01);CHECK(bus.state.empty());
+    bus.tick(doc,env,5.2);CHECK(bus.state[label].start==5.2&&env.n("counter")==4);
+    bus.fire(doc,"onDeath",env,6);bus.fire(doc,"onDeath",env,7);CHECK(bus.pending.size()==1);
+    CHECK(hx::pose(*doc.find(ani),0,true).scale==1);
+    doc.erase(event);CHECK(doc.find(label)->link("event")==0);
+    CHECK(j.commit().empty());j.step(false);CHECK(doc.save()==saved);j.step(true);CHECK(!doc.find(event));
+    hx::Config cfg;
+    for(int i=0;i<hx::Tools;++i){
+        CHECK(!hx::specs[i].title.empty());
+        for(auto const& f:hx::options(i))CHECK(!f.checked(f.initial).empty());
+    }
+    cfg.toggle(hx::Noclip);cfg.resolve(false,"Cube",false);CHECK(!cfg.active[hx::Noclip]);
+    cfg.resolve(true,"Cube",false);CHECK(cfg.active[hx::Noclip]&&cfg.protect);
+    cfg.opt[hx::Noclip].set("practice",0);cfg.resolve(false,"Cube",false);CHECK(cfg.protect);
+    cfg.toggle(hx::Speed);cfg.toggle(hx::Step);CHECK(!cfg.enabled[hx::Speed]&&cfg.enabled[hx::Step]);
+    cfg.toggle(hx::Step);CHECK(cfg.enabled[hx::Speed]);
+    hx::Stats stats;stats.reset();stats.current.press(true,0,true);stats.current.sample(.25,25,1,2,false);
+    stats.contact(42,0,25);stats.contact(42,0,25);CHECK(stats.current.contacts==1);
+    stats.current.sample(.25,50,3,4,true);CHECK(stats.current.accuracy()==50);
+    stats.finish(40,40);stats.finish(40,40);CHECK(stats.successes==1);
+    stats.reset();CHECK(stats.previous.progress==50&&stats.current.contacts==0);
+    CHECK(stats.bucket(100)==19&&stats.bucket(0)==0);
+    for(int i=0;i<600;++i)stats.tick(1./120,25);
+    CHECK(stats.frames.size()==120&&std::abs(stats.average-120)<.001);
+ }

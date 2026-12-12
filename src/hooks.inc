@@ -1,0 +1,196 @@
+class $modify(HyperPlay,PlayLayer){
+    void setupHasCompleted(){
+        PlayLayer::setupHasCompleted();
+        lab.open(this);lab.restart(this);updateProtection(this,true);frameLimit(true);
+        refreshHUD(this);HyperOverlay::mount(this,this);
+    }
+    void resetLevel(){
+        if(lab.owner==this)lab.finish();
+        PlayLayer::resetLevel();
+        if(lab.owner==this)lab.restart(this);
+        updateProtection(this,true);
+        const int n=retries();
+        if(n<std::numeric_limits<int>::max())mod()->setSavedValue("observed-retries",n+1);
+        if(!flag("studio-hud")||hypermenu::studio::parse(mod()->getSavedValue<std::string>("studio-active-source","")).onReset||
+           !getChildByID(HUD_ID))refreshHUD(this);
+    }
+    void togglePracticeMode(bool enabledPractice){
+        PlayLayer::togglePracticeMode(enabledPractice);
+        if(this==lab.owner){lab.sectionStarted=false;applySettings(this);}
+    }
+    void storeCheckpoint(CheckpointObject* cp){
+        PlayLayer::storeCheckpoint(cp);
+        if(this!=lab.owner||!cp||!m_isPracticeMode)return;
+        if(lab.cpPending){lab.sectionStarted=true;lab.cpPending=false;}
+        auto count=m_checkpointArray?m_checkpointArray->count():0;
+        lab.cpHistory.push_back("Checkpoint "+std::to_string(count)+"   "+hx::decimal(lab.previousProgress,1)+"%");
+        if(lab.cpHistory.size()>32)lab.cpHistory.erase(lab.cpHistory.begin());
+        lab.fire("onCheckpoint");
+    }
+    void pauseGame(bool unfocused){
+        if(lab.owner==this){lab.fire("onPause");lab.remember();lab.lastClock=0;}
+        PlayLayer::pauseGame(unfocused);
+    }
+    void resume(){
+        PlayLayer::resume();
+        if(lab.owner==this){lab.lastClock=0;lab.fire("onResume");}
+    }
+    void onQuit(){
+        if(lab.owner==this){
+            lab.finish();lab.remember();lab.fire("onLevelEnd");
+            musicSettings(nullptr);lab.nearby.clear();lab.owner=nullptr;lab.resolve(nullptr);frameLimit(false);
+        }
+        PlayLayer::onQuit();
+    }
+    void destroyPlayer(PlayerObject* player,GameObject* object){
+        if(lab.owner!=this||!player||player->m_isDead||object==m_anticheatSpike||!object||m_hasCompletedLevel){
+            TestResultScope scope(this);PlayLayer::destroyPlayer(player,object);return;
+        }
+        syncMode(this);
+        auto& n=lab.opt(hx::Noclip);
+        bool noclip=enabled(hx::Noclip)&&n.yes(player==m_player2?"p2":"p1",true);
+        if(noclip&&!n.yes("auto",true)){
+            auto const& run=lab.stats.current;
+            if((n.n("limit")>0&&run.contacts>=n.n("limit"))||run.accuracy()<n.n("minimum"))noclip=false;
+        }
+        auto& stats=lab.stats;auto before=stats.current.contacts;
+        bool wasTouching=stats.touched;
+        stats.contact(object->m_objectID,gameMode(player),lab.previousProgress);
+        lab.collision=player->getPosition();
+        if(before!=stats.current.contacts){
+            ++lab.modeDeaths[stats.bucket(lab.previousProgress)];
+            lab.contactAt=nowSeconds();lab.fire("onCollision");
+            if(noclip)lab.fire("onNoclipDeath");
+        }
+        if(noclip&&markedAttempt(this))return;
+        stats.touched=wasTouching||enabled(hx::AutoRestart);
+        if(lab.deadAt<0){
+            lab.deadAt=nowSeconds();++stats.realDeaths;lab.fire("onDeath");
+            if(enabled(hx::Restart))lab.restartAt=lab.deadAt+lab.opt(hx::Restart).n("delay")/1000;
+            if(enabled(hx::PauseDeath))lab.restartAt=lab.deadAt+lab.opt(hx::PauseDeath).n("delay",2);
+        }
+        bool mute=enabled(hx::NoDeath)&&lab.opt(hx::NoDeath).yes("sound");
+        auto audio=FMODAudioEngine::get();float old=mute&&audio?audio->getEffectsVolume():0;
+        if(mute&&audio)audio->setEffectsVolume(0);
+        TestResultScope scope(this);PlayLayer::destroyPlayer(player,object);
+        if(mute&&audio)audio->setEffectsVolume(old);
+    }
+    void showCompleteEffect(){if(!enabled(hx::HideEnd))PlayLayer::showCompleteEffect();}
+    void levelComplete(){
+        if(this==lab.owner){
+            lab.stats.current.progress=100;lab.previousProgress=100;
+            if(m_isPracticeMode)++lab.stats.completed;
+            lab.finish();lab.fire("onLevelEnd");lab.remember();
+        }
+        if(markedAttempt(this)){
+            // Do not enter the completion/reward path for an assisted attempt.
+            toast("Protected run finished",Notice::Info);
+            if(lab.owner==this){lab.restartFull=true;lab.restartAt=nowSeconds();}
+            else PlayLayer::resetLevelFromStart();
+            return;
+        }
+        PlayLayer::levelComplete();
+    }
+};
+class $modify(HyperProgress,GJGameLevel){
+    void savePercentage(int percent,bool practice,int clicks,int attempts,bool valid){
+        auto layer=PlayLayer::get();
+        if(layer&&layer->m_level==this&&markedAttempt(layer))return;
+        GJGameLevel::savePercentage(percent,practice,clicks,attempts,valid);
+    }
+};
+class $modify(HyperClock,GJBaseGameLayer){
+    void handleButton(bool down,int button,bool p1){
+        if(this==lab.owner&&button>=1&&button<=3){
+            auto& s=lab.stats;
+            s.current.press(down,button-1+(p1?0:3),!enabled(hx::Step)||lab.opt(hx::Step).yes("record",true));
+            if(down){lab.inputAt=nowSeconds();++s.density[s.bucket(lab.previousProgress)];}
+            lab.fire(down?"onClick":"onRelease");
+        }
+        GJBaseGameLayer::handleButton(down,button,p1);
+    }
+    void update(float dt){
+        auto l=lab.owner;
+        if(!l||l!=this||!l->m_player1||l->m_isPaused){GJBaseGameLayer::update(dt);return;}
+        const double now=nowSeconds();
+        if(lab.restartAt>=0&&lab.restartAt<=now){
+            lab.restartAt=-1;lab.flashAt=now;
+            if(lab.restartFull){lab.restartFull=false;l->resetLevelFromStart();}
+            else l->resetLevel();
+            return;
+        }
+        auto actual=lab.lastClock>0?std::clamp(now-lab.lastClock,.0001,.25):double(std::clamp(dt,.0001f,.25f));
+        lab.lastClock=now;lab.elapsed+=actual;lab.stats.tick(actual,lab.opt(hx::FrameTime).n("threshold",25));
+        if(lab.inputAt>0){lab.inputDelay=(now-lab.inputAt)*1000;lab.inputAt=-1;}
+        if(enabled(hx::Step)&&!l->m_player1->m_isDead&&lab.frameSteps<=0){readout(l,now);return;}
+        if(lab.deadAt>=0&&enabled(hx::PauseDeath)&&lab.restartAt>now){
+            worldFeatures(l,now);readout(l,now);return;
+        }
+        if(enabled(hx::Speed)){
+            auto& opt=lab.opt(hx::Speed);double t=opt.n("smooth");
+            lab.speed=std::lerp(lab.speed,opt.n("factor",1,.1,4),t<=0?1:std::min(1.,actual*4000/t));
+        }else lab.speed=1;
+        if(enabled(hx::Speed)||lab.lastPitch!=1||lab.musicSync||lab.originalMusic>=0)musicSettings(l);
+        if(enabled(hx::Step)&&lab.frameSteps>0){--lab.frameSteps;dt=1.f/240;}
+        else dt=float(dt*lab.speed);
+        int before=m_tickIndex;
+        GJBaseGameLayer::update(dt);
+        if(lab.owner!=l)return;
+        lab.updateCost=(nowSeconds()-now)*1000;
+        lab.ticks+=std::max(0,m_tickIndex-before);lab.tickTime+=actual;
+        if(lab.tickTime>=1){lab.tps=int(lab.ticks/lab.tickTime);lab.tickTime=0;lab.ticks=0;}
+        afterPhysics(l,dt,now);
+    }
+    void visit(){
+        if(!lab.owner||this!=lab.owner||!lab.cfg.count){GJBaseGameLayer::visit();return;}
+        RenderState restore(lab.owner);GJBaseGameLayer::visit();
+    }
+    void toggleFlipped(bool flipped,bool instant){
+        if(this==lab.owner&&enabled(hx::Mirror))flipped=false;
+        GJBaseGameLayer::toggleFlipped(flipped,instant||(this==lab.owner&&enabled(hx::Transition)));
+    }
+    void shakeCamera(float duration,float strength,float interval){
+        if(this==lab.owner&&skipShake())return;
+        GJBaseGameLayer::shakeCamera(duration,strength,interval);
+    }
+    void updateCamera(float dt){
+        if(this==lab.owner){
+            if(enabled(hx::Zoom))m_gameState.m_cameraZoom=m_gameState.m_targetCameraZoom=1;
+            if(enabled(hx::Rotation))m_gameState.m_cameraAngle=m_gameState.m_targetCameraAngle=0;
+            if(enabled(hx::Offset))m_gameState.m_cameraOffset=m_gameState.m_cameraOffsetTarget=CCPoint(0,0);
+        }
+        GJBaseGameLayer::updateCamera(dt);
+    }
+};
+class $modify(HyperPlayer,PlayerObject){
+    void playDeathEffect(){
+        if(enabled(hx::NoDeath)&&lab.opt(hx::NoDeath).yes("parts"))return;
+        PlayerObject::playDeathEffect();
+    }
+};
+class $modify(HyperEffects,GJEffectManager){
+    ccColor3B colorForPulseEffect(ccColor3B const& c,PulseEffectAction* effect){
+        if(enabled(hx::Pulse))return c;
+        return GJEffectManager::colorForPulseEffect(c,effect);
+    }
+};
+class $modify(HyperObjects,GameObject){
+    void setVisible(bool visible){
+        if(visible&&lab.owner&&((enabled(hx::Deco)&&(m_isDecoration||m_objectType==GameObjectType::Decoration))||(m_isHighDetail&&suppressDetail())))visible=false;
+        GameObject::setVisible(visible);
+    }
+    void setObjectColor(ccColor3B const& color){
+        if(enabled(hx::ObjectTint)&&m_objectType==GameObjectType::Solid)GameObject::setObjectColor(colour(lab.opt(hx::ObjectTint).color("color")));
+        else GameObject::setObjectColor(color);
+    }
+};
+class $modify(HyperKeys,CCKeyboardDispatcher){
+    bool dispatchKeyboardMSG(enumKeyCodes code,bool down,bool repeat,double time){
+        auto l=lab.owner;
+        if(l&&!l->m_isPaused&&down&&!repeat&&enabled(hx::Restart)&&!CCDirector::sharedDirector()->getRunningScene()->getChildByID(PANEL_ID)){
+            auto key=lab.opt(hx::Restart).get("key","R");
+            if(key.size()==1&&int(code)==int(key[0])){lab.restartAt=nowSeconds();return true;}
+        }
+        return CCKeyboardDispatcher::dispatchKeyboardMSG(code,down,repeat,time);
+    }
+};

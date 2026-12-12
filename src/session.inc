@@ -1,0 +1,232 @@
+namespace hx=hypermenu::hx;
+using Clock=std::chrono::steady_clock;
+double nowSeconds(){return std::chrono::duration<double>(Clock::now().time_since_epoch()).count();}
+ccColor3B colour(int c){return scriptColor(static_cast<unsigned>(c));}
+int gameMode(PlayerObject* p){
+    return !p?0:p->m_isShip?1:p->m_isBall?2:p->m_isBird?3:p->m_isDart?4:p->m_isRobot?5:p->m_isSpider?6:p->m_isSwing?7:0;
+}
+const auto modeNames=hx::split("Cube|Ship|Ball|UFO|Wave|Robot|Spider|Swing");
+std::string toolKey(int i){return "lab-"+std::to_string(i)+"-";}
+bool quietMotion(){return flag("motion")||flag("lab-quiet");}
+struct Workspace {
+    hx::Config cfg;
+    hx::Journal journal;
+    hx::EventBus events;
+    hx::Stats stats;
+    hx::Bag vars;
+    PlayLayer* owner=nullptr;
+    double elapsed=0,played=0,lastClock=0,speed=1,adaptiveTime=0,lastSample=-1;
+    double attemptAt=0,contactAt=-10,deadAt=-10,cpTime=0,restartAt=-1,stepTime=0;
+    double nextReport=0,inputAt=-1,inputDelay=0,tickTime=0,interval=0;
+    double updateCost=0,memory=0,peak=0,originalMusic=-1,lastPitch=1;
+    double record=0,previousProgress=0,flashAt=-10;
+    int ticks=0,tps=0,mode=0,frameSteps=0,selectedStart=-1;
+    bool autoSafe=false,budget=false,dirty=true,loaded=false;
+    bool cpPending=false,sectionStarted=false,needReset=false,lastUpsideDown=false;
+    bool musicSync=false,restartFull=false,reduced=false,slow=false;
+    float lastSpeed=0;
+    CCPoint checkpoint{},frozen{},collision{};
+    std::string key,cheat,warning;
+    std::vector<std::pair<float,Ref<GameObject>>> nearby;
+    std::map<int,std::string> checkpointNames;
+    std::vector<std::string> cpHistory;
+    std::array<int,20> modeDeaths{};
+    auto const& opt(int i)const{return cfg.opt[i];}
+    bool on(int i)const{return cfg.active[i];}
+    void persist(int i){
+        const auto prefix=toolKey(i);mod()->setSavedValue(prefix+"enabled",cfg.enabled[i]);
+        mod()->setSavedValue(prefix+"paused",cfg.suspended[i]);
+        for(auto const& f:hx::options(i))mod()->setSavedValue(prefix+f.key,f.read(opt(i)));
+        if(i==hx::Performance)mod()->setSavedValue("lab-quiet",cfg.enabled[i]&&opt(i).yes("menu",true));
+    }
+    void load(){
+        if(loaded)return;
+        loaded=true;
+        for(int i=0;i<hx::Tools;++i){
+            auto k=toolKey(i);cfg.enabled[i]=flag(k+"enabled");cfg.suspended[i]=mod()->getSavedValue<int>(k+"paused",-1);
+            for(auto const& f:hx::options(i)){
+                auto v=mod()->getSavedValue<std::string>(k+f.key,f.initial);
+                cfg.opt[i].put(f.key,f.checked(v).empty()?f.initial:f.checked(v));
+            }
+        }
+        played=std::max(0.,mod()->getSavedValue<double>("play-seconds",0));
+        auto source=mod()->getSavedValue<std::string>("format-project","");
+        if(!source.empty()){
+            warning=journal.project.load(source);
+            if(warning.empty())journal.saved=journal.project.save();
+        }
+        for(auto const& v:hx::variables)vars.put(v,"0");
+        for(auto const& p:hx::specs)if(p.title.empty())log::warn("Missing tool description");
+        vars.put("hyper.version","v1.00");vars.put("hyper.preset","Default");vars.put("gamemode","Cube");
+    }
+    void save(){
+        mod()->setSavedValue("format-project",journal.saved);dirty=true;events={};
+    }
+    void resolve(PlayLayer* l){
+        load();autoSafe=flag("auto-safe");reduced=quietMotion();
+        mode=gameMode(l?l->m_player1:nullptr);
+        cfg.resolve(l&&l->m_isPracticeMode,modeNames[mode],autoSafe);
+        dirty=true;
+    }
+    void fire(hx::View name,double from=0,double to=0){
+        if(journal.project.items.empty())return;
+        vars.set("progress",to>0?to:previousProgress);
+        vars.set("clicks",stats.current.clicks);vars.set("releases",stats.current.releases);
+        vars.set("deaths",stats.realDeaths);vars.set("noclip.deaths",stats.current.contacts);
+        vars.set("attempt",owner?owner->m_attempts:stats.attempts);
+        vars.put("gamemode",modeNames[mode]);vars.put("cheat.name",cheat);
+        vars.set("practice",owner&&owner->m_isPracticeMode);
+        vars.set("noclip.enabled",on(hx::Noclip));vars.set("hyper.activeCheats",cfg.count);
+        events.resolve(journal.project,vars);
+        auto before=events.pending.size();
+        events.fire(journal.project,name,vars,nowSeconds(),from,to);
+        dirty|=before!=events.pending.size();
+    }
+    void finish(){
+        stats.finish(opt(hx::Challenge).n("progress",75),opt(hx::Challenge).n("accuracy",98));
+        if(stats.best.progress>record){
+            record=stats.best.progress;mod()->setSavedValue(key+"best",record);fire("onNewBest");
+        }
+        if(selectedStart>=0){
+            auto id=key+"sp-best-"+std::to_string(selectedStart);
+            mod()->setSavedValue(id,std::max(stats.current.progress,mod()->getSavedValue<double>(id,0)));
+        }
+        if(on(hx::Challenge)&&stats.successes>=opt(hx::Challenge).n("goal",3)){
+            events.notice="Challenge complete";events.until=nowSeconds()+2;
+            mod()->setSavedValue(key+"wins",mod()->getSavedValue<int>(key+"wins",0)+1);stats.successes=0;
+        }
+    }
+    void remember(){
+        mod()->setSavedValue("play-seconds",played+elapsed);
+        if(!key.empty()){
+            std::string cells;
+            for(int x:stats.deaths)cells+=std::to_string(x)+"|";
+            mod()->setSavedValue(key+"heat",cells);
+        }
+    }
+    void open(PlayLayer* l){
+        load();owner=l;stats={};events={};nearby.clear();selectedStart=-1;
+        checkpointNames.clear();cpHistory.clear();modeDeaths.fill(0);
+        auto level=l->m_level;
+        key="session-"+std::to_string(level?int(level->m_levelID):0)+"-"+
+            std::to_string(std::hash<std::string>{}(level?std::string(level->m_levelName):""))+"-";
+        record=mod()->getSavedValue<double>(key+"best",0);
+        auto heat=hx::split(mod()->getSavedValue<std::string>(key+"heat",""));
+        for(size_t i=0;i<std::min<size_t>(20,heat.size());++i)stats.lastDeaths[i]=int(std::clamp(hx::number(heat[i]),0.,1000000.));
+        speed=1;budget=false;adaptiveTime=0;cpPending=false;sectionStarted=false;lastClock=0;
+        lastSample=-1;nextReport=0;previousProgress=0;restartAt=-1;deadAt=-10;contactAt=-10;tickTime=0;ticks=0;
+        resolve(l);fire("onLevelStart");
+    }
+    void restart(PlayLayer* l){
+        stats.reset();resolve(l);
+        cpTime=0;attemptAt=nowSeconds();deadAt=-10;contactAt=-10;needReset=false;restartFull=false;restartAt=-1;
+        frameSteps=0;inputAt=-1;previousProgress=0;musicSync=true;lastClock=0;cpPending=false;
+        if(l->m_player1){checkpoint=frozen=l->m_player1->getPosition();lastUpsideDown=l->m_player1->m_isUpsideDown;lastSpeed=l->m_player1->m_playerSpeed;}
+        if(!l->m_isPracticeMode||!l->m_checkpointArray||!l->m_checkpointArray->count())sectionStarted=false;
+        fire("onAttempt");if(stats.attempts>1)fire("onRestart");
+    }
+    void resetAll(){
+        for(int i=0;i<hx::Tools;++i){
+            cfg.enabled[i]=false;cfg.suspended[i]=-1;cfg.opt[i].data.clear();
+            for(auto const& f:hx::options(i))cfg.opt[i].put(f.key,f.initial);
+            persist(i);
+        }
+        budget=false;restartAt=-1;frameSteps=0;speed=1;resolve(owner);
+    }
+} lab;
+double processMemory(){
+#ifdef GEODE_IS_WINDOWS
+    PROCESS_MEMORY_COUNTERS info{};
+    if(GetProcessMemoryInfo(GetCurrentProcess(),&info,sizeof(info)))return double(info.WorkingSetSize)/1048576.;
+#elif defined(GEODE_IS_ANDROID)
+    std::ifstream f("/proc/self/statm");long pages=0,rss=0;
+    if(f>>pages>>rss)return double(rss)*sysconf(_SC_PAGESIZE)/1048576.;
+#endif
+    return 0;
+}
+void frameLimit(bool game){
+    lab.load();auto d=CCDirector::sharedDirector();if(!d)return;
+    if(lab.cfg.enabled[hx::Fps]){
+        if(!lab.interval)lab.interval=std::max(.0005,d->getAnimationInterval());
+        d->setAnimationInterval(1./lab.opt(hx::Fps).n(game?"fps":"menu",60,30,1000));
+    }else if(lab.interval>0){d->setAnimationInterval(lab.interval);lab.interval=0;}
+#ifdef GEODE_IS_WINDOWS
+    using SetSwap=BOOL(WINAPI*)(int);
+    using GetSwap=int(WINAPI*)();
+    static int saved=-1;
+    if(lab.cfg.enabled[hx::Vsync]||saved>=0){
+        auto setSwap=reinterpret_cast<SetSwap>(wglGetProcAddress("wglSwapIntervalEXT"));
+        auto getSwap=reinterpret_cast<GetSwap>(wglGetProcAddress("wglGetSwapIntervalEXT"));
+        if(setSwap&&getSwap){
+            if(saved<0)saved=getSwap();
+            setSwap(lab.cfg.enabled[hx::Vsync]?int(lab.opt(hx::Vsync).yes("on",true)):saved);
+            if(!lab.cfg.enabled[hx::Vsync])saved=-1;
+        }
+    }
+#endif
+}
+void musicSettings(PlayLayer* l){
+    auto audio=FMODAudioEngine::get();if(!audio)return;
+    bool use=l&&lab.on(hx::Music)&&l->m_isPracticeMode;
+    if(use&&lab.originalMusic<0)lab.originalMusic=audio->getBackgroundMusicVolume();
+    if(use&&lab.musicSync){
+        audio->setBackgroundMusicVolume(float(lab.opt(hx::Music).n("volume",.8)));
+        if(lab.opt(hx::Music).yes("sync",true)){
+            double pos=1000*l->m_gameState.m_levelTime+lab.opt(hx::Music).n("offset");
+            audio->setMusicTimeMS(unsigned(std::clamp(pos,0.,36000000.)),false,0);
+        }
+        lab.musicSync=false;
+    }
+    if(!use&&lab.originalMusic>=0){audio->setBackgroundMusicVolume(float(lab.originalMusic));lab.originalMusic=-1;}
+    double pitch=l&&lab.on(hx::Speed)&&lab.opt(hx::Speed).yes("sync",true)?lab.speed:1;
+    if(std::abs(lab.lastPitch-pitch)>.004||(pitch==1&&lab.lastPitch!=1)){
+        audio->setChannelPitch(0,AudioTargetType::MusicChannel,float(pitch));lab.lastPitch=pitch;
+    }
+}
+void sampleVariables(PlayLayer* l,bool slow){
+    auto& v=lab.vars;auto& s=lab.stats;auto& r=s.current;
+    auto p=l?l->m_player1:nullptr;auto level=l?l->m_level:nullptr;
+    v.set("fps",s.average);v.set("fps.average",s.average);v.set("fps.minimum",s.low);v.set("fps.maximum",s.maximum);
+    v.set("fps.limit",1./std::max(.0001,CCDirector::sharedDirector()->getAnimationInterval()));
+    v.set("frameTime",s.frame);v.set("frameSpikes",s.spikes);v.set("tps",lab.tps);v.set("inputDelay",lab.inputDelay);
+    v.set("cps",r.cps());v.set("cps.maximum",r.peak);v.set("cps.average",r.clicks/std::max(1.,r.time));
+    v.set("clicks",r.clicks);v.set("releases",r.releases);v.set("holdTime",r.held());v.set("framePerfects",r.shortTaps);
+    v.set("attempt",l?l->m_attempts:s.attempts);v.set("attempts.session",s.attempts);v.set("deaths",s.realDeaths);
+    v.set("progress",lab.previousProgress);v.set("bestRun",std::max(r.progress,s.best.progress));v.set("previousRun",s.previous.progress);
+    v.put("gamemode",modeNames[lab.mode]);v.set("speed",lab.speed*(p?p->m_playerSpeed:1));
+    v.set("gravity",p&&p->m_isUpsideDown?-1:1);
+    v.set("player.x",p?p->getPositionX():0);v.set("player.y",p?p->getPositionY():0);
+    v.set("player.rotation",p?p->getRotation():0);v.set("player.velocity",p?p->m_yVelocity:0);
+    v.set("player.dual",l&&l->m_gameState.m_isDualMode);v.set("practice",l&&l->m_isPracticeMode);
+    v.set("noclip.enabled",lab.on(hx::Noclip));v.set("noclip.accuracy",r.accuracy());v.set("noclipAccuracy",r.accuracy());
+    v.set("noclip.deaths",r.contacts);v.set("noclip.lastDeath",std::max(0.,r.lastHit));v.put("noclip.tintColor",lab.opt(hx::Noclip).get("color"));
+    v.set("collision.object",s.collisionID);v.set("collision.gap",s.gap);
+    v.set("practice.completions",s.completed);v.set("section.runs",s.sections);v.set("currentBest",lab.record);
+    v.set("runTime",r.time);v.set("sessionTime",lab.elapsed);v.set("totalPlaytime",lab.played+lab.elapsed);
+    v.set("hyper.activeCheats",lab.cfg.count);v.set("hyper.safeMode",markedAttempt(l)||lab.cfg.protect);v.put("cheat.name",lab.cheat);
+    if(slow){
+        lab.memory=processMemory();lab.peak=std::max(lab.peak,lab.memory);
+        v.set("memoryUsage",lab.memory);v.set("memoryPeak",lab.peak);
+        auto totals=liveValues();v.set("attempts.total",totals.attempts);v.set("attempts",totals.attempts);
+        v.set("resets",totals.resets);v.set("completions",totals.completions);
+        v.put("level.name",level?std::string(level->m_levelName):"No level");
+        v.put("level.creator",level?std::string(level->m_creatorName):"");
+        v.set("level.id",level?int(level->m_levelID):0);v.set("level.difficulty",level?int(level->m_difficulty):0);
+        v.set("level.length",level?level->m_levelLength:0);v.set("level.objects",l&&l->m_objects?l->m_objects->count():0);
+        v.put("player.name",gdUsername());
+        if(auto stats=GameStatsManager::sharedState()){
+            v.set("player.stars",stats->getStat("6"));v.set("player.moons",stats->getStat("28"));
+            v.set("player.diamonds",stats->getStat("13"));v.set("player.demons",stats->getStat("5"));
+        }
+        auto c=tint(accent());v.put("hyper.accent",hx::hex(c.r*65536+c.g*256+c.b));
+        auto t=std::time(nullptr);std::tm local{};
+#ifdef GEODE_IS_WINDOWS
+        localtime_s(&local,&t);
+#else
+        localtime_r(&t,&local);
+#endif
+        char str[40]{};std::strftime(str,40,"%H:%M:%S",&local);v.put("time",str);
+        std::strftime(str,40,"%Y-%m-%d",&local);v.put("date",str);
+    }
+    lab.events.resolve(lab.journal.project,v);
+}

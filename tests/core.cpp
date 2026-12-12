@@ -3,6 +3,7 @@
 #include "runtime.hpp"
 #include "ui_math.hpp"
 #include "workspace.hpp"
+#include "telemetry.hpp"
 #include <vector>
 #undef hyper
 #include <limits>
@@ -240,5 +241,6 @@ int main(){
  CHECK(hypermenu::toastRemaining(1.5,3)==.5f);
  CHECK(hypermenu::toastRemaining(5,3)==0);
  CHECK(hypermenu::toastRemaining(1,0)==0);
+#include "lab.inc"
  std::cout << "All core checks passed\n";
 }
