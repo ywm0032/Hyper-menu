@@ -27,7 +27,7 @@ void chart(CCDrawNode* d,std::deque<double> const& samples,float x,float y,float
             if(ht>.01f)d->drawSegment({x+(i+.5f)*bw,y},{x+(i+.5f)*bw,y+ht},bw*.39f,ink(color,typ=="Area"?.36:.93));
         }
         if(typ!="Bar"&&typ!="Heatmap"&&i&&(ax!=prev.x||ay!=prev.y))d->drawSegment(prev,{ax,ay},lineW*.5f,ink(col));
-        prev={ax,ay};++i;
+        prev=CCPoint(ax,ay);++i;
     }
 }
 void richText(CCNode* parent,hx::Rich const& rich,float w,float h,hx::Pose const& pose){

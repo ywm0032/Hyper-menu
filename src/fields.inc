@@ -199,7 +199,7 @@
         if(id>=1187&&id<=1189&&nameInput){
             auto v=hx::variables.at(suggestionPage*3+id-1187);
             bool braces=editing.key=="text"||editing.key.starts_with("argument");
-            auto pos=std::clamp(nameInput->getCursorPos(),0,int(hx::codepoints(fieldDraft)));
+            auto pos=std::clamp(nameInput->getCursorPos(),0,int(hypermenu::studio::codepoints(fieldDraft)));
             size_t i=0;
             while(i<fieldDraft.size()&&pos>0){++i;while(i<fieldDraft.size()&&(fieldDraft[i]&0xc0)==0x80)++i;--pos;}
             fieldDraft.insert(i,braces?"{"+v+"}":v);nameInput->setString(fieldDraft);updateFieldPreview();

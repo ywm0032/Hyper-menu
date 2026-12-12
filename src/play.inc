@@ -29,7 +29,7 @@ void plotBox(CCDrawNode* d,CCPoint p,float w,float h,float angle,int color,float
     float c=std::cos(angle),s=std::sin(angle);
     CCPoint q[4];int i=0;
     for(auto v:{CCPoint(-w/2,-h/2),CCPoint(w/2,-h/2),CCPoint(w/2,h/2),CCPoint(-w/2,h/2)})
-        q[i++]={p.x+v.x*c-v.y*s,p.y+v.x*s+v.y*c};
+        q[i++]=CCPoint(p.x+v.x*c-v.y*s,p.y+v.x*s+v.y*c);
     d->drawPolygon(q,4,ink(color,opacity),stroke*.5f,ink(color));
 }
 void worldFeatures(PlayLayer* l,double now){

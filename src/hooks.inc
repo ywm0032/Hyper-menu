@@ -101,7 +101,7 @@ class $modify(HyperProgress,GJGameLevel){
 };
 class $modify(HyperClock,GJBaseGameLayer){
     void handleButton(bool down,int button,bool p1){
-        if(this==lab.owner&&button>=1&&button<=3){
+        if(static_cast<GJBaseGameLayer*>(this)==lab.owner&&button>=1&&button<=3){
             auto& s=lab.stats;
             s.current.press(down,button-1+(p1?0:3),!enabled(hx::Step)||lab.opt(hx::Step).yes("record",true));
             if(down){lab.inputAt=nowSeconds();++s.density[s.bucket(lab.previousProgress)];}
@@ -111,7 +111,7 @@ class $modify(HyperClock,GJBaseGameLayer){
     }
     void update(float dt){
         auto l=lab.owner;
-        if(!l||l!=this||!l->m_player1||l->m_isPaused){GJBaseGameLayer::update(dt);return;}
+        if(!l||l!=static_cast<GJBaseGameLayer*>(this)||!l->m_player1||l->m_isPaused){GJBaseGameLayer::update(dt);return;}
         const double now=nowSeconds();
         if(lab.restartAt>=0&&lab.restartAt<=now){
             lab.restartAt=-1;lab.flashAt=now;
@@ -142,19 +142,19 @@ class $modify(HyperClock,GJBaseGameLayer){
         afterPhysics(l,dt,now);
     }
     void visit(){
-        if(!lab.owner||this!=lab.owner||!lab.cfg.count){GJBaseGameLayer::visit();return;}
+        if(!lab.owner||static_cast<GJBaseGameLayer*>(this)!=lab.owner||!lab.cfg.count){GJBaseGameLayer::visit();return;}
         RenderState restore(lab.owner);GJBaseGameLayer::visit();
     }
     void toggleFlipped(bool flipped,bool instant){
-        if(this==lab.owner&&enabled(hx::Mirror))flipped=false;
-        GJBaseGameLayer::toggleFlipped(flipped,instant||(this==lab.owner&&enabled(hx::Transition)));
+        if(static_cast<GJBaseGameLayer*>(this)==lab.owner&&enabled(hx::Mirror))flipped=false;
+        GJBaseGameLayer::toggleFlipped(flipped,instant||(static_cast<GJBaseGameLayer*>(this)==lab.owner&&enabled(hx::Transition)));
     }
     void shakeCamera(float duration,float strength,float interval){
-        if(this==lab.owner&&skipShake())return;
+        if(static_cast<GJBaseGameLayer*>(this)==lab.owner&&skipShake())return;
         GJBaseGameLayer::shakeCamera(duration,strength,interval);
     }
     void updateCamera(float dt){
-        if(this==lab.owner){
+        if(static_cast<GJBaseGameLayer*>(this)==lab.owner){
             if(enabled(hx::Zoom))m_gameState.m_cameraZoom=m_gameState.m_targetCameraZoom=1;
             if(enabled(hx::Rotation))m_gameState.m_cameraAngle=m_gameState.m_targetCameraAngle=0;
             if(enabled(hx::Offset))m_gameState.m_cameraOffset=m_gameState.m_cameraOffsetTarget=CCPoint(0,0);

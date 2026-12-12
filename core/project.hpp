@@ -186,7 +186,7 @@ struct EventBus {
                 string op=e->get("action"+suffix,suffix.empty()?"Play":"None");
                 if(op=="None")continue;
                 string raw=e->get("argument"+suffix,"1");
-                auto v=format(raw,vars);
+                auto v=hypermenu::hx::format(raw,vars);
                 if(!v.error.empty())continue;
                 auto value=v.plain.substr(0,512);
                 if(op=="Notify"){notice=value;until=now+2;continue;}
