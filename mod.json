@@ -84,7 +84,11 @@
       "resources/hm-chevron.png",
       "resources/hm-move.png",
       "resources/hm-palette.png",
-      "resources/hm-power.png"
+      "resources/hm-power.png",
+      "resources/hm-success.png",
+      "resources/hm-warning.png",
+      "resources/hm-error.png",
+      "resources/hm-info.png"
     ]
   }
 }

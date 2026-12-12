@@ -47,5 +47,9 @@
     "chevron": "chevron-down",
     "move": "grip-horizontal",
     "palette": "palette",
-    "power": "power"
+    "power": "power",
+    "success": "circle-check",
+    "warning": "circle-alert",
+    "error": "circle-x",
+    "info": "info"
 }

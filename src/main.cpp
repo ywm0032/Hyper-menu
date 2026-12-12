@@ -1,5 +1,17 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/MenuLayer.hpp>
+#include <Geode/modify/LeaderboardsLayer.hpp>
+#include <Geode/modify/GauntletLayer.hpp>
+#include <Geode/modify/GauntletSelectLayer.hpp>
+#include <Geode/modify/LevelAreaLayer.hpp>
+#include <Geode/modify/GJGarageLayer.hpp>
+#include <Geode/modify/LevelListLayer.hpp>
+#include <Geode/modify/LevelSelectLayer.hpp>
+#include <Geode/modify/LevelInfoLayer.hpp>
+#include <Geode/modify/EditLevelLayer.hpp>
+#include <Geode/modify/LevelBrowserLayer.hpp>
+#include <Geode/modify/LevelSearchLayer.hpp>
+#include <Geode/modify/CreatorLayer.hpp>
 #include <Geode/modify/PauseLayer.hpp>
 #include <Geode/modify/EditorUI.hpp>
 #include <Geode/modify/PlayLayer.hpp>
@@ -226,6 +238,7 @@ void applyFeature(int i){
     updateProtection(PlayLayer::get());
     refreshHUD(PlayLayer::get());
 }
+#include "notices.inc"
 class HyperPanel final:public CCLayer {
     struct Action{CCRect bounds;int id;};
     std::vector<Action> actions;
@@ -235,6 +248,7 @@ class HyperPanel final:public CCLayer {
     bool closing=false;
     bool windowGesture=false,windowMoved=false;
     float restScale=1.f;
+    CCPoint launcher{};
     CCPoint pointerStart{},windowStart{};
     struct RailCard {
         CCNodeRGBA* node = nullptr;
@@ -434,7 +448,7 @@ class HyperPanel final:public CCLayer {
                     p->profileNotice=importAvatar(*chosen);
                 }else p->profileNotice="Image picker unavailable";
                 // A late picker result must not interrupt typing in Studio.
-                if((p->page==0||p->page==6)&&p->detail<0)p->render();
+                if((p->page==0||p->page==6)&&p->detail<0){toast(p->profileNotice,p->profileNotice=="Profile updated"?Notice::Success:Notice::Error);p->render();}
             });
     }
     void updateCardControls(int i){
@@ -882,6 +896,8 @@ class HyperPanel final:public CCLayer {
             const int index=rail.selected();
             if(id>=400)toggle("fav-"+featureKey(index));
             else applyFeature(index);
+            if(id>=400)toast(favourite(index)?"Added to favourites":"Removed from favourites",Notice::Info);
+            else toast(std::string(hypermenu::nativeFeatures[index].name)+(flag(featureKey(index))?" enabled":" disabled"),flag(featureKey(index))?Notice::Success:Notice::Info);
             reduced=flag("motion");
             updateCardControls(index);
             return;
@@ -908,18 +924,27 @@ class HyperPanel final:public CCLayer {
         else if(id==621){pickingAvatar=false;++pickerSerial;setAvatar("",0);profileNotice="Profile reset";}
         else if(id==613)toggle("no-glow");
         else if(id==614)toggle("orb-snap");
-        else if(id==615){for(auto ctx:{"main","pause","editor"}){mod()->setSavedValue(std::string("orb-")+ctx+"-x",.94f);mod()->setSavedValue(std::string("orb-")+ctx+"-y",.72f);}}
+        else if(id==615){for(auto ctx:{"main","pause","editor","browse"}){mod()->setSavedValue(std::string("orb-")+ctx+"-x",.94f);mod()->setSavedValue(std::string("orb-")+ctx+"-y",.72f);}}
         else if(id>=840&&id<844)mod()->setSavedValue("accent-index",id-840);
         else if(id>=850&&id<853){page=4;detail=-1;studio=id-850;pane=StudioPane::Editor;studioNotice.clear();}
         else if(page==4&&((id>=700&&id<=768)||(id>=900&&id<908)||(id>=920&&id<928)))studioAction(id);
+        if(id>=300&&id<304&&!held)toast(std::string(hypermenu::nativeFeatures[id-300].name)+(flag(featureKey(id-300))?" enabled":" disabled"),flag(featureKey(id-300))?Notice::Success:Notice::Info);
+        if(id==630||id==631)toast(markedAttempt(PlayLayer::get())||safetySettings().requested()?"Progress protected":"Safe Mode settings updated",Notice::Info);
+        if(page==4&&!studioNotice.empty()&&id>=710&&id<=744)toast(studioNotice,showProblems?Notice::Error:deleteSlot>=0?Notice::Warning:Notice::Info);
         render();
     }
-    bool init()override{
+    bool init(CCPoint origin){
+        launcher=origin;
         if(!CCLayer::init())return false;setID(PANEL_ID);setTouchEnabled(true);setKeypadEnabled(true);scheduleUpdate();
         expanded=flag("fullscreen-dashboard",true);render();if(!reduced){
-            float target=canvas->getScale();canvas->setScale(target*.87f);canvas->setOpacity(0);screenFrame->setOpacity(0);
-            screenFrame->runAction(CCFadeIn::create(.24f));
-            canvas->runAction(CCSpawn::create(CCFadeIn::create(.21f),CCSequence::create(CCEaseSineOut::create(CCScaleTo::create(.21f,target*1.012f)),CCEaseSineInOut::create(CCScaleTo::create(.09f,target)),nullptr),nullptr));
+            const auto dest=canvas->getPosition();
+            const auto start=CCPoint(dest.x+(launcher.x-dest.x)*.40f,dest.y+(launcher.y-dest.y)*.40f);
+            canvas->setPosition(start);canvas->setScale(restScale*.62f);canvas->setOpacity(0);screenFrame->setOpacity(0);
+            screenFrame->runAction(CCEaseSineOut::create(CCFadeIn::create(.42f)));
+            canvas->runAction(CCSpawn::create(
+                CCEaseSineOut::create(CCFadeIn::create(.36f)),
+                CCEaseExponentialOut::create(CCMoveTo::create(.55f,dest)),
+                CCEaseOut::create(CCScaleTo::create(.54f,restScale),3.f),nullptr));
         }
         return true;
     }
@@ -929,7 +954,7 @@ public:
         if(rail.advance(dt))layoutRail();
         if(codeInput)syncEditor();
     }
-    static HyperPanel* create(){auto p=new HyperPanel;if(p->init()){p->autorelease();return p;}delete p;return nullptr;}
+    static HyperPanel* create(CCPoint origin){auto p=new HyperPanel;if(p->init(origin)){p->autorelease();return p;}delete p;return nullptr;}
     void registerWithTouchDispatcher()override{CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this,-2000,true);}
     bool ccTouchBegan(CCTouch* touch,CCEvent*)override{
         if(closing||active)return true;
@@ -1001,13 +1026,13 @@ public:
         close();
     }
 };
-void openHyper(){
+void openHyper(CCPoint origin){
     auto scene=CCDirector::sharedDirector()->getRunningScene();if(!scene||scene->getChildByID(PANEL_ID))return;
-    if(auto p=HyperPanel::create())scene->addChild(p,10000);
+    if(auto p=HyperPanel::create(origin))scene->addChild(p,10000);
 }
 class HyperOrb final:public CCLayer{
     std::string context;
-    CCNode* art=nullptr;CCPoint center{},start{},original{};CCTouch* active=nullptr;bool moved=false;float radius=13;
+    CCNode* art=nullptr;CCPoint center{},start{},original{};CCTouch* active=nullptr;bool moved=false;float radius=21;int lastAccent=-1;bool lastGlow=false;
     std::string key(std::string const& suffix){return "orb-"+context+"-"+suffix;}
     CCPoint bounded(CCPoint p){
         auto s=CCDirector::sharedDirector()->getWinSize();
@@ -1021,19 +1046,28 @@ class HyperOrb final:public CCLayer{
     void restore(){
         auto s=CCDirector::sharedDirector()->getWinSize();place({mod()->getSavedValue<float>(key("x"),.94f)*s.width,mod()->getSavedValue<float>(key("y"),.72f)*s.height});
     }
+    void restyle(){
+        lastAccent=mod()->getSavedValue<int>("accent-index",0);lastGlow=!flag("no-glow");
+        art->removeAllChildrenWithCleanup(true);
+        radius=flag("orb-small")?14.f:21.f;
+        auto c=tint(accent());
+        asset(art,"hm-orb-halo.png"_spr,0,-3.5f,radius*3.9f,radius*3.9f,{0,0,0},213,-3);
+        if(lastGlow)emission(art,"hm-orb-halo.png"_spr,0,0,radius*4.25f,radius*4.25f,c,146,-2);
+        asset(art,"hm-dot.png"_spr,0,0,radius*2,radius*2,{16,10,26},248,0);
+        brand(art,0,0,radius*.061f);
+    }
     bool init(std::string const& ctx){
-        if(!CCLayer::init())return false;context=ctx;setID(ORB_ID);setTouchEnabled(true);radius=flag("orb-small")?10.f:13.f;
-        art=CCNode::create();addChild(art);
-        auto a=accent();auto c=tint(a);
-        if(!flag("no-glow"))asset(art,"hm-orb-halo.png"_spr,0,0,radius*3.3f,radius*3.3f,c,105,0);
-        auto body=asset(art,"hm-dot.png"_spr,0,0,radius*2,radius*2,c,255,1);
-        if(!body){auto fallback=CCDrawNode::create();fallback->drawDot({0,0},radius,a);art->addChild(fallback,1);}
-        asset(art,"hm-brand.png"_spr,0,0,radius*1.42f,radius*1.42f,{255,255,255},255,2);
-        return true;
+        if(!CCLayer::init())return false;context=ctx;setID(ORB_ID);setTouchEnabled(true);
+        art=CCNode::create();addChild(art);restyle();return true;
     }
 public:
     static HyperOrb* create(std::string const& ctx){auto p=new HyperOrb;if(p->init(ctx)){p->autorelease();return p;}delete p;return nullptr;}
-    void visit()override{auto scene=CCDirector::sharedDirector()->getRunningScene();if(scene&&scene->getChildByID(PANEL_ID))return;CCLayer::visit();}
+    void visit()override{
+        auto scene=CCDirector::sharedDirector()->getRunningScene();
+        if(scene&&scene->getChildByID(PANEL_ID)){lastAccent=-1;return;}
+        if(lastAccent<0){restyle();restore();}
+        CCLayer::visit();
+    }
     void onEnter()override{CCLayer::onEnter();restore();}
     void onExit()override{if(active&&moved)savePosition();active=nullptr;CCLayer::onExit();}
     void registerWithTouchDispatcher()override{CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this,-1000,true);}
@@ -1053,7 +1087,7 @@ public:
             auto s=CCDirector::sharedDirector()->getWinSize();
             auto q=hypermenu::finishOrb({center.x,center.y},s.width,s.height,radius+3,flag("orb-snap"));
             place(CCPoint(q.x,q.y));savePosition();
-        }else if(!moved)openHyper();
+        }else if(!moved)openHyper(center);
     }
     void ccTouchCancelled(CCTouch* t,CCEvent*)override{if(active==t){if(moved&&!flag("orb-lock"))savePosition();active=nullptr;}}
 };
@@ -1062,6 +1096,43 @@ void addOrb(CCNode* layer,std::string const& context){
     if(auto orb=HyperOrb::create(context)){orb->setPosition({0,0});layer->addChild(orb,1000);}
 }
 }
+// Each menu scene gets one launcher, while gameplay uses its pause layer.
+class $modify(HyperCreatorLayer,CreatorLayer){
+    bool init(){if(!CreatorLayer::init())return false;addOrb(this,"browse");return true;}
+};
+class $modify(HyperLevelSearchLayer,LevelSearchLayer){
+    bool init(int type){if(!LevelSearchLayer::init(type))return false;addOrb(this,"browse");return true;}
+};
+class $modify(HyperLevelBrowserLayer,LevelBrowserLayer){
+    bool init(GJSearchObject* object){if(!LevelBrowserLayer::init(object))return false;addOrb(this,"browse");return true;}
+};
+class $modify(HyperEditLevelLayer,EditLevelLayer){
+    bool init(GJGameLevel* level){if(!EditLevelLayer::init(level))return false;addOrb(this,"browse");return true;}
+};
+class $modify(HyperLevelInfoLayer,LevelInfoLayer){
+    bool init(GJGameLevel* level, bool challenge){if(!LevelInfoLayer::init(level, challenge))return false;addOrb(this,"browse");return true;}
+};
+class $modify(HyperLevelSelectLayer,LevelSelectLayer){
+    bool init(int page){if(!LevelSelectLayer::init(page))return false;addOrb(this,"browse");return true;}
+};
+class $modify(HyperLevelListLayer,LevelListLayer){
+    bool init(GJLevelList* list){if(!LevelListLayer::init(list))return false;addOrb(this,"browse");return true;}
+};
+class $modify(HyperGJGarageLayer,GJGarageLayer){
+    bool init(){if(!GJGarageLayer::init())return false;addOrb(this,"browse");return true;}
+};
+class $modify(HyperLevelAreaLayer,LevelAreaLayer){
+    bool init(){if(!LevelAreaLayer::init())return false;addOrb(this,"browse");return true;}
+};
+class $modify(HyperGauntletSelectLayer,GauntletSelectLayer){
+    bool init(int unused){if(!GauntletSelectLayer::init(unused))return false;addOrb(this,"browse");return true;}
+};
+class $modify(HyperGauntletLayer,GauntletLayer){
+    bool init(GauntletType type){if(!GauntletLayer::init(type))return false;addOrb(this,"browse");return true;}
+};
+class $modify(HyperLeaderboardsLayer,LeaderboardsLayer){
+    bool init(LeaderboardType type, LeaderboardStat stat){if(!LeaderboardsLayer::init(type, stat))return false;addOrb(this,"browse");return true;}
+};
 class $modify(HyperMainMenu,MenuLayer){
     bool init(){if(!MenuLayer::init())return false;addOrb(this,"main");return true;}
 };

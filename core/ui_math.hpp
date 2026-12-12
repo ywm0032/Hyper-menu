@@ -5,6 +5,9 @@
 #include <cstddef>
 #include "rail_motion.hpp"
 namespace hypermenu {
+inline float toastRemaining(float elapsed,float duration){
+    return duration>0 ? std::clamp(1.f-elapsed/duration,0.f,1.f) : 0.f;
+}
 struct UiPoint{float x,y;};
 inline UiPoint clampOrb(UiPoint p,float w,float h,float margin){
     auto axis=[margin](float v,float limit){float m=std::min(margin,std::max(0.f,limit*.5f));return std::clamp(std::isfinite(v)?v:limit*.5f,m,std::max(m,limit-m));};

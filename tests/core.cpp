@@ -236,5 +236,9 @@ int main(){
  CHECK(tabs.close(2,3)==3);
  CHECK(tabs.close(3,3)==1);
  CHECK(tabs.close(1,1)==0);
+ CHECK(hypermenu::toastRemaining(0,3)==1);
+ CHECK(hypermenu::toastRemaining(1.5,3)==.5f);
+ CHECK(hypermenu::toastRemaining(5,3)==0);
+ CHECK(hypermenu::toastRemaining(1,0)==0);
  std::cout << "All core checks passed\n";
 }

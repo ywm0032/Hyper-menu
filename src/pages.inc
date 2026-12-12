@@ -166,7 +166,7 @@
         actions.push_back({CCRect(rx+22,64,c-27,18),615});
         command("hm-edit.png"_spr,"Change profile PNG",x,33,c,21,620);
         command("hm-reset.png"_spr,"Reset profile image",rx,33,c,21,621);
-        label(profileNotice.empty()?"Orb changes apply when you re-enter the game screen. Drag the compact menu by its title bar.":profileNotice,
+        label(profileNotice.empty()?"Drag the compact menu by its title bar. The launcher updates when you close the menu.":profileNotice,
               x+2,21,6.8f,profileNotice.empty()?muted:purple,w-4);
     }
     void details(float){
