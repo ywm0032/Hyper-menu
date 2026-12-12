@@ -12,11 +12,9 @@
     }
     void command(char const* iconFile,std::string const& title,float x,float y,float w,float h,
                  int id,bool selected=false,float size=7.6f){
-        plate(x,y,w,h,selected,std::min(h*.32f,6.f));
-        const float pad=h*.53f;
-        glyph(iconFile,x+pad,y+h/2,h*.54f);
-        text(canvas,title,x+pad*1.83f,y+h/2,size,white,true,w-pad*1.83f-4,true);
-        actions.push_back({CCRect(x,y,w,h),id});
+        auto node=control(x,y,w,h,id);
+        roundedAsset(node,buttonTexture(selected),0,0,w,h,std::min(h*.32f,6.f),selected?tint(accent()):white);
+        caption(node,iconFile,title,w,h,size);
     }
     void separator(float x,float y,float w){
         draw->drawSegment({x,y},{x+w,y},.16f,rgba(.43f,.40f,.51f,.34f));

@@ -4,11 +4,7 @@
         const float gap=mobile?5.f:3.f,bw=(w-gap*2)/3;
         for(int i=0;i<3;++i){
             const float left=x+(bw+gap)*i;
-            plate(left,y,bw,h,studio==i,mobile?7.f:5.f);
-            const float size=mobile?8.6f:6.8f;
-            glyph(icons[i],left+bw*.24f,y+h/2,size*1.44f);
-            text(canvas,titles[i],left+bw*.4f,y+h/2,size,white,true,bw*.55f,true);
-            actions.push_back({CCRect(left,y,bw,h),700+i});
+            command(icons[i],titles[i],left,y,bw,h,700+i,studio==i,mobile?8.6f:6.8f);
         }
     }
     void studioHeader(bool mobile){

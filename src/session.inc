@@ -10,6 +10,7 @@ std::string toolKey(int i){return "lab-"+std::to_string(i)+"-";}
 bool quietMotion(){return flag("motion")||flag("lab-quiet");}
 struct Workspace {
     hx::Config cfg;
+    hx::Bag menu;
     hx::Journal journal;
     hx::EventBus events;
     hx::Stats stats;

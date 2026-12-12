@@ -166,11 +166,12 @@
             for(int i=0;i<8&&toolPage*8+i<int(ids.size());++i){
                 auto t=ids[toolPage*8+i];float cw=(w-5)/2,xx=x+i%2*(cw+5),yy=116-i/2*24;
                 bool on=lab.cfg.enabled[t];
-                plate(xx,yy,cw,21,on);
-                glyph(hx::specs[t].assist?"hm-shield.png"_spr:flag(toolKey(t)+"star")?"hm-star-fill.png"_spr:"hm-bolt.png"_spr,xx+11,yy+10.5f,10,on?white:purple);
-                heading(hx::specs[t].title,xx+21,yy+10.5f,7.6f,white,cw-45);
-                actions.push_back({CCRect(xx,yy,cw,21),1300+t});
-                plainIcon("hm-settings.png"_spr,xx+cw-11,yy+10.5f,10,1400+t,20);
+                auto tile=control(xx,yy,cw,21,1300+t);
+                roundedAsset(tile,buttonTexture(on),0,0,cw,21,5,on?tint(accent()):white);
+                asset(tile,hx::specs[t].assist?"hm-shield.png"_spr:flag(toolKey(t)+"star")?"hm-star-fill.png"_spr:"hm-bolt.png"_spr,11-cw/2,0,10,10,on?white:purple,255,3);
+                caption(tile,nullptr,hx::specs[t].title,cw-40,21,7.6f);
+                asset(tile,"hm-settings.png"_spr,cw/2-11,0,10,10,white,255,3);
+                actions.push_back({CCRect(xx+cw-21,yy+.5f,20,20),1400+t});
             }
             if(ids.empty())label("Hold a tool and tap its star to save it here.",x+9,97,8,muted,w-16);
             pager(x+w-82,29,82,toolPage,pages,1114,1115);

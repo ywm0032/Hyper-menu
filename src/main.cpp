@@ -17,6 +17,7 @@
 #include <Geode/binding/FMODAudioEngine.hpp>
 #include "telemetry.hpp"
 #include "inspector.hpp"
+#include "controls.hpp"
 #include <ctime>
 #include <set>
 #include <fstream>
@@ -321,11 +322,64 @@ class HyperPanel final:public CCLayer {
     void dot(float x,float y,float diameter,ccColor3B color,int z=3){
         asset(canvas,"hm-dot.png"_spr,x,y,diameter,diameter,color,255,z);
     }
-    void button(std::string const& label,float x,float y,float w,float h,int id,bool selected=false){
-        auto a=accent();
-        if(!roundedAsset(canvas,buttonTexture(selected),x+w/2,y+h/2,w,h,7,selected?tint(a):ccColor3B{255,255,255},1))
-            box(x,y,w,h,selected?rgba(a.r*.65f,a.g*.65f,a.b*.65f,.95f):tile,5);
-        text(canvas,label,x+w/2,y+h/2,std::min(11.5f,h*.55f),white,false,w-7,true);actions.push_back({CCRect(x,y,w,h),id});
+    struct PressTarget { CCNodeRGBA* node;CCRect bounds;int id; };
+    std::vector<PressTarget> pressTargets;
+    CCNodeRGBA* heldControl=nullptr;
+    int heldId=-1,returnId=-1,returnPage=-1;
+    float returnScale=1;
+    CCNodeRGBA* control(float x,float y,float w,float h,int id,float pad=0){
+        auto node=CCNodeRGBA::create();node->setCascadeOpacityEnabled(true);
+        node->setPosition({x+w/2,y+h/2});canvas->addChild(node,3);
+        auto bounds=CCRect(x-pad,y-pad,w+pad*2,h+pad*2);
+        actions.push_back({bounds,id});pressTargets.push_back({node,bounds,id});
+        if(!reduced&&id==returnId&&returnPage==page&&returnScale>1){
+            node->setScale(returnScale);
+            node->runAction(CCEaseSineOut::create(CCScaleTo::create(.15f,1)));
+        }
+        return node;
+    }
+    void pressControl(CCPoint p){
+        if(reduced||!lab.menu.yes("pop",true))return;
+        heldId=hit(p);
+        for(auto it=pressTargets.rbegin();it!=pressTargets.rend();++it){
+            if(it->id!=heldId||!it->bounds.containsPoint(p))continue;
+            heldControl=it->node;heldControl->stopAllActions();
+            auto size=it->bounds.size;
+            heldControl->runAction(CCEaseBackOut::create(CCScaleTo::create(.20f,hx::pressedScale(size.width,size.height))));
+            break;
+        }
+    }
+    void liftControl(bool keep=false){
+        if(!heldControl)return;
+        if(keep){returnScale=heldControl->getScale();returnId=heldId;returnPage=page;}
+        heldControl->stopAllActions();
+        heldControl->runAction(CCEaseSineOut::create(CCScaleTo::create(.15f,1)));
+        heldControl=nullptr;heldId=-1;
+    }
+    void caption(CCNode* parent,char const* file,std::string const& title,float w,float h,float size){
+        float iconSize=file?std::min(h*.57f,w*.31f):0, gap=file?std::min(4.f,h*.20f):0;
+        auto body=text(parent,title,0,0,size,white,false,std::max(1.f,w-8-iconSize-gap),true);
+        float tw=body?body->getContentSize().width*body->getScaleX():0;
+        auto centre=hx::centreCaption(iconSize,gap,tw);
+        if(file)asset(parent,file,centre.icon,0,iconSize,iconSize,white,255,2);
+        if(!body)return;
+        // Font line height includes ascenders and descenders. Align on the
+        // union of the actual visible glyphs for mixed-case button labels.
+        float shift=0;
+        if(body->getChildrenCount()){
+            float low=1e6f,high=-1e6f;
+            for(auto g:CCArrayExt<CCNode>(body->getChildren())){
+                if(!g||!g->isVisible()||!g->getContentSize().height)continue;
+                auto box=g->boundingBox();low=std::min(low,box.origin.y);high=std::max(high,box.origin.y+box.size.height);
+            }
+            if(low<=high)shift=std::clamp((body->getContentSize().height-low-high)*.5f*body->getScaleY(),-size*.17f,size*.17f);
+        }
+        body->setPosition({centre.text,shift});
+    }
+    void button(std::string const& title,float x,float y,float w,float h,int id,bool selected=false){
+        auto node=control(x,y,w,h,id);
+        roundedAsset(node,buttonTexture(selected),0,0,w,h,std::min(h*.32f,7.f),selected?tint(accent()):white);
+        caption(node,nullptr,title,w,h,std::min(11.5f,h*.55f));
     }
     void label(std::string const& value,float x,float y,float s=11,ccColor3B c=white,float max=0){text(canvas,value,x,y,s,c,true,max,s>=13);}
     void heading(std::string const& value,float x,float y,float s=13,ccColor3B c=white,float max=0){text(canvas,value,x,y,s,c,true,max,true);}
@@ -335,9 +389,9 @@ class HyperPanel final:public CCLayer {
         asset(canvas,files[index],x,y,size,size,selected?white:ccColor3B{238,236,244},255,3);
     }
     void iconButton(char const* name,float x,float y,float w,float h,int id,bool selected=false,ccColor3B color=white,float hitPad=0){
-        if(!roundedAsset(canvas,buttonTexture(selected),x+w/2,y+h/2,w,h,8,selected?tint(accent()):ccColor3B{255,255,255},1))box(x,y,w,h,selected?violet:tile,5);
-        asset(canvas,name,x+w/2,y+h/2,std::min(w,h)*.68f,std::min(w,h)*.68f,color,255,3);
-        actions.push_back({CCRect(x-hitPad,y-hitPad,w+hitPad*2,h+hitPad*2),id});
+        auto node=control(x,y,w,h,id,hitPad);
+        roundedAsset(node,buttonTexture(selected),0,0,w,h,8,selected?tint(accent()):white);
+        asset(node,name,0,0,std::min(w,h)*.68f,std::min(w,h)*.68f,color,255,3);
     }
     void nav(float top){
         if(page!=3||classic||fieldIndex>=0||librarian||templateChoice>=0||sourceOpen){
@@ -386,10 +440,9 @@ class HyperPanel final:public CCLayer {
     std::string featureKey(int i){return std::string(hypermenu::nativeFeatures[i].id);}
     bool favourite(int i){return flag("fav-"+featureKey(i));}
     void switcher(float x,float y,int id,bool on){
-        asset(canvas,on?"hm-switch-on.png"_spr:"hm-switch-off.png"_spr,x+11.5f,y+6,23,12,on?tint(accent()):ccColor3B{255,255,255});
-        // Separate neutral knob stays white when the track is recoloured.
-        asset(canvas,"hm-dot.png"_spr,x+(on?16.8f:6.2f),y+6,9,9);
-        actions.push_back({CCRect(x-3,y-4,29,20),id});
+        auto node=control(x-3,y-4,29,20,id);
+        asset(node,on?"hm-switch-on.png"_spr:"hm-switch-off.png"_spr,0,0,23,12,on?tint(accent()):white);
+        asset(node,"hm-dot.png"_spr,on?5.3f:-5.3f,0,9,9);
     }
     void surface(float x,float y,float w,float h){
         if(!roundedAsset(canvas,"hm-panel.png"_spr,x+w/2,y+h/2,w,h,8,{255,255,255},0))
@@ -642,12 +695,7 @@ class HyperPanel final:public CCLayer {
         for(int i=0;i<3;++i){
             static const std::array<std::string,3> titles={"Design","Logic","Code"};
             static const std::array<char const*,3> modeIcons={"hm-design.png"_spr,"hm-logic.png"_spr,"hm-code.png"_spr};
-            const float xx=x+7+i*(bw+4),cx=xx+bw/2;
-            const bool selected=i==2;
-            roundedAsset(canvas,buttonTexture(selected),cx,bottom+17.5f,bw,18,8,selected?colour:white);
-            asset(canvas,modeIcons[i],cx-15,bottom+17.5f,11.5f,11.5f,white,255,3);
-            text(canvas,titles[i],cx-4,bottom+17.5f,8.3f,white,true,bw*.5f,true);
-            actions.push_back({CCRect(xx,bottom+7,bw,21),850+i});
+            command(modeIcons[i],titles[i],x+7+i*(bw+4),bottom+8.5f,bw,18,850+i,i==2,8.3f);
         }
     }
 #include "pages.inc"
@@ -855,6 +903,7 @@ class HyperPanel final:public CCLayer {
         rail.jump(rail.selected());
         railDots={};railCards={};railGesture=false;railDragging=false;interrupted=false;
         reduced=quietMotion();
+        heldControl=nullptr;heldId=-1;pressTargets.clear();
         actions.clear();editorInputs.clear();
         sliderKnob=nullptr;sliderPreview=nullptr;sliderDrag=false;stageNode=nullptr;previewRoot=nullptr;playhead=nullptr;placed.clear();dragging=-1;divider=0;
         if(codeInput)codeInput->unfocus();
@@ -886,7 +935,7 @@ class HyperPanel final:public CCLayer {
         canvas->setCascadeOpacityEnabled(true);
         canvas->setContentSize({fullWidth,height});canvas->setAnchorPoint({.5f,.5f});
         canvas->ignoreAnchorPointForPosition(false);
-        restScale=scale;canvas->setScale(scale);positionWindow();addChild(canvas,2);
+        restScale=std::min(std::min(s.width/fullWidth,s.height/height),scale*float(lab.menu.n("uiScale",1,.65,1.25)));canvas->setScale(restScale);positionWindow();addChild(canvas,2);
         if(!expanded){
             if(glow)emission(canvas,"hm-glow-panel.png"_spr,fullWidth/2,height/2,fullWidth+36,height+36,tint(accent()),155,-3);
             if(!roundedAsset(canvas,"hm-shell.png"_spr,fullWidth/2,height/2,fullWidth,height,16,white,-2)){
@@ -912,11 +961,21 @@ class HyperPanel final:public CCLayer {
             case 5:changes(height-3);break;
             default:settings(height-3);
         }
-        // One cascade per page, instead of creating a delayed action per label.
-        if(revealPage&&!reduced){
-            canvas->setOpacity(0);
-            canvas->runAction(CCEaseSineOut::create(CCFadeTo::create(.16f,255)));
+        // Keep the scrim and page opaque throughout navigation.
+        if(revealPage&&!reduced&&lab.menu.yes("animate",true)){
+            const auto dest=canvas->getPosition();
+            const auto style=lab.menu.get("slide","Left");
+            const auto off=std::min(14.f,fullWidth*.027f)*restScale;
+            const float duration=float(lab.menu.n("duration",230,80,650)/1000.);
+            if(style=="Scale"){
+                canvas->setScale(restScale*.968f);
+                canvas->runAction(CCEaseSineOut::create(CCScaleTo::create(duration,restScale)));
+            }else if(style!="Off"){
+                canvas->setPosition({dest.x+(style=="Left"?off:style=="Right"?-off:0),dest.y+(style=="Up"?-off:style=="Down"?off:0)});
+                canvas->runAction(CCEaseOut::create(CCMoveTo::create(duration,dest),2.6f));
+            }
         }
+        returnId=-1;
         revealPage=false;
     }
     void closeNow(){retain();stopAllActions();removeFromParent();autorelease();}
@@ -927,7 +986,7 @@ class HyperPanel final:public CCLayer {
         if(codeInput)codeInput->unfocus();
         if(searchInput)searchInput->unfocus();
         if(nameInput)nameInput->unfocus();
-        if(quietMotion()||!canvas){closeNow();return;}
+        if(quietMotion()||!lab.menu.yes("animate",true)||!canvas){closeNow();return;}
         canvas->stopAllActions();screenFrame->stopAllActions();
         screenFrame->runAction(CCFadeTo::create(.16f,0));
         canvas->runAction(CCSpawn::create(CCEaseSineIn::create(CCScaleTo::create(.16f,canvas->getScale()*.91f)),CCFadeTo::create(.16f,0),nullptr));
@@ -998,13 +1057,14 @@ class HyperPanel final:public CCLayer {
     bool init(CCPoint origin){
         launcher=origin;lab.load();lab.resolve(lab.owner);lab.fire("onMenuOpen");
         if(!CCLayer::init())return false;setID(PANEL_ID);setTouchEnabled(true);setKeypadEnabled(true);scheduleUpdate();
-        expanded=flag("fullscreen-dashboard",true);render();if(!reduced){
+        expanded=flag("fullscreen-dashboard",true);render();if(!reduced&&lab.menu.yes("animate",true)){
             const auto dest=canvas->getPosition();
             const auto start=CCPoint(dest.x+(launcher.x-dest.x)*.40f,dest.y+(launcher.y-dest.y)*.40f);
-            canvas->setPosition(start);canvas->setScale(restScale*.62f);canvas->setOpacity(0);screenFrame->setOpacity(0);
-            screenFrame->runAction(CCEaseSineOut::create(CCFadeIn::create(.42f)));
+            canvas->setPosition(start);canvas->setScale(restScale*(lab.menu.yes("scaleIn",true)?.62f:1.f));
+            if(lab.menu.yes("fadeIn",true)){canvas->setOpacity(0);screenFrame->setOpacity(0);}
+            screenFrame->runAction(CCEaseSineOut::create(CCFadeTo::create(.42f,255)));
             canvas->runAction(CCSpawn::create(
-                CCEaseSineOut::create(CCFadeIn::create(.36f)),
+                CCEaseSineOut::create(CCFadeTo::create(.36f,255)),
                 CCEaseExponentialOut::create(CCMoveTo::create(.55f,dest)),
                 CCEaseOut::create(CCScaleTo::create(.54f,restScale),3.f),nullptr));
         }
@@ -1028,8 +1088,9 @@ public:
         const auto p=canvas->convertToNodeSpace(touch->getLocation());
         for(auto const& bounds:editorInputs)if(bounds.containsPoint(p))return false;
         active=touch;start=p;pressed=std::chrono::steady_clock::now();
-        railDragging=false;interrupted=false;
+        railDragging=false;interrupted=false;returnId=-1;
         if(projectStart(p))return true;
+        pressControl(p);
         if(hit(p)==1184){sliderDrag=true;adjustSlider(p.x);return true;}
         windowGesture=!expanded&&hit(p)<0&&p.x>=0&&p.x<=fullWidth&&p.y>=height-31&&p.y<=height;
         windowMoved=false;
@@ -1049,6 +1110,7 @@ public:
     }
     void ccTouchMoved(CCTouch* touch,CCEvent*)override{
         if(active!=touch)return;
+        if(heldControl&&hit(canvas->convertToNodeSpace(touch->getLocation()))!=heldId)liftControl();
         if(dragging>=0||divider){moveProject(canvas->convertToNodeSpace(touch->getLocation()),false);return;}
         if(sliderDrag){adjustSlider(canvas->convertToNodeSpace(touch->getLocation()).x);return;}
         if(windowGesture){dragWindow(touch);return;}
@@ -1065,6 +1127,7 @@ public:
     void ccTouchEnded(CCTouch* touch,CCEvent*)override{
         if(active!=touch)return;
         ccTouchMoved(touch,nullptr);
+        liftControl(true);
         active=nullptr;
         if(dragging>=0||divider){moveProject(canvas->convertToNodeSpace(touch->getLocation()),true);return;}
         if(sliderDrag){sliderDrag=false;return;}
@@ -1087,12 +1150,12 @@ public:
         if(std::abs(dx)>12||std::abs(dy)>12)return;
         const int id=hit(start);
         if(id!=hit(end))return;
-        if(id>=0)invoke(id,elapsed>=.45f);
+        if(id>=0){invoke(id,elapsed>=.45f);returnId=-1;}
         else if(start.x<0||start.y<0||start.x>fullWidth||start.y>height)close();
     }
     void ccTouchCancelled(CCTouch* touch,CCEvent*)override{
         if(active!=touch)return;
-        active=nullptr;
+        active=nullptr;liftControl();
         if(windowGesture)finishWindowDrag();
         sliderDrag=false;
         if(dragging>=0||divider){dragging=-1;divider=0;render();return;}
@@ -1116,13 +1179,27 @@ void openHyper(CCPoint origin){
 }
 class HyperOrb final:public CCLayer{
     std::string context;
-    CCNode* art=nullptr;CCPoint center{},start{},original{};CCTouch* active=nullptr;bool moved=false;float radius=21;int lastAccent=-1;bool lastGlow=false;
+    CCNodeRGBA* art=nullptr;CCPoint center{},start{},original{};CCTouch* active=nullptr;bool moved=false;float radius=21;int lastAccent=-1;bool lastGlow=false;
     std::string key(std::string const& suffix){return "orb-"+context+"-"+suffix;}
     CCPoint bounded(CCPoint p){
         auto s=CCDirector::sharedDirector()->getWinSize();
         auto q=hypermenu::clampOrb({p.x,p.y},s.width,s.height,radius+3);return CCPoint(q.x,q.y);
     }
-    void place(CCPoint p){center=bounded(p);art->setPosition(convertToNodeSpace(center));}
+    void place(CCPoint p,bool follow=false){
+        center=bounded(p);auto local=convertToNodeSpace(center);
+        if(follow&&!quietMotion()&&lab.menu.yes("follow",true)){
+            // Each movement replaces the previous target, with no queued motion.
+            art->stopActionByTag(405);
+            auto move=CCEaseSineOut::create(CCMoveTo::create(.06f,local));move->setTag(405);art->runAction(move);
+        }else{art->stopActionByTag(405);art->setPosition(local);}
+    }
+    void hold(bool down){
+        art->stopActionByTag(406);
+        if(quietMotion()||!lab.menu.yes("pop",true)){art->setScale(1);return;}
+        auto scale=CCScaleTo::create(down?.21f:.17f,down?1.17f:1.f);
+        CCActionInterval* tween=down?static_cast<CCActionInterval*>(CCEaseBackOut::create(scale)):static_cast<CCActionInterval*>(CCEaseSineOut::create(scale));
+        tween->setTag(406);art->runAction(tween);
+    }
     void savePosition(){
         auto s=CCDirector::sharedDirector()->getWinSize();
         mod()->setSavedValue(key("x"),center.x/std::max(1.f,s.width));mod()->setSavedValue(key("y"),center.y/std::max(1.f,s.height));
@@ -1133,7 +1210,11 @@ class HyperOrb final:public CCLayer{
     void restyle(){
         lastAccent=mod()->getSavedValue<int>("accent-index",0);lastGlow=!flag("no-glow");
         art->removeAllChildrenWithCleanup(true);
-        radius=flag("orb-small")?14.f:21.f;
+        art->stopAllActions();art->setScale(1);
+        radius=(flag("orb-small")?14.f:21.f)*float(lab.menu.n("orbScale",1,.65,1.6));
+        art->setOpacity(GLubyte(255*lab.menu.n("orbAlpha",1,.2,1)));
+        auto show=lab.menu.get("orbShow","Everywhere");
+        art->setVisible(context=="main"||show=="Everywhere"||(show=="Main and pause"&&context=="pause"));
         auto c=tint(accent());
         asset(art,"hm-orb-halo.png"_spr,0,-3.5f,radius*3.9f,radius*3.9f,{0,0,0},213,-3);
         if(lastGlow)emission(art,"hm-orb-halo.png"_spr,0,0,radius*4.25f,radius*4.25f,c,146,-2);
@@ -1142,7 +1223,7 @@ class HyperOrb final:public CCLayer{
     }
     bool init(std::string const& ctx){
         if(!CCLayer::init())return false;context=ctx;setID(ORB_ID);setTouchEnabled(true);
-        art=CCNode::create();addChild(art);restyle();
+        lab.load();art=CCNodeRGBA::create();art->setCascadeOpacityEnabled(true);addChild(art);restyle();
         if(context=="editor"){editorAt=nowSeconds();nextBackup=editorAt+120;scheduleUpdate();}
         return true;
     }
@@ -1161,28 +1242,28 @@ public:
         if(lastAccent<0){restyle();restore();}
         CCLayer::visit();
     }
-    void onEnter()override{CCLayer::onEnter();restore();}
-    void onExit()override{if(active&&moved)savePosition();active=nullptr;CCLayer::onExit();}
+    void onEnter()override{CCLayer::onEnter();restyle();restore();}
+    void onExit()override{if(active&&moved)savePosition();active=nullptr;art->stopAllActions();art->setScale(1);CCLayer::onExit();}
     void registerWithTouchDispatcher()override{CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this,-1000,true);}
     bool ccTouchBegan(CCTouch* t,CCEvent*)override{
-        auto scene=CCDirector::sharedDirector()->getRunningScene();if(active||(scene&&scene->getChildByID(PANEL_ID))||!isVisible())return false;
+        auto scene=CCDirector::sharedDirector()->getRunningScene();if(active||(scene&&scene->getChildByID(PANEL_ID))||!isVisible()||!art->isVisible())return false;
         auto p=t->getLocation();if(std::hypot(p.x-center.x,p.y-center.y)>radius+5)return false;
-        active=t;start=p;original=center;moved=false;return true;
+        active=t;start=p;original=center;moved=false;hold(true);return true;
     }
     void ccTouchMoved(CCTouch* t,CCEvent*)override{
         if(active!=t)return;auto p=t->getLocation();float dx=p.x-start.x,dy=p.y-start.y;
         if(std::hypot(dx,dy)>4)moved=true;
-        if(moved&&!flag("orb-lock"))place({original.x+dx,original.y+dy});
+        if(moved&&!flag("orb-lock"))place({original.x+dx,original.y+dy},true);
     }
     void ccTouchEnded(CCTouch* t,CCEvent*)override{
-        if(active!=t)return;ccTouchMoved(t,nullptr);active=nullptr;
+        if(active!=t)return;ccTouchMoved(t,nullptr);active=nullptr;hold(false);
         if(moved&&!flag("orb-lock")){
             auto s=CCDirector::sharedDirector()->getWinSize();
             auto q=hypermenu::finishOrb({center.x,center.y},s.width,s.height,radius+3,flag("orb-snap"));
-            place(CCPoint(q.x,q.y));savePosition();
+            place(CCPoint(q.x,q.y),true);savePosition();
         }else if(!moved)openHyper(center);
     }
-    void ccTouchCancelled(CCTouch* t,CCEvent*)override{if(active==t){if(moved&&!flag("orb-lock"))savePosition();active=nullptr;}}
+    void ccTouchCancelled(CCTouch* t,CCEvent*)override{if(active==t){if(moved&&!flag("orb-lock"))savePosition();active=nullptr;hold(false);}}
 };
 void addOrb(CCNode* layer,std::string const& context){
     if(!layer||layer->getChildByID(ORB_ID))return;
