@@ -51,6 +51,35 @@
     CHECK(steps.take(1./120,60)==0&&steps.take(1./120,60)==1);
     CHECK(steps.take(.5,480)==32&&steps.take(-1,60)==0);
     for(auto const* sheet:{&hx::menuOptions,&hx::shortcuts})for(auto const& f:*sheet)CHECK(!f.checked(f.initial).empty());
+    // A tab must expose every saved setting once without changing its key.
+    for(bool menu:{false,true}){
+        std::map<std::string,int> seen;
+        auto all=menu?hx::menuOptions:hx::options(hx::Noclip);
+        for(int tab=0;tab<(menu?4:3);++tab){
+            auto fields=menu?hx::menuFields(tab):hx::noclipFields(tab);
+            CHECK(!fields.empty()&&fields.size()<=size_t(menu&&tab==1?7:6));
+            for(auto& f:fields)++seen[f.key];
+        }
+        CHECK(seen.size()==all.size());
+        for(auto& f:all)CHECK(seen[f.key]==1);
+    }
+    for(auto t:{hx::Noclip,hx::JumpAssist,hx::RepeatInput}){
+        hx::Config dual;
+        dual.toggle(t);
+        auto& opt=dual.opt[t];
+        opt.set("p1",0);opt.set("p2",1);opt.put("mode","Ship");
+        dual.resolve(true,"Cube",false);
+        CHECK(!dual.active[t]&&dual.block[t]==hx::Block::Dual);
+        dual.resolve(true,"Cube",false,"Ship");
+        CHECK(dual.active[t]&&dual.assisted&&dual.protect);
+        opt.set("p1",1);
+        dual.resolve(true,"Cube",true,"Ship");
+        if(t==hx::Noclip)CHECK(!dual.canClip(false,true,0,100)&&dual.canClip(true,true,0,100));
+        dual.resolve(true,"Ship",true,"Cube");
+        if(t==hx::Noclip)CHECK(dual.canClip(false,true,0,100)&&!dual.canClip(true,true,0,100));
+        dual.resolve(true,"Cube",true,"Cube");
+        CHECK(dual.block[t]==hx::Block::Mode&&!dual.assisted);
+    }
     hx::Config cfg;
     for(int i=0;i<hx::Tools;++i){
         CHECK(!hx::specs[i].title.empty());
@@ -89,6 +118,9 @@
     }
     hx::ClickCycle cycle;int presses=0,releases=0;
     auto countEdges=[&](bool down){if(down)++presses;else ++releases;};
+    cycle.tick(true,0,10,.5,countEdges);
+    cycle.tick(true,std::numeric_limits<double>::quiet_NaN(),10,.5,countEdges);
+    CHECK(presses==0&&releases==0);
     for(int frame=0;frame<119;++frame)cycle.tick(true,1./120,10,.5,countEdges);
     CHECK(presses==10&&releases==10);
     cycle.tick(true,1./120,10,.5,countEdges);cycle.tick(false,0,10,.5,countEdges);CHECK(presses==11&&releases==11);

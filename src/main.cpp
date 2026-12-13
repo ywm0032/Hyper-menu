@@ -107,6 +107,7 @@ void rect(CCDrawNode* d,float x,float y,float w,float h,float radius,ccColor4F f
     d->drawPolygon(p.data(),static_cast<unsigned>(p.size()),fill,border.a>0?.23f:0.f,border);
 }
 int overrideAccent=-1,appearanceRevision=0;
+float noticeDuration=2.5f;
 std::string menuLanguage;
 #include "language.inc"
 ccColor4F accent(){
@@ -240,7 +241,7 @@ void refreshHUD(PlayLayer* layer){
 }
 constexpr char SAFE_ID[]="ywm0032.hyper-menu/safe-attempt";
 hypermenu::Safety safetySettings(){
-    hypermenu::Safety state{flag("safe-mode"),flag("auto-safe")};
+    hypermenu::Safety state{flag("safe-mode"),flag("auto-safe",true)};
     for(std::size_t i=0;i<hypermenu::nativeFeatures.size();++i){
         const auto key=std::string(hypermenu::nativeFeatures[i].id);
         if(flag(key))state.enabled|=1u<<i;
@@ -248,24 +249,28 @@ hypermenu::Safety safetySettings(){
     }
     return state;
 }
-bool markedAttempt(PlayLayer* layer){return layer&&layer->getChildByID(SAFE_ID);}
+bool markedAttempt(PlayLayer* layer);
 #include "notices.inc"
 #include "session.inc"
+bool markedAttempt(PlayLayer* layer){
+    return layer&&layer==lab.owner&&lab.attempt.local;
+}
 void updateProtection(PlayLayer* layer,bool restart=false,bool force=false){
-    if(!layer)return;
+    if(!layer||lab.owner!=layer)return;
+    lab.attempt.refresh(safetySettings(),lab.cfg.protect,force||lab.cfg.assisted,restart);
     auto marker=layer->getChildByID(SAFE_ID);
-    const bool protect=force||(lab.owner==layer&&lab.cfg.protect)||safetySettings().protectedRun(marker!=nullptr,restart);
-    if(!protect){
-        if(marker)marker->removeFromParent();
-        return;
-    }
-    if(marker)return;
-    // The marker belongs to this play layer, never a different level or session.
-    auto node=CCNode::create();node->setID(SAFE_ID);layer->addChild(node,101);
+    bool safe=lab.attempt.safe;
+    constexpr int badgeTag=0x48590000;
+    int tag=badgeTag+(safe?1:2);
+    if(marker&&lab.attempt.local&&marker->getTag()==tag)return;
+    if(marker)marker->removeFromParent();
+    if(!lab.attempt.local)return;
+    auto node=CCNode::create();node->setID(SAFE_ID);node->setTag(tag);layer->addChild(node,101);
     const auto s=CCDirector::sharedDirector()->getWinSize();
+    auto tone=safe?ccColor3B{149,241,189}:ccColor3B{255,204,130};
     roundedAsset(node,"hm-panel.png"_spr,s.width-49,s.height-13,75,14,5,white,0);
-    asset(node,"hm-shield.png"_spr,s.width-78,s.height-13,9,9,{135,230,178});
-    text(node,"SAFE MODE",s.width-70,s.height-13,8,{161,244,201},true,53,true);
+    asset(node,safe?"hm-shield.png"_spr:"hm-info.png"_spr,s.width-78,s.height-13,9,9,tone);
+    text(node,safe?"SAFE MODE":"LOCAL ONLY",s.width-70,s.height-13,8,tone,true,53,true);
 }
 // Let GD follow its test-run path only while it handles a protected result.
 // Do not carry a synthetic test flag into the next attempt or alter practice mode.
@@ -734,7 +739,9 @@ class HyperPanel final:public CCLayer {
 #include "fields.inc"
 #include "editor_tools.inc"
 #include "theme.inc"
+#include "customise.inc"
 #include "decks.inc"
+#include "safety.inc"
 #include "toolbox.inc"
 #include "formatting.inc"
     void changeProgram(int id){
@@ -965,7 +972,6 @@ class HyperPanel final:public CCLayer {
         canvas->ignoreAnchorPointForPosition(false);
         restScale=std::min(std::min(s.width/fullWidth,s.height/height),scale*float(lab.menu.n("uiScale",1,.65,1.25)));canvas->setScale(restScale);positionWindow();addChild(canvas,2);
         if(!expanded){
-            if(glow)emission(canvas,"hm-glow-panel.png"_spr,fullWidth/2,height/2,fullWidth+36,height+36,tint(accent()),155,-3);
             if(!roundedAsset(canvas,"hm-shell.png"_spr,fullWidth/2,height/2,fullWidth,height,16,white,-2)){
                 auto back=CCDrawNode::create();canvas->addChild(back,-2);
                 rect(back,0,0,fullWidth,height,16,panel,line);
@@ -978,7 +984,7 @@ class HyperPanel final:public CCLayer {
         else switch(page){
             case 0:home();break;
             case 1:
-                if(group==9&&tool<0&&!starsOnly)preferencesGrid(false);
+                if(group==9&&tool<0&&!starsOnly)shortcutsPage();
                 else if(group==7&&tool<0&&!starsOnly&&!searching){
                     tools(height-3);
                     plainIcon("hm-back.png"_spr,34,197,13,1120,23);
@@ -988,8 +994,9 @@ class HyperPanel final:public CCLayer {
             case 3:formatScreen();break;
             case 4:studioPage(height-3);break;
             case 5:changes(height-3);break;
-            default:if(extended)preferencesGrid(true);else settings(height-3);
+            default:settings(height-3);
         }
+        if(safetyPrompt.open())safetyDialog();
         // Keep the scrim and page opaque throughout navigation.
         if(revealPage&&!reduced&&lab.menu.yes("animate",true)){
             const auto dest=canvas->getPosition();
@@ -1022,6 +1029,11 @@ class HyperPanel final:public CCLayer {
         runAction(CCSequence::create(CCDelayTime::create(.17f),CCCallFunc::create(this,callfunc_selector(HyperPanel::closeNow)),nullptr));
     }
     void invoke(int id,bool held){
+        if(safetyPrompt.open()){
+            auto choice=safetyPrompt.finish(id==635);
+            setSafety(choice,false);render();return;
+        }
+        if(id==630||id==631){askSafety(id);return;}
         if(id==191){close();return;}
         if(id==712){findNext();return;}
         if(id==1660){
@@ -1034,11 +1046,15 @@ class HyperPanel final:public CCLayer {
         }
         if(page==3&&id>=1500&&id<=1659){if(formatAction(id))render();return;}
         if(id>=1180&&id<1300){if(fieldAction(id))render();return;}
+        if(id>=1760&&id<=1764){settingsTab=id-1760;revealPage=true;render();return;}
+        if(id==1765){resetSettingsTab();render();return;}
+        if(id==1766){toast("Notification preview");return;}
+        if(id==1767){page=1;group=9;starsOnly=false;searching=false;tool=-1;gadgetPage=0;revealPage=true;render();return;}
         if(id==1706){pickAvatar(true);return;}
         if(id>=1750&&id<1760){shortcutCommand(id);return;}
         if(id>=1700&&id<1800){deckAction(id,held);render();return;}
         if((id>=1100&&id<1500)||(id>=2000&&id<2400)){if(toolAction(id,held))render();return;}
-        if(id>=100&&id<=106){extended=false;searching=false;speedTab=0;fieldIndex=-1;tool=-1;propertyPage=0;group=0;starsOnly=false;toolPage=0;editSource=0;sourceOpen=false;classic=false;librarian=false;templateChoice=-1;previewOnly=false;drawer=false;fold=false;}
+        if(id>=100&&id<=106){settingsTab=0;searching=false;speedTab=0;fieldIndex=-1;tool=-1;propertyPage=0;group=0;starsOnly=false;toolPage=0;editSource=0;sourceOpen=false;classic=false;librarian=false;templateChoice=-1;previewOnly=false;drawer=false;fold=false;}
         if(id==170||id==171){
             rail.step(id==170?-1:1,reduced);layoutRail();return;
         }
@@ -1064,10 +1080,8 @@ class HyperPanel final:public CCLayer {
         else if(id>=300&&id<304){if(held){detail=id-300;revealPage=true;}else applyFeature(id-300);}
         else if(id>=400&&id<404)toggle("fav-"+featureKey(id-400));
         else if(id==600||id==601){mod()->setSavedValue("native-label-format",std::string(id==600?"Retries: {resets}":"Session resets: {resets}"));refreshHUD(PlayLayer::get());}
-        else if(id==630||id==631||(id>=640&&id<644)){
-            if(id==630)toggle("safe-mode");
-            else if(id==631)toggle("auto-safe");
-            else toggle("protect-"+featureKey(id-640));
+        else if(id>=640&&id<644){
+            toggle("protect-"+featureKey(id-640));
             lab.resolve(lab.owner);updateProtection(PlayLayer::get());
         }
         else if(id==610)toggle("orb-lock");
@@ -1077,18 +1091,24 @@ class HyperPanel final:public CCLayer {
         else if(id==621){pickingAvatar=false;++pickerSerial;setAvatar("",0);profileNotice="Profile reset";}
         else if(id==613)toggle("no-glow");
         else if(id==614)toggle("orb-snap");
-        else if(id==615){for(auto ctx:{"main","pause","editor","browse"}){mod()->setSavedValue(std::string("orb-")+ctx+"-x",.94f);mod()->setSavedValue(std::string("orb-")+ctx+"-y",.72f);}}
+        else if(id==615){
+            for(auto ctx:{"main","pause","editor","browse"}){
+                mod()->setSavedValue(std::string("orb-")+ctx+"-x",.94f);
+                mod()->setSavedValue(std::string("orb-")+ctx+"-y",.72f);
+            }
+            toast("H position reset");
+        }
         else if(id>=840&&id<844){lab.menu.set("accentOn",0);lab.preferences(true);mod()->setSavedValue("accent-index",id-840);}
         else if(id>=850&&id<853){page=4;detail=-1;studio=id-850;pane=StudioPane::Editor;studioNotice.clear();}
         else if(page==4&&((id>=700&&id<=768)||(id>=900&&id<908)||(id>=920&&id<928)))studioAction(id);
         if(id>=300&&id<304&&!held)toast(std::string(hypermenu::nativeFeatures[id-300].name)+(flag(featureKey(id-300))?" enabled":" disabled"),flag(featureKey(id-300))?Notice::Success:Notice::Info);
-        if(id==630||id==631)toast(markedAttempt(PlayLayer::get())||safetySettings().requested()?"Progress protected":"Safe Mode settings updated",Notice::Info);
         if(page==4&&!studioNotice.empty()&&id>=710&&id<=744)toast(studioNotice,showProblems?Notice::Error:deleteSlot>=0?Notice::Warning:Notice::Info);
         render();
     }
     bool init(CCPoint origin){
+        if(!CCLayer::init())return false;
         launcher=origin;lab.load();lab.menuOpen=true;lab.resolve(lab.owner);lab.fire("onMenuOpen");
-        if(!CCLayer::init())return false;setID(PANEL_ID);setTouchEnabled(true);setKeypadEnabled(true);scheduleUpdate();
+        setID(PANEL_ID);setTouchEnabled(true);setKeypadEnabled(true);scheduleUpdate();
         expanded=flag("fullscreen-dashboard",true);captureBackground();render();if(!reduced&&lab.menu.yes("animate",true)){
             const auto dest=canvas->getPosition();
             const auto start=CCPoint(dest.x+(launcher.x-dest.x)*.40f,dest.y+(launcher.y-dest.y)*.40f);
@@ -1122,6 +1142,7 @@ public:
         for(auto const& bounds:editorInputs)if(bounds.containsPoint(p))return false;
         active=touch;start=p;pressed=std::chrono::steady_clock::now();
         railDragging=false;interrupted=false;returnId=-1;
+        if(safetyPrompt.open()){railGesture=false;pressControl(p);return true;}
         if(projectStart(p))return true;
         pressControl(p);
         if(hit(p)==1184){sliderDrag=true;adjustSlider(p.x);return true;}
@@ -1180,9 +1201,14 @@ public:
            start.x>paneLeft+paneWidth&&std::abs(dx)>26&&std::abs(dx)>std::abs(dy)*1.5f){
             tab=(tab+(dx<0?1:3))%4;propertyPage=0;revealPage=true;render();return;
         }
+        if(!safetyPrompt.open()&&fieldIndex<0&&start.y<184&&std::abs(dx)>36&&std::abs(dx)>1.6f*std::abs(dy)){
+            if(page==6){settingsTab=(settingsTab+(dx<0?1:4))%5;revealPage=true;render();return;}
+            if(page==1&&tool==hx::Noclip){propertyPage=(propertyPage+(dx<0?1:2))%3;revealPage=true;render();return;}
+        }
         if(std::abs(dx)>12||std::abs(dy)>12)return;
         const int id=hit(start);
         if(id!=hit(end))return;
+        if(safetyPrompt.open()){invoke(id,false);returnId=-1;return;}
         if(id>=0){invoke(id,elapsed>=.45f);returnId=-1;}
         else if(start.x<0||start.y<0||start.x>fullWidth||start.y>height)close();
     }
@@ -1197,9 +1223,10 @@ public:
     }
     void keyBackClicked()override{
         if(closing)return;
+        if(safetyPrompt.open()){safetyPrompt.finish(false);render();return;}
         if(fieldIndex>=0){fieldIndex=-1;render();return;}
         if(page==1&&tool>=0){tool=-1;render();return;}
-        if((page==6&&extended)||(page==1&&(searching||group==9))){extended=searching=false;group=0;render();return;}
+        if(page==1&&(searching||group==9)){searching=false;group=0;render();return;}
         if(page==3&&(sourceOpen||classic||librarian||templateChoice>=0||drawer||previewOnly)){
             sourceOpen=false;classic=false;librarian=false;templateChoice=-1;drawer=false;previewOnly=false;render();return;
         }
@@ -1213,7 +1240,7 @@ void openHyper(CCPoint origin){
 }
 class HyperOrb final:public CCLayer{
     std::string context;
-    CCNodeRGBA* art=nullptr;CCPoint center{},start{},original{};CCTouch* active=nullptr;bool moved=false;float radius=21;int lastAccent=-1;bool lastGlow=false;
+    CCNodeRGBA* art=nullptr;CCPoint center{},start{},original{};CCTouch* active=nullptr;bool moved=false;float radius=21;int lastAccent=-1;
     std::string key(std::string const& suffix){return "orb-"+context+"-"+suffix;}
     CCPoint bounded(CCPoint p){
         auto s=CCDirector::sharedDirector()->getWinSize();
@@ -1242,16 +1269,14 @@ class HyperOrb final:public CCLayer{
         auto s=CCDirector::sharedDirector()->getWinSize();place({mod()->getSavedValue<float>(key("x"),.94f)*s.width,mod()->getSavedValue<float>(key("y"),.72f)*s.height});
     }
     void restyle(){
-        lastAccent=mod()->getSavedValue<int>("accent-index",0);lastGlow=!flag("no-glow");
+        lastAccent=mod()->getSavedValue<int>("accent-index",0);
         art->removeAllChildrenWithCleanup(true);
         art->stopAllActions();art->setScale(1);
         radius=(flag("orb-small")?14.f:21.f)*float(lab.menu.n("orbScale",1,.65,1.6));
         art->setOpacity(GLubyte(255*lab.menu.n("orbAlpha",1,.2,1)));
         auto show=lab.menu.get("orbShow","Everywhere");
         art->setVisible(context=="main"||show=="Everywhere"||(show=="Main and pause"&&context=="pause"));
-        auto c=tint(accent());
-        asset(art,"hm-orb-halo.png"_spr,0,-3.5f,radius*3.9f,radius*3.9f,{0,0,0},213,-3);
-        if(lastGlow)emission(art,"hm-orb-halo.png"_spr,0,0,radius*4.25f,radius*4.25f,c,146,-2);
+        asset(art,"hm-orb-halo.png"_spr,0,-2.5f,radius*3.05f,radius*3.05f,{0,0,0},146,-3);
         asset(art,"hm-dot.png"_spr,0,0,radius*2,radius*2,{16,10,26},248,0);
         brand(art,0,0,radius*.061f);
     }

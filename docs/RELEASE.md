@@ -33,3 +33,11 @@ Run on Windows and Android64 with a disposable local level. Keep the development
 4. Hold and cancel H, tiles, gears, controls and floating shortcuts. Check text alignment and transitions in compact and full screen. Repeat at different aspect ratios with Reduced Motion enabled.
 5. Try 0.5× between 20% and 40%, test the key release during a pause, verify music recovery and load a saved speed slot. Compare Frame Stepper and fixed updates separately. Check that switching off the last conflicting clock tool restores the suspended one.
 6. Verify Hide Pause Menu can be undone, touch markers leave gameplay input intact, and editor trail previews clear after playtest. Check PNG themes, blur, font fallback and launch shortcuts on each platform.
+
+### Attempt state and customisation
+
+- Test a normal hazard at the start of a disposable level with Noclip enabled before loading. Repeat after pause, restart, changing levels and refreshing HUD labels. Check for one overlay and one contact per incident.
+- In a Cube and Ship dual section, select Ship and verify each player separately. Try Player 2 alone before and after the dual portal. Check Auto Clicker in practice with and without fixed updates.
+- Open each safety warning from Safety and Utilities. Verify Keep on, Back and tapping outside cancel. Confirm both off, restart cleanly, then enable an assist. Expect Local only through the rest of the attempt. Verify no progress or rewards are credited.
+- Try Reset assists during a custom respawn wait. Verify a single restart and normal controls. Check the music volume and pitch after mode switches, practice exit and quit.
+- Test all five Settings tabs, swiping, per-tab defaults, avatar selection and preview controls. Confirm fullscreen glow is optional and absent in compact mode and around H. Test short and long notices with straight ends throughout the countdown.

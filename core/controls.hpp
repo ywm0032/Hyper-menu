@@ -52,6 +52,7 @@ struct ClickCycle {
             if(held)send(false);
             held=false;untilEdge=0;return;
         }
+        if(!std::isfinite(dt)||dt<=0)return;
         const double period=1./std::clamp(cps,1.,30.);
         const double fraction=std::clamp(duty,.1,.9);
         untilEdge-=std::clamp(dt,0.,.1);
@@ -84,8 +85,31 @@ inline const Fields menuOptions={
     tintField("upper","Top colour","#311044"),tintField("lower","Bottom colour","#080510"),
     flagField("accentOn","Custom accent"),tintField("accent","Accent","#9419EA"),
     {"language","Menu language","English","English|Español|简体中文"},
-    flagField("blur","Blur game behind menu")
+    flagField("blur","Blur background"),{"notice","Notice time (s)",2.5,1,6,.25}
 };
+inline Fields fieldsFor(Fields const& source,View ordered){
+    Fields result;
+    for(auto const& key:split(ordered)){
+        auto it=std::find_if(source.begin(),source.end(),[&](auto& f){return f.key==key;});
+        if(it!=source.end())result.push_back(*it);
+    }
+    return result;
+}
+inline Fields menuFields(int tab){
+    static constexpr std::array<View,4> keys={
+        "theme|dim|accentOn|accent|upper|lower",
+        "animate|pop|fadeIn|scaleIn|slide|duration|snow",
+        "orbShow|orbScale|orbAlpha|follow",
+        "key|language|uiScale|notice|suspend|blur"
+    };
+    return tab>=0&&tab<int(keys.size())?fieldsFor(menuOptions,keys[tab]):Fields{};
+}
+inline Fields noclipFields(int tab){
+    static constexpr std::array<View,3> groups={
+        "p1|p2|practice|mode|counter|accuracy","tint|color|opacity|duration|fade","limit|minimum|auto"
+    };
+    return fieldsFor(options(Noclip),groups[std::clamp(tab,0,2)]);
+}
 inline const Fields shortcuts={
     flagField("float","Floating shortcuts"),{"size","Scale",1,.65,1.65,.05},
     {"x","Horizontal %",3,0,100,1},{"y","Vertical %",50,0,100,1},

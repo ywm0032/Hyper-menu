@@ -1,8 +1,21 @@
 // Deferred and normal level setup share the same attachment path. Re-entering
 // the same scene must never add a second touch delegate or reset its attempt.
-void attachSession(PlayLayer* game){
+void prepareSession(PlayLayer* game){
     if(!game||game==lab.owner||!game->m_player1)return;
     lab.open(game);lab.restart(game);updateProtection(game,true);
+}
+void detachSession(PlayLayer* game){
+    if(!game||game!=lab.owner)return;
+    releaseSpeed();lab.shortcutAction=-1;lab.finish();lab.remember();
+    musicSettings(nullptr);lab.nearby.clear();lab.owner=nullptr;lab.attached=false;
+    lab.attempt={};lab.resolve(nullptr);frameLimit(false);
+}
+void attachSession(PlayLayer* game){
+    if(!game||!game->m_player1)return;
+    prepareSession(game);
+    if(lab.attached)return;
+    lab.attached=true;
+    lab.resolve(game);updateProtection(game);
     if(enabled(hx::AutoPractice)&&!game->m_isPracticeMode)game->togglePracticeMode(true);
     frameLimit(true);refreshHUD(game);
     if(!game->getChildByID("ywm0032.hyper-menu/overlay")){
@@ -11,13 +24,22 @@ void attachSession(PlayLayer* game){
 }
 class $modify(HyperPlay,PlayLayer){
     void setupHasCompleted(){
+        // Bind the saved profile as soon as the player exists. Mount UI only
+        // after GD has finished constructing the level and touch controls.
+        prepareSession(this);
         PlayLayer::setupHasCompleted();attachSession(this);
     }
     void resetLevel(){
-        if(lab.owner==this)lab.finish();
+        if(lab.owner==this){
+            sendClicks(this,0,false);
+            if(lab.attached)lab.finish();
+        }
         PlayLayer::resetLevel();
-        if(lab.owner==this)lab.restart(this);
-        updateProtection(this,true);
+        if(lab.owner==this){
+            if(lab.attached)lab.restart(this);
+            else lab.resolve(this);
+            updateProtection(this,true);
+        }
         const int n=retries();
         if(n<std::numeric_limits<int>::max())mod()->setSavedValue("observed-retries",n+1);
         if(!flag("studio-hud")||hypermenu::studio::parse(mod()->getSavedValue<std::string>("studio-active-source","")).onReset||
@@ -62,17 +84,29 @@ class $modify(HyperPlay,PlayLayer){
     }
     void resume(){
         PlayLayer::resume();
-        if(lab.owner==this){lab.resolve(this);updateProtection(this);lab.lastClock=0;lab.fire("onResume");lab.dirty=true;}
+        attachSession(this);
+        if(lab.owner==this){
+            lab.resolve(this);updateProtection(this);lab.lastClock=0;lab.musicSync=true;
+            lab.fire("onResume");lab.dirty=true;
+        }
     }
     void onQuit(){
-        if(lab.owner==this){
-            releaseSpeed();lab.shortcutAction=-1;lab.finish();lab.remember();
-            musicSettings(nullptr);lab.nearby.clear();lab.owner=nullptr;lab.resolve(nullptr);frameLimit(false);
-        }
+        // Keep record guards active while the game processes the quit.
+        retain();
         PlayLayer::onQuit();
+        detachSession(this);release();
+    }
+    void onExit(){
+        detachSession(this);PlayLayer::onExit();
     }
     void destroyPlayer(PlayerObject* player,GameObject* object){
-        if(lab.owner!=this||!player||player->m_isDead||object==m_anticheatSpike||!object||m_hasCompletedLevel){
+        // GD owns system callbacks. They are not playable contacts or HUD events.
+        if(!object||object==m_anticheatSpike){
+            PlayLayer::destroyPlayer(player,object);return;
+        }
+        if(!lab.owner&&m_player1&&PlayLayer::get()==this)prepareSession(this);
+        if(lab.owner!=this||!player||player->m_isDead||m_hasCompletedLevel||
+           (player!=m_player1&&player!=m_player2)){
             TestResultScope scope(this);PlayLayer::destroyPlayer(player,object);return;
         }
         syncMode(this);
@@ -98,7 +132,8 @@ class $modify(HyperPlay,PlayLayer){
             if(enabled(hx::Restart))lab.restartAt=lab.deadAt+lab.opt(hx::Restart).n("delay")/1000;
             if(enabled(hx::PauseDeath))lab.restartAt=lab.deadAt+lab.opt(hx::PauseDeath).n("delay",2);
             if(enabled(hx::StopTriggers)&&lab.restartAt<0)lab.restartAt=lab.deadAt+lab.opt(hx::StopTriggers).n("delay",1000)/1000;
-            lab.stopping=enabled(hx::StopTriggers)||enabled(hx::PauseDeath)||enabled(hx::Respawn);
+            lab.stopping=enabled(hx::StopTriggers)||enabled(hx::PauseDeath)||enabled(hx::Respawn)||
+                (enabled(hx::AutoRestart)&&(lab.restartAt>=0||lab.opt(hx::AutoRestart).yes("collision")));
         }
         bool mute=enabled(hx::NoDeath)&&lab.opt(hx::NoDeath).yes("sound");
         auto audio=FMODAudioEngine::get();float old=mute&&audio?audio->getEffectsVolume():0;
@@ -186,7 +221,8 @@ class $modify(HyperClock,GJBaseGameLayer){
                 if(!lab.injecting)lab.clicks[p1?0:1].manual(down);
                 auto p=p1?m_player1:m_player2;
                 if(down&&p&&!p->m_isDead&&gameMode(p)==0&&m_isPracticeMode&&markedAttempt(lab.owner)&&
-                   enabled(hx::JumpAssist)&&lab.opt(hx::JumpAssist).yes(p1?"p1":"p2",true))p->m_isOnGround=true;
+                   enabled(hx::JumpAssist)&&lab.opt(hx::JumpAssist).yes(p1?"p1":"p2",true)&&
+                   hx::Config::modeMatches(lab.opt(hx::JumpAssist),modeNames[gameMode(p)]))p->m_isOnGround=true;
             }
             auto& s=lab.stats;
             s.current.press(down,button-1+(p1?0:3),!enabled(hx::Step)||lab.opt(hx::Step).yes("record",true));
@@ -196,9 +232,10 @@ class $modify(HyperClock,GJBaseGameLayer){
         GJBaseGameLayer::handleButton(down,button,p1);
     }
     void update(float dt){
-        if(!lab.owner&&m_player1&&PlayLayer::get()==static_cast<GJBaseGameLayer*>(this))attachSession(PlayLayer::get());
+        if(!lab.attached&&m_player1&&PlayLayer::get()==static_cast<GJBaseGameLayer*>(this))attachSession(PlayLayer::get());
         auto l=lab.owner;
         if(!l||l!=static_cast<GJBaseGameLayer*>(this)||!l->m_player1||l->m_isPaused){GJBaseGameLayer::update(dt);return;}
+        syncMode(l);
         const double now=nowSeconds();
         if(lab.shortcutAction>=0&&!lab.restartFull&&!l->m_hasCompletedLevel){
             auto action=Quick(lab.shortcutAction);lab.shortcutAction=-1;
@@ -232,27 +269,35 @@ class $modify(HyperClock,GJBaseGameLayer){
             auto& opt=lab.opt(hx::Speed);double t=opt.n("smooth");
             lab.speed=hx::advanceSpeed(lab.speed,hx::speedTarget(opt,lab.previousProgress),actual,t);
         }else lab.speed=1;
-        if(enabled(hx::Speed)||enabled(hx::Pitch)||lab.lastPitch!=1||lab.musicSync||lab.originalMusic>=0)musicSettings(l);
+        if(enabled(hx::Speed)||enabled(hx::Pitch)||lab.lastPitch!=1||lab.musicSync)musicSettings(l);
         if(enabled(hx::Step)&&lab.frameSteps>0){--lab.frameSteps;dt=1.f/240;}
         else dt=float(dt*lab.speed);
         if(lab.platformOverride||enabled(hx::Platformer))platformControls(l);
-        if(enabled(hx::RepeatInput)||lab.clicks[0].held||lab.clicks[1].held)sendClicks(l,dt,!lab.previewFinish&&!l->m_hasCompletedLevel);
+        auto advance=[&](float step){
+            // Input and physics must consume the same amount of simulation time.
+            if(enabled(hx::RepeatInput)||lab.clicks[0].held||lab.clicks[1].held)
+                sendClicks(l,step,!lab.previewFinish&&!l->m_hasCompletedLevel);
+            GJBaseGameLayer::update(step);
+        };
         int before=m_tickIndex;
+        auto runAtStart=lab.stats.attempts;
         if(enabled(hx::ClockRate)&&!enabled(hx::Step)&&!l->m_player1->m_isDead){
             auto rate=lab.opt(hx::ClockRate).n("rate",240,30,480);
             auto count=lab.clock.take(dt,rate);int done=0;auto attempt=lab.stats.attempts;
             while(done<count){
-                GJBaseGameLayer::update(float(1./rate));++done;
+                if(done)syncMode(l);
+                advance(float(1./rate));++done;
                 if(lab.owner!=l||lab.stats.attempts!=attempt)return;
                 if(l->m_isPaused||!l->m_player1||l->m_player1->m_isDead||l->m_hasCompletedLevel||lab.restartFull)break;
             }
             dt=float(done/rate);
-        }else GJBaseGameLayer::update(dt);
-        if(lab.owner!=l)return;
+        }else advance(dt);
+        if(lab.owner!=l||lab.stats.attempts!=runAtStart)return;
         lab.updateCost=(nowSeconds()-now)*1000;
         lab.ticks+=std::max(0,m_tickIndex-before);lab.tickTime+=actual;
         if(lab.tickTime>=1){lab.tps=int(lab.ticks/lab.tickTime);lab.tickTime=0;lab.ticks=0;}
-        afterPhysics(l,dt,now);
+        if(dt>0)afterPhysics(l,dt,now);
+        else readout(l,now);
     }
     void visit(){
         if(!lab.owner||static_cast<GJBaseGameLayer*>(this)!=lab.owner||!lab.cfg.count){GJBaseGameLayer::visit();return;}

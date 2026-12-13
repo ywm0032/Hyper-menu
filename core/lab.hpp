@@ -188,7 +188,7 @@ inline bool conflicting(int a,int b){
 inline bool defaultsToPractice(int tool){
     return tool==Ghost||tool==Start||tool==AutoRestart||tool==ClockRate;
 }
-enum class Block { None, Practice, Mode, Players };
+enum class Block { None, Practice, Mode, Players, Dual };
 inline Fields options(int tool){
     auto out=specs[tool].fields;
     if(!practiceLocked(tool)&&tool!=Ghost&&(tool<Fps||tool==ClockRate||tool==Pitch||(tool>=Respawn&&tool<HideScreen&&tool!=AutoPractice)))out.insert(out.begin(),flagField("practice","Practice only",defaultsToPractice(tool)));
@@ -202,22 +202,33 @@ struct Config {
     std::array<bool,Tools> enabled{};
     std::array<bool,Tools> active{};
     std::array<Block,Tools> block{};
-    Block restriction(int i,bool practice,View mode)const{
+    bool allowFirst=true,allowSecond=true;
+    static bool modeMatches(Bag const& a,View mode){
+        auto it=a.data.find("mode");
+        return it==a.data.end()||it->second=="Any"||it->second==mode;
+    }
+    Block restriction(int i,bool practice,View mode,View secondary={})const{
         auto& a=opt[i];
         if(!practice&&(practiceLocked(i)||a.yes("practice",defaultsToPractice(i))))return Block::Practice;
-        auto it=a.data.find("mode");
-        if(it!=a.data.end()&&it->second!="Any"&&it->second!=mode)return Block::Mode;
-        if((i==Noclip||i==JumpAssist||i==RepeatInput)&&!a.yes("p1",true)&&!a.yes("p2",i!=RepeatInput))return Block::Players;
+        if(i==Noclip||i==JumpAssist||i==RepeatInput){
+            bool first=a.yes("p1",true),second=a.yes("p2",i!=RepeatInput);
+            if(!first&&!second)return Block::Players;
+            if(!first&&secondary.empty())return Block::Dual;
+            if((first&&modeMatches(a,mode))||(second&&!secondary.empty()&&modeMatches(a,secondary)))return Block::None;
+            return Block::Mode;
+        }
+        if(!modeMatches(a,mode))return Block::Mode;
         return Block::None;
     }
     string reason(int i)const{
         if(block[i]==Block::Practice)return "Practice only";
         if(block[i]==Block::Mode)return opt[i].get("mode")+" only";
         if(block[i]==Block::Players)return "No players selected";
+        if(block[i]==Block::Dual)return "Waiting for P2";
         return "";
     }
     bool canClip(bool second,bool marked,int contacts,double accuracy)const{
-        if(!marked||!active[Noclip])return false;
+        if(!marked||!active[Noclip]||!(second?allowSecond:allowFirst))return false;
         auto& n=opt[Noclip];
         if(!n.yes(second?"p2":"p1",true))return false;
         if(n.yes("auto",true))return true;
@@ -225,14 +236,19 @@ struct Config {
     }
     std::array<int,Tools> suspended{};
     int count=0;
-    bool protect=false;
+    bool protect=false,assisted=false;
     Config(){suspended.fill(-1);}
-    void resolve(bool practice,View mode,bool automatic){
-        count=0;protect=false;
+    void resolve(bool practice,View mode,bool automatic,View secondary={}){
+        count=0;protect=false;assisted=false;
+        allowFirst=modeMatches(opt[Noclip],mode);
+        allowSecond=modeMatches(opt[Noclip],secondary.empty()?mode:secondary);
         for(int i=0;i<Tools;++i){
-            block[i]=enabled[i]?restriction(i,practice,mode):Block::None;
+            block[i]=enabled[i]?restriction(i,practice,mode,secondary):Block::None;
             active[i]=enabled[i]&&block[i]==Block::None;
-            if(active[i]){++count;protect|=specs[i].assist||(automatic&&opt[i].yes("protect"));}
+            if(active[i]){
+                ++count;assisted|=specs[i].assist;
+                protect|=specs[i].assist||(automatic&&opt[i].yes("protect"));
+            }
         }
     }
     string toggle(int t){

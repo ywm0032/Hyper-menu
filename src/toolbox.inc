@@ -108,10 +108,28 @@
         plainIcon("hm-star.png"_spr,x+w-84,198,12,1101,20,flag(toolKey(tool)+"star")?ccColor3B{255,210,100}:muted);
         switcher(x+w-32,191,2000+tool,lab.cfg.enabled[tool]);
         surface(x,48,w,131);
-        std::string status=spec.assist?"Safe Mode required":a.yes("protect")?"Auto Safe trigger":"Standard";
+        std::string status=spec.assist?"Assisted runs stay local":a.yes("protect")?"Auto Safe trigger":"Standard";
         if(lab.cfg.enabled[tool])status+=lab.on(tool)?"   /   Active":"   /   "+lab.cfg.reason(tool);
         else if(hx::practiceLocked(tool))status+="   /   Practice only";
         label(status,x+9,166,7,purple,w-110);
+        if(tool==hx::Noclip){
+            static const char* tabs[]={"Players","Tint","Limits"};
+            propertyPage=std::clamp(propertyPage,0,2);
+            fields=hx::noclipFields(propertyPage);
+            float tw=(w-24)/3;
+            for(int i=0;i<3;++i)button(tabs[i],x+8+i*(tw+4),136,tw,20,1143+i,propertyPage==i);
+            for(int j=0;j<int(fields.size());++j)
+                fieldCell(x+8+(j%2)*(w-10)/2,109-j/2*27,(w-22)/2,23,j);
+            if(propertyPage==1){
+                float cx=x+w*.75f-2;
+                auto sample=roundedAsset(canvas,"hm-accent.png"_spr,cx,66.5f,(w-22)/2,23,5,colour(a.color("color",0xff365e)));
+                if(sample)sample->setOpacity(GLubyte(255*a.n("opacity",.32,0,1)));
+                text(canvas,a.yes("tint",true)?"Tint preview":"Tint off",cx,66.5f,7.6f,white,false,w*.42f,true);
+            }else if(propertyPage==2){
+                label("Set either limit to 0 to ignore it.",x+9,66,7.3f,muted,w-18);
+            }
+            toolFooter(x,w);return;
+        }
         fields=hx::options(tool);
         if(tool==hx::Speed)for(auto& f:fields)if(f.key=="factor")f.step=a.n("step",.05);
         bool report=tool>=hx::Collision&&tool<hx::Challenge;
@@ -138,6 +156,9 @@
             if(tool==hx::Challenge)label("Consecutive runs   "+std::to_string(lab.stats.successes)+"      Wins   "+std::to_string(mod()->getSavedValue<int>(lab.key+"wins",0)),x+10,83,8,purple,w-20);
             if(!extra&&pages==1)label(lab.cfg.suspended[tool]>=0?"Suspended by a conflicting tool":lab.cfg.enabled[tool]&&!lab.cfg.active[tool]?"Waiting for the selected mode":"Tap a value to change it.",x+9,60,7.1f,muted,w-20);
         }
+        toolFooter(x,w);
+    }
+    void toolFooter(float x,float w){
         float bw=(w-10)/3;
         command("hm-reset.png"_spr,"Defaults",x,20,bw,20,1104);
         command("hm-save.png"_spr,"Save preset",x+bw+5,20,bw,20,1105);
@@ -167,7 +188,7 @@
         if(group==6&&!starsOnly&&!searching){
             surface(x,46,w,91);
             preference("Safe Mode",x,123,w/2,630,flag("safe-mode"));
-            preference("Auto Safe Mode",x+w/2,123,w/2,631,flag("auto-safe"));
+            preference("Auto Safe Mode",x+w/2,123,w/2,631,flag("auto-safe",true));
             static const std::array<std::string,3> names={"Safe Mode reasons","Active tools","Waiting & conflicts"};
             for(int i=0;i<3;++i)button(names[i],x+6+i*(w-9)/3,95,(w-18)/3,18,1140+i,safetyTab==i);
             auto protection=safetySettings();
@@ -181,7 +202,7 @@
             for(int i=0;i<hx::Tools;++i){
                 auto& s=hx::specs[i];
                 if(safetyTab==0&&lab.on(i)&&(s.assist||(protection.automatic&&lab.opt(i).yes("protect"))))
-                    row(s.title+(s.assist?"   /   Required":"   /   Auto Safe"),i);
+                    row(s.title+(s.assist&&!protection.automatic?"   /   Local only":"   /   Auto Safe"),i);
                 if(safetyTab==1&&lab.on(i))row(s.title,i);
                 if(safetyTab==2){
                     int blocker=lab.cfg.suspended[i];
@@ -221,9 +242,11 @@
             if(ids.empty())label(searching?"No matching tools":"Hold a tool and tap its star to save it here.",x+9,97,8,muted,w-16);
             pager(x+w-82,29,82,toolPage,pages,1114,1115);
         }
-        auto safe=markedAttempt(lab.owner)||lab.cfg.protect||safetySettings().requested();
-        glyph("hm-shield.png"_spr,x+6,29,11,safe?ccColor3B{116,241,180}:muted);
-        label(safe?"Attempt protected":"Normal progress",x+16,29,7.1f,white,88);
+        auto prefs=safetySettings();
+        bool safe=prefs.requested()||(prefs.automatic&&lab.cfg.protect);
+        bool local=markedAttempt(lab.owner)||lab.cfg.assisted;
+        glyph("hm-shield.png"_spr,x+6,29,11,safe?ccColor3B{116,241,180}:local?ccColor3B{255,204,130}:muted);
+        label(safe?"Safe Mode on":local?"Local only":"Normal progress",x+16,29,7.1f,white,88);
         if(lab.cfg.block[hx::Noclip]==hx::Block::Practice)
             button("Noclip in both modes",x+104,18,std::min(139.f,w-194),22,1117,true);
         else command("hm-type.png"_spr,"HUD labels",x+112,19,85,19,1116,false,7);
@@ -234,12 +257,13 @@
         else if(id>=1120&&id<1130){group=id-1120;gadgetPage=0;searching=false;starsOnly=false;toolPage=0;tool=-1;}
         else if(id==1100){tool=-1;propertyPage=0;revealPage=true;}
         else if(id>=1140&&id<=1142){safetyTab=id-1140;toolPage=0;}
+        else if(id>=1143&&id<=1145&&tool==hx::Noclip){propertyPage=id-1143;revealPage=true;}
         else if(id==1112){searching=false;starsOnly=!starsOnly;toolPage=0;}
         else if(id==1113){lab.resetAll();applySettings(lab.owner);toast("Gameplay tools reset",Notice::Warning);}
         else if(id==1114||id==1115)toolPage+=id==1114?-1:1;
         else if(id==1117){
             lab.cfg.opt[hx::Noclip].set("practice",0);lab.persist(hx::Noclip);applySettings(lab.owner);
-            toast(lab.on(hx::Noclip)?"Noclip active with Safe Mode":lab.cfg.reason(hx::Noclip),Notice::Info);
+            toast(lab.on(hx::Noclip)?"Noclip active in both modes":lab.cfg.reason(hx::Noclip),Notice::Info);
         }
         else if(id==1116){page=3;kind=0;selected=0;revealPage=true;}
         else if(id>=1150&&id<1180)editorAction(id);

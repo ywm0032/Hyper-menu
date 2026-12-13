@@ -10,7 +10,8 @@ void sendClicks(PlayLayer* l,double dt,bool allow){
         auto& cycle=lab.clicks[i];
         if(!on&&!cycle.held)continue;
         auto p=i?l->m_player2:l->m_player1;
-        bool active=on&&p&&!p->m_isDead&&(i==0||l->m_gameState.m_isDualMode)&&a.yes(i?"p2":"p1",!i);
+        bool active=on&&p&&!p->m_isDead&&(i==0||l->m_gameState.m_isDualMode)&&a.yes(i?"p2":"p1",!i)&&
+            hx::Config::modeMatches(a,modeNames[gameMode(p)]);
         cycle.tick(active,dt,a.n("rate",8),a.n("duty",50)/100.,[&](bool down){
             if(!p)return;
             lab.injecting=true;l->handleButton(down,1,i==0);lab.injecting=false;
@@ -39,16 +40,28 @@ void applySettings(PlayLayer* l){
     if(!lab.on(hx::RepeatInput))sendClicks(l,0,false);
     if(!lab.on(hx::Platformer)&&lab.platformOverride)platformControls(l);
     if(lab.on(hx::Freeze))lab.frozen=l->m_player1->getPosition();
+    if(lab.stopping&&lab.deadAt>=0&&!lab.restartFull&&!lab.on(hx::PauseDeath)&&
+       !lab.on(hx::StopTriggers)&&!lab.on(hx::Respawn)&&!lab.on(hx::AutoRestart)){
+        lab.stopping=false;lab.restartAt=nowSeconds();
+    }
     if(lab.deadAt<0&&!lab.on(hx::AutoRestart)&&!lab.on(hx::Section)&&!lab.on(hx::Noclip)&&!lab.restartFull)lab.restartAt=-1;
-    if(!enabled(hx::Step))lab.frameSteps=0;
-    if(!enabled(hx::Speed))lab.speed=1;
-    if(!enabled(hx::ClockRate))lab.clock={};
+    if(!lab.on(hx::Step))lab.frameSteps=0;
+    if(!lab.on(hx::Speed))lab.speed=1;
+    if(!lab.on(hx::ClockRate))lab.clock={};
 }
 void syncMode(PlayLayer* l){
     auto p=l->m_player1;
+    if(!p)return;
     const bool changed=gameMode(p)!=lab.mode;
-    if(changed||lab.inPractice!=l->m_isPracticeMode){
+    int second=l->m_gameState.m_isDualMode&&l->m_player2?gameMode(l->m_player2):-1;
+    if(changed||second!=lab.secondMode||lab.inPractice!=l->m_isPracticeMode){
+        bool wasFrozen=lab.on(hx::Freeze);
+        bool hadMusic=lab.on(hx::Music);
         lab.resolve(l);updateProtection(l);
+        if(hadMusic!=lab.on(hx::Music))lab.musicSync=true;
+        if(!wasFrozen&&lab.on(hx::Freeze))lab.frozen=p->getPosition();
+        if(!lab.on(hx::ClockRate))lab.clock={};
+        if(!lab.on(hx::Step))lab.frameSteps=0;
         if(changed)lab.fire("onGamemodeChange");
     }
     if(p->m_isUpsideDown!=lab.lastUpsideDown){lab.lastUpsideDown=p->m_isUpsideDown;lab.fire("onGravityChange");}
@@ -249,7 +262,7 @@ void readout(PlayLayer* l,double now){
     }
     if(enabled(hx::LiveCheats)){
         auto count=lab.cfg.count-1-int(lab.on(hx::EndCheats));
-        row("Tools   "+std::to_string(count)+(markedAttempt(l)?"   /   Safe":""));
+        row("Tools   "+std::to_string(count)+(lab.attempt.safe?"   /   Safe":markedAttempt(l)?"   /   Local":""));
         if(lab.opt(hx::LiveCheats).yes("names")){
             int n=0;
             for(int i=0;i<hx::Tools&&n<4;++i)if(lab.on(i)&&i!=hx::LiveCheats&&i!=hx::EndCheats){row(hx::specs[i].title);++n;}
@@ -291,8 +304,10 @@ void practiceUpdate(PlayLayer* l,double now){
     }
     if(enabled(AutoRestart)&&lab.restartAt<0){
         auto& a=lab.opt(AutoRestart);
-        if((a.n("percent")>0&&lab.previousProgress>=a.n("percent"))||(a.n("seconds")>0&&r.time>=a.n("seconds"))||(a.yes("collision")&&s.touched))
+        if((a.n("percent")>0&&lab.previousProgress>=a.n("percent"))||(a.n("seconds")>0&&r.time>=a.n("seconds"))||(a.yes("collision")&&s.touched)){
             lab.restartAt=now+a.n("countdown");
+            if(lab.deadAt>=0)lab.stopping=true;
+        }
     }
     if(p->m_isDead||!l->m_isPracticeMode)return;
     auto& section=lab.opt(Section);

@@ -190,6 +190,29 @@ int main(){
    CHECK(s.protectedRun(false,false)==expected);
    CHECK(s.protectedRun(true,false));
    CHECK(s.protectedRun(true,true)==expected);
+   for(bool trigger:{false,true})for(bool assisted:{false,true}){
+     hypermenu::AttemptSafety attempt;
+     attempt.refresh(s,trigger,assisted,true);
+     CHECK(attempt.safe==(expected||(automatic&&trigger)));
+     bool local=attempt.safe||assisted;
+     CHECK(attempt.local==local);
+     attempt.refresh({},false,false);
+     CHECK(!attempt.safe&&attempt.local==local);
+     attempt.refresh({},false,false,true);
+     CHECK(!attempt.local);
+   }
+ }
+ {
+   using Choice=hypermenu::SafetyChoice;
+   hypermenu::SafetyPrompt dialog;
+   for(auto item:{Choice::Manual,Choice::Automatic}){
+     CHECK(!dialog.ask(item,false)&&!dialog.open());
+     CHECK(dialog.ask(item,true)&&dialog.open());
+     CHECK(dialog.finish(false)==Choice::None&&!dialog.open());
+     CHECK(dialog.ask(item,true));
+     CHECK(dialog.finish(true)==item&&!dialog.open());
+     CHECK(dialog.finish(true)==Choice::None);
+   }
  }
  for(float w:{440.f,531.f,640.f,720.f}){
    const auto bounds=hypermenu::compactBounds(w,245,352,196);

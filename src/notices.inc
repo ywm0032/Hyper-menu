@@ -2,14 +2,14 @@ enum class Notice { Success, Info, Warning, Error };
 // Scene ownership prevents a stale timer touching the next scene. Only the newest
 // status is shown, so rapid toggles don't build a queue across the screen.
 class StatusToast final:public CCNodeRGBA {
-    CCSprite* timeBar=nullptr;
-    float age=0,life=2.6f,barScale=1,base=0;
+    CCLayerColor* timeBar=nullptr;
+    float age=0,life=2.6f,base=0;
     bool reduced=false;
 public:
     void update(float dt)override{
         age+=std::max(dt,0.f);
         if(age>=life){removeFromParent();return;}
-        if(timeBar)timeBar->setScaleX(barScale*hypermenu::toastRemaining(age,life));
+        if(timeBar)timeBar->setScaleX(hypermenu::toastRemaining(age,life));
         if(reduced)return;
         auto a=std::min({1.f,age/.23f,(life-age)/.19f});
         float t=1-(1-a)*(1-a)*(1-a);
@@ -35,13 +35,16 @@ public:
         roundedAsset(n,"hm-accent.png"_spr,0,0,w,32,8,surfaces[i],1);
         asset(n,icons[i],-w/2+15,1,15,15,accents[i],255,2);
         text(n,value,-w/2+27,1,10.1f,accents[i],true,w-37,true);
-        if(auto line=asset(n,"hm-accent.png"_spr,-w/2+6,-14.6f,w-12,1.45f,accents[i],242,3)){
-            line->setAnchorPoint({0,.5f});n->timeBar=line;n->barScale=line->getScaleX();
+        // A solid rectangle stays square at both ends, even on the last frame.
+        auto c=accents[i];
+        if(auto line=CCLayerColor::create({c.r,c.g,c.b,245},w-16.f,1.25f)){
+            line->setAnchorPoint({0,0});line->ignoreAnchorPointForPosition(false);
+            line->setPosition({8-w/2,-16});n->addChild(line,3);n->timeBar=line;
         }
         if(!n->reduced)n->setOpacity(0);
         scene->addChild(n,30000);n->scheduleUpdate();
     }
 };
-void toast(std::string const& value,Notice kind=Notice::Success,float duration=2.5f){
+void toast(std::string const& value,Notice kind=Notice::Success,float duration=noticeDuration){
     StatusToast::show(value,kind,duration);
 }

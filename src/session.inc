@@ -10,6 +10,9 @@ std::string toolKey(int i){return "lab-"+std::to_string(i)+"-";}
 bool quietMotion(){return flag("motion")||flag("lab-quiet");}
 struct Workspace {
     hx::Config cfg;
+    hypermenu::AttemptSafety attempt;
+    bool attached=false;
+    int secondMode=-1;
     hx::Bag menu,shortcuts;
     hx::FixedClock clock;
     std::array<hx::ClickCycle,2> clicks{};
@@ -34,7 +37,8 @@ struct Workspace {
         };
         io(menu,hx::menuOptions,"appearance-");io(shortcuts,hx::shortcuts,"shortcut-");
         overrideAccent=menu.yes("accentOn")?menu.color("accent"):-1;
-        menuLanguage=menu.get("language");++appearanceRevision;
+        menuLanguage=menu.get("language");
+        noticeDuration=float(menu.n("notice",2.5,1,6));++appearanceRevision;
     }
     hx::Journal journal;
     hx::EventBus events;
@@ -112,14 +116,15 @@ struct Workspace {
         mod()->setSavedValue("format-project",journal.saved);dirty=true;resetEvents();
     }
     void resolve(PlayLayer* l){
-        load();autoSafe=flag("auto-safe");reduced=quietMotion();
+        load();autoSafe=flag("auto-safe",true);reduced=quietMotion();
         mode=gameMode(l?l->m_player1:nullptr);
+        secondMode=l&&l->m_gameState.m_isDualMode&&l->m_player2?gameMode(l->m_player2):-1;
         inPractice=l&&l->m_isPracticeMode;
         // Holding a key is transient. Never write a temporary switch or its
         // compatibility changes into the next session's preferences.
         auto savedSpeed=cfg.enabled[hx::Speed];
         if(speedHeld&&!cfg.enabled[hx::Step])cfg.enabled[hx::Speed]=true;
-        cfg.resolve(inPractice,modeNames[mode],autoSafe);
+        cfg.resolve(inPractice,modeNames[mode],autoSafe,secondMode<0?hx::View{}:hx::View(modeNames[secondMode]));
         cfg.enabled[hx::Speed]=savedSpeed;
         dirty=true;
     }
@@ -164,7 +169,7 @@ struct Workspace {
         }
     }
     void open(PlayLayer* l){
-        load();owner=l;stats={};platformOverride=false;speedHeld=false;shortcutAction=confirm=-1;resetEvents();nearby.clear();selectedStart=-1;
+        load();owner=l;attempt={};attached=false;stats={};platformOverride=false;speedHeld=false;shortcutAction=confirm=-1;resetEvents();nearby.clear();selectedStart=-1;
         checkpointNames.clear();cpHistory.clear();modeDeaths={};
         auto level=l->m_level;
         key="session-"+std::to_string(level?int(level->m_levelID):0)+"-"+
@@ -190,7 +195,9 @@ struct Workspace {
             for(auto const& f:hx::options(i))cfg.opt[i].put(f.key,f.initial);
             persist(i);
         }
-        budget=false;restartAt=-1;frameSteps=0;speed=1;clock={};speedHeld=false;shortcutAction=-1;resolve(owner);
+        // A suppressed native respawn still needs one reset after an emergency stop.
+        if(!restartFull)restartAt=stopping&&deadAt>=0?nowSeconds():-1;
+        stopping=false;budget=false;frameSteps=0;speed=1;clock={};speedHeld=false;shortcutAction=-1;resolve(owner);
     }
 } lab;
 double processMemory(){
@@ -234,8 +241,8 @@ void musicSettings(PlayLayer* l){
             double pos=1000*l->m_gameState.m_levelTime+lab.opt(hx::Music).n("offset");
             audio->setMusicTimeMS(unsigned(std::clamp(pos,0.,36000000.)),false,0);
         }
-        lab.musicSync=false;
     }
+    lab.musicSync=false;
     if(!use&&lab.originalMusic>=0){audio->setBackgroundMusicVolume(float(lab.originalMusic));lab.originalMusic=-1;}
     double pitch=l&&lab.on(hx::Speed)&&lab.opt(hx::Speed).yes("sync",true)?lab.speed:1;
     if(l&&lab.on(hx::Pitch))pitch*=std::exp2(lab.opt(hx::Pitch).n("shift",0,-12,12)/12);
@@ -264,7 +271,7 @@ void sampleVariables(PlayLayer* l,bool slow){
     v.set("collision.object",s.collisionID);v.set("collision.gap",s.gap);
     v.set("practice.completions",s.completed);v.set("section.runs",s.sections);v.set("currentBest",lab.record);
     v.set("runTime",r.time);v.set("sessionTime",lab.elapsed);v.set("totalPlaytime",lab.played+lab.elapsed);
-    v.set("hyper.activeCheats",lab.cfg.count);v.set("hyper.safeMode",markedAttempt(l)||lab.cfg.protect);v.put("cheat.name",lab.cheat);
+    v.set("hyper.activeCheats",lab.cfg.count);v.set("hyper.safeMode",l&&lab.owner==l?lab.attempt.safe:(safetySettings().requested()||(lab.autoSafe&&lab.cfg.protect)));v.put("cheat.name",lab.cheat);
     if(slow){
         lab.memory=processMemory();lab.peak=std::max(lab.peak,lab.memory);
         v.set("memoryUsage",lab.memory);v.set("memoryPeak",lab.peak);

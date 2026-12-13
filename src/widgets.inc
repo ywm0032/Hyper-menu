@@ -34,10 +34,6 @@ public:
     }
     void onExit()override{
         floating.lift(true);touchID=scrollID=-1;tracked=nullptr;
-        if(game&&lab.owner==game){
-            releaseSpeed();lab.finish();lab.remember();musicSettings(nullptr);
-            lab.nearby.clear();lab.owner=nullptr;lab.resolve(nullptr);frameLimit(false);
-        }
         CCLayer::onExit();
     }
     void registerWithTouchDispatcher()override{CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this,-510,true);}

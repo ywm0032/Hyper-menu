@@ -4,9 +4,11 @@ This free build targets Geode 6.0.0 and Geometry Dash 2.2091. The repository and
 
 ## Try the new menu
 
-Open Create, Search or a level list. Drag H to a clear spot, then tap it. The larger orb has a dark circular base, a shadow and an optional accent halo. The dashboard moves away from the launcher while scaling and fading in over 0.55 seconds. Reduced Motion skips the movement. The compact window moves by its header. The glow switch controls both the frame and the orb.
+Open Create, Search or a level list. Drag H to a clear spot, then tap it. The larger orb has a dark circular base, a soft shadow. The dashboard moves away from the launcher while scaling and fading in over 0.55 seconds. Reduced Motion skips the movement. The compact window moves by its header. Only fullscreen uses the optional edge glow.
 
-A successful change shows a green check. Information uses purple, warnings use amber and errors use red. Each notice has a bottom timer that drains from right to left. The newest notice replaces the previous one. Reduced Motion keeps the timer and removes the entrance and exit movement.
+**Settings** opens Customise. Swipe or tap Theme, Motion, H button, Controls and Profile. Preview H before closing the menu. Use Motion → Replay to preview page travel. Reset tab restores that section’s options and preserves other tabs, the imported files and the saved launcher position.
+
+A successful change shows a green check. Information uses purple, warnings use amber and errors use red. A thin, square-ended line along the bottom drains from right to left. Choose Controls → Notice time to set a duration between 1 and 6 seconds and tap Test notice. The newest notice replaces the previous one. Reduced Motion keeps the timer and removes the entrance and exit movement.
 
 ## Make a practice HUD without code
 
@@ -90,9 +92,9 @@ The evaluator only reads values and runs built-in expressions and actions. It ex
 
 ## Noclip and tool status
 
-New Noclip settings allow both normal and practice runs. Protection is mandatory whenever Noclip is active, even with optional Auto Safe Mode turned off. If a previous installation saved **Practice only**, use **Noclip in both modes** on Cheats to change it. Hold Noclip or tap its gear for Practice only, Gamemode, Player 1 and Player 2 on the first page. Later pages control tint, counters and limits. Leaving both limits at zero disables them. Contacts within 80 ms count as a single incident. Accuracy estimates time without contact.
+New Noclip settings allow both normal and practice runs. Protection is mandatory whenever Noclip is active, even with optional Auto Safe Mode turned off. If a previous installation saved **Practice only**, use **Noclip in both modes** on Cheats to change it. Hold Noclip or tap its gear. Players includes the practice and gamemode filters, both player switches and the two counters. The filter follows each player’s own mode in dual sections. Player 2 alone waits for a dual section. Tint previews the colour and opacity. Limits controls the maximum number of contacts, minimum accuracy and automatic restart. Leaving both limits at zero disables them. Contacts within 80 ms count as a single incident. Accuracy estimates time without contact.
 
-An amber tile gives the reason a switch is waiting. See **Safety → Waiting & conflicts** for a combined list. Tap a tool in any Safety list to inspect it. The safety badge remains until the next unmodified attempt. Ordinary object collisions are eligible for Noclip. Forced resets, system deaths and leaving the level can still end a run.
+An amber tile gives the reason a switch is waiting. See **Safety → Waiting & conflicts** for a combined list. Tap a tool in any Safety list to inspect it. Safe Mode marks all attempts. Auto Safe Mode marks assists and your selected triggers. Switch either one off in Cheats → Safety and confirm the account risk warning. Back, Keep on and tapping outside cancel. Both settings can be off together. A remaining record guard is shown in amber as Local only, and clears on a clean restart. Removing or refreshing the HUD cannot clear this guard. Ordinary object collisions are eligible for Noclip. Forced resets, system deaths and leaving the level can still end a run.
 
 ## Speedhack and shortcuts
 

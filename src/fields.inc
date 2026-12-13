@@ -26,14 +26,20 @@
     std::string filter;
     hx::Item* selectedItem(){return lab.journal.project.find(selected);}
     hx::Bag* inspectBag(){
-        if(page==6&&extended)return &lab.menu;
+        if(page==6)return &lab.menu;
         if(page==1&&tool<0&&group==9)return &lab.shortcuts;
         if(page==1&&tool>=0&&tool<hx::Tools)return &lab.cfg.opt[tool];
         if(page==1)return &editorFields;
         return selectedItem();
     }
     void changed(){
-        if((page==6&&extended)||(page==1&&tool<0&&group==9)){lab.preferences(true);return;}
+        if(page==6||(page==1&&tool<0&&group==9)){
+            lab.preferences(true);
+            if(page==6&&lab.menu.yes("blur")&&!softScene){
+                setVisible(false);captureBackground();setVisible(true);
+            }
+            return;
+        }
         if(page==1){
             if(tool>=0&&tool<hx::Tools){
                 lab.persist(tool);applySettings(lab.owner);
@@ -214,9 +220,11 @@
             }
             if(tool==hx::Speed&&page==1&&((editing.key=="to"&&hx::number(value)<=bag->n("from"))||
                 (editing.key=="from"&&hx::number(value)>=bag->n("to",100)))){toast("End must follow start",Notice::Warning);return false;}
-            if(tool==hx::Section&&page==1&&((editing.key=="end"&&hx::number(value)<=bag->n("start"))||
-                (editing.key=="start"&&hx::number(value)>=bag->n("end")))){toast("End must follow start",Notice::Warning);return false;}
-            bag->put(editing.key,value);changed();fieldIndex=-1;return true;
+            if((tool==hx::Section||tool==hx::RepeatInput)&&page==1&&((editing.key=="end"&&hx::number(value)<=bag->n("start"))||
+                (editing.key=="start"&&hx::number(value)>=bag->n("end",100)))){toast("End must follow start",Notice::Warning);return false;}
+            bag->put(editing.key,value);
+            if(page==6&&editing.key=="accent")lab.menu.set("accentOn",1);
+            changed();fieldIndex=-1;return true;
         }
         if(id==1181){fieldIndex=-1;return true;}
         if(id==1182||id==1183){

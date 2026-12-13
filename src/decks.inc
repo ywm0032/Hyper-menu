@@ -1,14 +1,14 @@
     int speedTab=0,gadgetPage=0;
-    bool extended=false,searching=false;
+    bool searching=false;
     std::string findTool,queryTool;
-    void preferencesGrid(bool appearance){
+    void shortcutsPage(){
         const float x=22,w=width-34;
-        pageHeading("hm-settings.png"_spr,appearance?"Personalisation":"Shortcuts",appearance?"Motion, themes and launcher controls":"Actions while playing. Hold mode runs an action after 0.45 seconds.");
-        if(!appearance)glyph("hm-settings.png"_spr,34,197,14);
+        pageHeading("hm-settings.png"_spr,"Shortcuts","Hold mode runs an action after 0.45 seconds.");
+        glyph("hm-settings.png"_spr,34,197,14);
         command("hm-back.png"_spr,"Back",x+w-60,187,60,20,1702);
-        fields=appearance?hx::menuOptions:hx::shortcuts;
-        auto& bag=appearance?lab.menu:lab.shortcuts;
-        if(!appearance&&gadgetPage==2){
+        fields=hx::shortcuts;
+        auto& bag=lab.shortcuts;
+        if(gadgetPage==2){
             std::array<std::string,7> actions={"Restart attempt","Toggle practice","Game settings","Graphics","Clone local level","Back","Instant Complete"};
             for(int i=0;i<7;++i){
 #ifndef GEODE_IS_WINDOWS
@@ -26,8 +26,7 @@
         for(int i=0;i<per;++i)fieldCell(x+6+(w-6)/2*(i%2),152-i/2*24,(w-18)/2,21,gadgetPage*per+i);
         pager(x+w-86,29,86,gadgetPage,pages,1703,1704);
         command("hm-reset.png"_spr,"Defaults",x,19,72,20,1705);
-        if(appearance)command("hm-image.png"_spr,"Choose image",x+78,19,95,20,1706);
-        else{
+        {
             command("hm-settings.png"_spr,"Actions",x+78,19,72,20,1707);
             label(bag.yes("float")?"Visible in play":"Keys still work",x+155,29,7,muted,w-246);
         }
@@ -37,7 +36,7 @@
         auto& opt=lab.opt(hx::Speed);
         iconButton("hm-back.png"_spr,x,186,22,22,1100);
         heading("Speedhack",x+29,201,11.5f,white,w-156);
-        label("Automatic Safe Mode",x+29,189,7.1f,purple,w-164);
+        label("Assisted runs stay local",x+29,189,7.1f,purple,w-164);
         plainIcon("hm-star.png"_spr,x+w-111,197,11,1101,20,flag(toolKey(hx::Speed)+"star")?ccColor3B{255,210,100}:muted);
         command("hm-type.png"_spr,"Keys",x+w-94,187,52,20,1712,speedTab==2);
         switcher(x+w-30,191,2000+hx::Speed,lab.cfg.enabled[hx::Speed]);
@@ -96,12 +95,11 @@
             toast(held?"Speed preset saved":"Speed preset loaded");return;
         }
         if(id==1707){gadgetPage=2;}
-        if(id==1700){extended=true;gadgetPage=0;}
         if(id==1701){group=9;gadgetPage=0;tool=-1;starsOnly=false;searching=false;}
-        if(id==1702){extended=false;group=0;gadgetPage=0;toolPage=0;}
+        if(id==1702){group=0;gadgetPage=0;toolPage=0;}
         if(id==1703||id==1704)gadgetPage+=id==1703?-1:1;
         if(id==1705){
-            if(page==6)hx::setDefaults(lab.menu,hx::menuOptions);else hx::setDefaults(lab.shortcuts,hx::shortcuts);
+            hx::setDefaults(lab.shortcuts,hx::shortcuts);
             lab.preferences(true);toast("Defaults restored");
         }
         if(id==1740){searching=!searching;toolPage=0;tool=-1;findTool.clear();queryTool.clear();group=0;starsOnly=false;}

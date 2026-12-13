@@ -49,7 +49,6 @@ def halo(name, w, h, padding, radius, blur):
     save(name, image)
 
 
-halo("glow-panel", 880, 490, 36, 32, 12)
 halo("orb-halo", 76, 76, 26, 38, 10)
 
 

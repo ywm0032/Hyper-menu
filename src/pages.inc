@@ -34,7 +34,7 @@
         const float left=22.5f,w=width-left-12,card=(w-6)/2;
         const auto state=safetySettings();
         const bool latched=markedAttempt(PlayLayer::get());
-        const auto protectedNow=state.requested()||latched;
+        const auto protectedNow=state.requested()||lab.cfg.protect||latched;
         pageHeading("hm-bolt.png"_spr,"Cheats","Tap a utility for details or use its switch.");
         command("hm-star.png"_spr,favourites?"Show all":"Favourites",left+w-77,188,77,18,180,favourites);
         static const std::array<char const*,4> icons={"hm-type.png"_spr,"hm-layers.png"_spr,"hm-gauge.png"_spr,"hm-settings.png"_spr};
@@ -74,12 +74,13 @@
         heading("Auto Safe Mode",left+half+23,62,9,white,half-64);
         switcher(left+w-32,56,631,state.automatic);
         label("Block new level percentages.",left+9,47,6.8f,muted,half-16);
-        label("Use the triggers selected above.",left+half+6,47,6.8f,muted,half-14);
+        label("Use gameplay and custom triggers.",left+half+6,47,6.8f,muted,half-14);
         separator(left+9,39,w-18);
         dot(left+12,29,3.5f,protectedNow?ccColor3B{105,227,153}:muted);
         std::string status="Normal progress";
         if(state.manual)status="Manual protection on";
-        else if(state.requested())status="Auto protection on";
+        else if(state.requested()||(state.automatic&&lab.cfg.protect))status="Auto protection on";
+        else if(lab.cfg.assisted)status="Local only";
         else if(latched)status="Protected until restart";
         else if(state.automatic)status=state.triggers?"Auto ready":"Choose a trigger";
         label(status,left+19,29,7.1f,protectedNow?ccColor3B{155,239,190}:white,half-20);
@@ -136,37 +137,6 @@
         separator(x+10,96,w-20);
         row(76,"hm-move.png"_spr,"Interface","Hold to expand controls. Switch pages without a flash. Choose a theme in Settings.");
         command("hm-bag.png"_spr,"Community Cheat and Extension Catalogue   /   v1.50",x,21,w,26,102);
-    }
-    void settings(float){
-        const float x=22.5f,w=width-x-12,c=(w-7)/2,rx=x+c+7;
-        pageHeading("hm-settings.png"_spr,"Settings","Personalise Hyper Menu on this device.");
-        command("hm-palette.png"_spr,"Customise",x+w-84,187,84,20,1700,true);
-        surface(x,61,c,114);surface(rx,61,c,114);
-        glyph("hm-palette.png"_spr,x+15,160,11,purple);
-        heading("Appearance",x+26,160,10);
-        label("Accent",x+10,137,7.5f,muted);
-        static const std::array<ccColor3B,4> colours={ccColor3B{140,24,226},{64,153,224},{56,171,138},{212,87,145}};
-        for(int i=0;i<4;++i){
-            const float cx=x+c-84+i*22;
-            dot(cx,137,15,colours[i]);
-            if(mod()->getSavedValue<int>("accent-index",0)==i)glyph("hm-check.png"_spr,cx,137,10);
-            actions.push_back({CCRect(cx-10,127,20,20),840+i});
-        }
-        separator(x+9,123,c-18);
-        preference("Screen glow",x,109,c,613,!flag("no-glow"));
-        preference("Reduced Motion",x,85,c,303,flag("motion"));
-        glyph("hm-move.png"_spr,rx+15,160,12,purple);
-        heading("Floating orb",rx+26,160,10);
-        preference("Lock position",rx,138,c,610,flag("orb-lock"));
-        preference("Compact size",rx,116,c,611,flag("orb-small"));
-        preference("Snap to edge",rx,94,c,614,flag("orb-snap"));
-        plainIcon("hm-reset.png"_spr,rx+14,73,10,615,17,purple);
-        label("Reset orb position",rx+24,73,7,purple,c-32);
-        actions.push_back({CCRect(rx+22,64,c-27,18),615});
-        command("hm-edit.png"_spr,"Change profile PNG",x,33,c,21,620);
-        command("hm-reset.png"_spr,"Reset profile image",rx,33,c,21,621);
-        label(profileNotice.empty()?"Drag the compact menu by its title bar. The launcher updates when you close the menu.":profileNotice,
-              x+2,21,6.8f,profileNotice.empty()?muted:purple,w-4);
     }
     void details(float){
         if(detail<0||detail>=4)return;

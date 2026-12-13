@@ -40,6 +40,30 @@ struct Safety {
     }
 };
 
+// Gameplay decisions must outlive HUD refreshes and layer transitions.
+// "safe" reflects the user's policies. "local" also covers assisted runs.
+struct AttemptSafety {
+    bool safe=false,local=false;
+    constexpr void refresh(Safety prefs,bool autoTrigger,bool assisted,bool newAttempt=false){
+        safe=prefs.requested()||(prefs.automatic&&autoTrigger);
+        local=safe||assisted||(local&&!newAttempt);
+    }
+};
+enum class SafetyChoice { None, Manual, Automatic };
+struct SafetyPrompt {
+    SafetyChoice pending=SafetyChoice::None;
+    bool ask(SafetyChoice choice,bool on){
+        pending=on?choice:SafetyChoice::None;
+        return on;
+    }
+    SafetyChoice finish(bool confirmed){
+        auto result=confirmed?pending:SafetyChoice::None;
+        pending=SafetyChoice::None;
+        return result;
+    }
+    bool open()const{return pending!=SafetyChoice::None;}
+};
+
 namespace studio {
 struct Layout {
     float filesX, filesWidth, centre, editorWidth, side, sideWidth, bottom, top;

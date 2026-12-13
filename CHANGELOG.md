@@ -95,3 +95,10 @@
 - Fixed normal-mode Noclip defaults. Previously saved practice filters are visible and can be changed directly. Added player checks, a guard against unprotected assists and a Safety view with active tools, reasons and conflicts.
 - Added a dedicated Speedhack page, range activation, keybindings, three local preset slots, pitch controls, fixed update requests, floating shortcuts and manual confirmation options.
 - Expanded practice controls, collision displays, cosmetic effects, touch drawing, pause settings and playtest trails. See [coverage and limits](docs/FEATURES.md) for details.
+
+### v1.00 · Gameplay and personalisation
+
+- Moved attempt protection out of the HUD. Load gameplay settings during level setup, recheck both players at mode changes and keep built-in game checks intact.
+- Split Noclip controls into Players, Tint and Limits. Fixed player filtering in mixed-mode dual sections, invalid Auto Clicker ranges, input timing with fixed updates and interrupted respawns.
+- Added separate confirmations for turning off Safe Mode and Auto Safe Mode. Assisted attempts remain local and show a separate badge when both settings are off.
+- Reorganised Settings into five swipeable tabs with previews and per-tab defaults. Removed outer glow from the compact window and H button. Timed notices now have a straight, square-ended line and adjustable duration.
