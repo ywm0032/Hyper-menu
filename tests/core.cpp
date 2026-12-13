@@ -275,5 +275,6 @@ int main(){
 #include "interaction.inc"
 #include "guides.inc"
 #include "workbench.inc"
+#include "stability.inc"
  std::cout << "All core checks passed\n";
 }

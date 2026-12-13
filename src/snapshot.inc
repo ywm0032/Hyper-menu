@@ -3,7 +3,7 @@ std::string editorKey(LevelEditorLayer* e){
     return "hyper-local-"+std::to_string(std::hash<std::string>{}(std::string(e->m_level->m_levelName)+"-"+std::to_string(int(e->m_level->m_levelID))))+"-";
 }
 int snapshot(LevelEditorLayer* l){
-    if(!l||!l->m_level)return -1;
+    if(!l||!l->m_level||!l->m_editorUI||l->m_playbackMode!=PlaybackMode::Not)return -1;
     auto raw=l->getLevelString();if(raw.empty()||raw.size()>8000000)return -1;
     auto k=editorKey(l);int slot=std::clamp(mod()->getSavedValue<int>(k+"next",0),0,4);
     auto prefix=k+std::to_string(slot);

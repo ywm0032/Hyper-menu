@@ -104,6 +104,7 @@ bool syncDebugDraw(PlayLayer* l){
         l->m_isDebugDrawEnabled=true;
         l->updateDebugDraw();
         l->m_isDebugDrawEnabled=wasEnabled;
+        if(!l->m_debugDrawNode)return false;
         l->m_debugDrawNode->setVisible(true);
     }
     return true;
@@ -114,6 +115,10 @@ void worldFeatures(PlayLayer* l,double now){
     auto p=l->m_player1;auto parent=l->m_objectLayer;
     if(!parent||!p)return;
     auto& r=lab.stats.current;auto point=p->getPosition();
+    if(!std::isfinite(point.x)||!std::isfinite(point.y)){
+        if(auto old=parent->getChildByID(WORLD_INK))old->removeFromParent();
+        return;
+    }
     bool pause=enabled(PauseDeath)&&lab.deadAt>=0;
     bool wave=enabled(WaveTrail)&&p->m_isDart;
     const bool live=wantsBoxes()||enabled(TestBox);
@@ -260,9 +265,9 @@ void readout(PlayLayer* l,double now){
             double alpha=tintOn?a.n("opacity",.32)*(a.yes("fade",true)&&!lab.reduced?1-elapsed/duration:1):.45*(1-(now-lab.flashAt)/.22);
             rect(d,0,0,size.width,size.height,0,ink(tintOn?a.color("color"):0,alpha));
         }
-        if(enabled(Progress)){
+        if(enabled(Progress)&&size.width>0&&size.height>0){
             auto& v=lab.opt(Progress);float w=float(std::min<double>(size.width,v.n("width",220)));
-            float h=float(v.n("height",7)),r=float(v.n("radius",3));
+            float h=std::min(size.height,float(v.n("height",7))),r=float(v.n("radius",3));
             float x=std::clamp(float((size.width-w)/2+v.n("x")),0.f,size.width-w);
             float y=std::clamp(size.height-h/2-float(v.n("y",14)),0.f,size.height-h);
             rect(d,x,y,w,h,r,ink(v.color("bg"),v.n("opacity")));
@@ -362,17 +367,20 @@ void practiceUpdate(PlayLayer* l,double now){
 // Apply overrides only while visiting the play layer. Restore node properties
 // before GD's next simulation step, including properties controlled by triggers.
 struct RenderState {
-    std::vector<std::pair<CCNode*,bool>> hidden;
-    std::vector<std::pair<CCSprite*,ccColor3B>> tints;
-    PlayLayer* l;
-    unsigned char alpha=255,alpha2=255;bool changed=false;
-    std::vector<std::pair<CCMotionStreak*,ccBlendFunc>> blends;
-    std::vector<std::pair<PlayerObject*,float>> angles;
+    // Another visit hook can remove or replace a node before restoration.
+    // Retain only touched nodes and restore the originals, including player two.
+    std::vector<std::pair<Ref<CCNode>,bool>> hidden;
+    std::vector<std::pair<Ref<CCSprite>,ccColor3B>> tints;
+    Ref<PlayerObject> first,second;
+    unsigned char alpha=255,alpha2=255;
+    std::vector<std::pair<Ref<CCMotionStreak>,ccBlendFunc>> blends;
+    std::vector<std::pair<Ref<PlayerObject>,float>> angles;
     void show(CCNode* n){if(n&&!n->isVisible()){hidden.emplace_back(n,false);n->setVisible(true);}}
-    CCNode* zoomLayer=nullptr;CCPoint savedOrigin{};float zoomX=1,zoomY=1;
+    Ref<CCNode> zoomLayer;CCPoint savedOrigin{};float zoomX=1,zoomY=1;
     void hide(CCNode* n){if(n&&n->isVisible()){hidden.emplace_back(n,true);n->setVisible(false);}}
     void color(CCSprite* n,ccColor3B c){if(n){tints.emplace_back(n,n->getColor());n->setColor(c);}}
-    explicit RenderState(PlayLayer* game):l(game){
+    explicit RenderState(PlayLayer* game){
+        auto l=game;
         using namespace hx;
         if(!game||game!=lab.owner||!game->m_player1)return;
         auto p=l->m_player1;
@@ -407,9 +415,10 @@ struct RenderState {
         bool reveal=enabled(hx::VisiblePlayer)||blink;
         if(enabled(HidePlayer)){hide(p);hide(l->m_player2);reveal=false;}
         if(reveal||enabled(Opacity)||enabled(Transparent)){
-            changed=true;alpha=p->getOpacity();if(l->m_player2)alpha2=l->m_player2->getOpacity();
+            first=p;second=l->m_player2;
+            alpha=first->getOpacity();if(second)alpha2=second->getOpacity();
             auto value=GLubyte(reveal?255:enabled(Transparent)?77:lab.opt(Opacity).n("opacity",.65)*255);
-            p->setOpacity(value);if(l->m_player2)l->m_player2->setOpacity(value);
+            first->setOpacity(value);if(second)second->setOpacity(value);
         }
         if(enabled(BgTint))color(l->m_background,colour(lab.opt(BgTint).color("color")));
         if(enabled(FloorTint))for(auto g:{l->m_groundLayer,l->m_groundLayer2})if(g){
@@ -460,7 +469,8 @@ struct RenderState {
     ~RenderState(){
         for(auto& pair:hidden)pair.first->setVisible(pair.second);
         for(auto& pair:tints)pair.first->setColor(pair.second);
-        if(changed){l->m_player1->setOpacity(alpha);if(l->m_player2)l->m_player2->setOpacity(alpha2);}
+        if(first)first->setOpacity(alpha);
+        if(second)second->setOpacity(alpha2);
         for(auto& pair:blends)pair.first->setBlendFunc(pair.second);
         for(auto& pair:angles)pair.first->setRotation(pair.second);
         if(zoomLayer){zoomLayer->setScaleX(zoomX);zoomLayer->setScaleY(zoomY);zoomLayer->setPosition(savedOrigin);}
@@ -470,7 +480,7 @@ inline bool suppressDetail(){return enabled(hx::Detail)||lab.budget||(enabled(hx
 inline bool skipShake(){return enabled(hx::Shake)||lab.budget||(enabled(hx::NoDeath)&&lab.opt(hx::NoDeath).yes("shake")&&lab.deadAt>=0);}
 void afterPhysics(PlayLayer* l,double dt,double now){
     using namespace hx;
-    if(!l->m_player1||l!=lab.owner||l->m_isPaused)return;
+    if(!l||l!=lab.owner||!l->m_player1||l->m_isPaused)return;
     auto p=l->m_player1;auto& s=lab.stats;
     syncMode(l);
     if(enabled(Freeze)&&!p->m_isDead){

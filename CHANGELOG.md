@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.00 — Stability fixes
+
+- Kept trails recording past four minutes while bounding the size of the ghost path.
+- Fixed lost event links on long names, split Unicode characters in duplicate names and incorrect success messages after a failed save.
+- Reused unchanged HUD text and kept temporary drawing changes attached to the original player and effects.
+- Cancelled stale input callbacks and cleared session state on interrupted level loads.
+- Checked PNG integrity, preset values and workspace text before use. A saved workspace that fails to load gets a local recovery copy when storage is available.
+- Deferred automatic level backups during playtests and checked that the editor still has a level before acting.
+
 ## v1.00 — Guide, Editor Tools and hitbox trails
 
 - Added a searchable offline book with 15 chapters, saved reading position, bookmarks, tested examples and direct links to settings.

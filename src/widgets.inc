@@ -4,6 +4,7 @@ struct WidgetState{
     std::deque<double> history;
     int lastPhase=-1;
     std::optional<hx::Item> embedded;
+    std::optional<hx::TextFrame> textFrame;
     bool painted=false;
     double sample=0;
     bool sampled=false;
@@ -37,7 +38,8 @@ public:
     void registerWithTouchDispatcher()override{CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this,-510,true);}
     bool ccTouchBegan(CCTouch* touch,CCEvent*)override{
         auto scene=CCDirector::sharedDirector()->getRunningScene();
-        if(tracked||!game||game!=lab.owner||game->m_isPaused||!scene||scene->getChildByID(PANEL_ID))return false;
+        if(tracked||!game||game!=lab.owner||game->m_isPaused||!scene||scene->getChildByID(PANEL_ID)||
+           revision!=lab.journal.revision)return false;
         auto pos=area->convertToNodeSpace(touch->getLocation());
         if(floating.begin(touch,pos))return true;
         if(lastStep&&CCRect(390,36,44,36).containsPoint(pos)){lab.frameSteps=int(lab.opt(hx::Step).n("count",1,1,60));return true;}
@@ -73,11 +75,13 @@ public:
         return false;
     }
     void ccTouchMoved(CCTouch* t,CCEvent*)override{
+        if(!t)return;
         if(t==floating.touch){
-            if(!floating.slots[floating.held].bounds.containsPoint(area->convertToNodeSpace(t->getLocation())))floating.lift(true);
+            if(floating.held>=0&&floating.held<int(floating.slots.size())&&
+               !floating.slots[floating.held].bounds.containsPoint(area->convertToNodeSpace(t->getLocation())))floating.lift(true);
             return;
         }
-        if(t!=tracked)return;
+        if(t!=tracked||revision!=lab.journal.revision||!game||game!=lab.owner||game->m_isPaused)return;
         if(scrollID>=0){
             float y=screen->convertToNodeSpace(t->getLocation()).y;
             layout.shift(scrollID,y-scrollY);scrollY=y;return;
@@ -85,7 +89,8 @@ public:
         auto item=lab.journal.project.find(touchID);if(!item||!views.contains(touchID))return;
         auto var=lab.journal.project.find(item->link("variable"));if(!var||var->kind!=hx::Variable)return;
         auto node=views.at(touchID).node;if(!node||!node->getScale())return;
-        auto b=layout.at(touchID);double p=node->convertToNodeSpace(t->getLocation()).x/b.w;lab.dirty=true;
+        auto b=layout.at(touchID);if(!(b.w>0))return;
+        double p=node->convertToNodeSpace(t->getLocation()).x/b.w;lab.dirty=true;
         lab.events.overrides.set(var->title(),std::lerp(item->n("min"),item->n("max",100),std::clamp(p,0.,1.)));
     }
     void ccTouchEnded(CCTouch* t,CCEvent*)override{if(t==floating.touch)floating.lift(false);if(t==tracked){touchID=scrollID=-1;tracked=nullptr;}}
@@ -205,8 +210,15 @@ public:
                 // A static image, icon, or panel should retain its native nodes throughout an attempt.
                 bool dynamic=obj.type()=="Graph"||obj.type()=="Progress bar"||obj.type()=="Toggle"||obj.type()=="Slider"||
                     obj.type()=="Text"||obj.type()=="Button"||pose.tint>=0;
-                if(dynamic||!v.painted||lab.dirty){
-                    v.node->removeAllChildrenWithCleanup(true);paintWidget(v.node,obj,lab.vars,pose,v.history);
+                bool repaint=dynamic||!v.painted||lab.dirty;
+                if(obj.type()=="Text"||obj.type()=="Button"){
+                    hx::TextFrame current(formatWidget(obj,lab.vars),pose);
+                    repaint=!v.textFrame||!current.sameAs(*v.textFrame);
+                    if(repaint)v.textFrame=std::move(current);
+                }
+                if(repaint){
+                    v.node->removeAllChildrenWithCleanup(true);
+                    paintWidget(v.node,obj,lab.vars,pose,v.history,v.textFrame?&v.textFrame->rich:nullptr);
                     v.painted=true;
                 }
             }

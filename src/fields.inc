@@ -34,14 +34,14 @@
         if(page==1)return &editorFields;
         return selectedItem();
     }
-    void changed(){
-        if(page==8){editorChanged();return;}
+    bool changed(){
+        if(page==8){editorChanged();return true;}
         if(page==6||(page==1&&tool<0&&group==9)){
             lab.preferences(true);
             if(page==6&&lab.menu.yes("blur")&&!softScene){
                 setVisible(false);captureBackground();setVisible(true);
             }
-            return;
+            return true;
         }
         if(page==1){
             if(tool>=0&&tool<hx::Tools){
@@ -50,8 +50,10 @@
             }
         }else{
             auto error=lab.journal.commit();
-            if(error.empty())lab.save();else toast(error,Notice::Error);
+            if(!error.empty()){toast(error,Notice::Error);return false;}
+            lab.save();
         }
+        return true;
     }
     void pager(float x,float y,float w,int pageNo,int count,int prev,int next){
         plainIcon("hm-left.png"_spr,x+10,y,10,prev,18,pageNo>0?white:muted);
@@ -67,7 +69,7 @@
         }
         if(f.options=="anchor")return hx::split(hx::anchors)[int(bag.n("anchor",0,0,8))];
         auto nl=v.find('\n');if(nl!=v.npos)v=v.substr(0,nl);
-        if(v.size()>32)v=v.substr(0,29)+"...";
+        if(v.size()>32)v=hx::prefixBytes(v,29)+"...";
         return v.empty()?"Edit":v;
     }
     void fieldCell(float x,float y,float w,float h,int index,bool dense=false){
@@ -214,7 +216,7 @@
         }else if((editing.key=="value"||editing.key=="condition")&&!fieldDraft.empty()){
             hx::Expression e(vars,fieldDraft);result=e.evaluate();error=e.error;
         }else if(editing.options=="number"&&editing.checked(fieldDraft).empty())error="Enter a number";
-        text(sliderPreview,error.empty()?result.substr(0,100):error,38,69,8,error.empty()?purple:ccColor3B{255,130,145},true,width-68);
+        text(sliderPreview,error.empty()?hx::prefixBytes(result,100):error,38,69,8,error.empty()?purple:ccColor3B{255,130,145},true,width-68);
     }
     bool fieldAction(int id){
         if(fieldIndex<0){
@@ -229,7 +231,7 @@
                 int origin=selected;
                 int dest=value=="+event"?lab.journal.project.attachEvent(origin):int(bag->n("event"));
                 if(!dest){toast("Cannot create event",Notice::Warning);return false;}
-                if(value=="+event")changed();
+                if(value=="+event"&&!changed())return false;
                 selectProject(dest);eventOrigin=origin;
                 drawer=fold=mobileStudio();revealPage=true;return true;
             }
@@ -255,9 +257,11 @@
             if(hx::clean(fieldDraft).empty()){toast("Enter some label text",Notice::Warning);return false;}
             if(!preview.error.empty()){toast(preview.error,Notice::Error);return false;}
             auto prior=selectedItem();int hud=prior?(prior->kind==hx::Hud?prior->id:prior->link("hud")):0;
+            if(hx::clean(newLabelName).size()>48){toast("Label names can use up to 48 UTF-8 bytes",Notice::Warning);return false;}
             int label=doc.addLabel(newLabelName,fieldDraft,hud);
             if(!label){toast("Cannot add label",Notice::Warning);return false;}
-            selectProject(label);templateChoice=-1;drawer=fold=mobileStudio();changed();
+            if(!changed())return false;
+            selectProject(label);templateChoice=-1;drawer=fold=mobileStudio();
             toast("Label created");return true;
         }
         if(id==1180){
@@ -274,7 +278,8 @@
                 if(value!=editing.read(*bag)||!bag->data.contains("anchor"))hx::anchorItem(*selectedItem(),int(hx::number(value)));
             }else applyField(*bag,editing,value);
             if(page==6&&editing.key=="accent")lab.menu.set("accentOn",1);
-            changed();fieldIndex=-1;return true;
+            if(!changed())return false;
+            fieldIndex=-1;return true;
         }
         if(id==1181){fieldIndex=-1;return true;}
         if(id==1182||id==1183){
@@ -284,7 +289,9 @@
         }
         if(id==1185||id==1186){suggestionPage=std::clamp(suggestionPage+(id==1185?-1:1),0,choices.empty()?int((suggestions.size()-1)/3):int((choices.size()-1)/12));return true;}
         if(id>=1187&&id<=1189&&nameInput){
-            auto v=suggestions.at(suggestionPage*3+id-1187);
+            auto index=size_t(suggestionPage*3+id-1187);
+            if(index>=suggestions.size())return false;
+            auto const& v=suggestions[index];
             bool braces=editing.key=="text"||editing.key=="newFormat"||editing.key.starts_with("argument");
             auto pos=std::clamp(nameInput->getCursorPos(),0,int(hypermenu::studio::codepoints(fieldDraft)));
             size_t i=0;

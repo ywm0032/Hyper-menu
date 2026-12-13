@@ -31,7 +31,7 @@ struct Workspace {
                 if(save)mod()->setSavedValue(key,f.read(bag));
                 else{
                     auto val=mod()->getSavedValue<std::string>(key,f.initial);
-                    auto v=f.checked(val);bag.put(f.key,v.empty()?f.initial:v);
+                    bag.put(f.key,f.restored(val));
                 }
             }
         };
@@ -110,7 +110,7 @@ struct Workspace {
             auto k=toolKey(i);cfg.enabled[i]=flag(k+"enabled");cfg.suspended[i]=mod()->getSavedValue<int>(k+"paused",-1);
             for(auto const& f:hx::options(i)){
                 auto v=mod()->getSavedValue<std::string>(k+f.key,f.initial);
-                cfg.opt[i].put(f.key,f.checked(v).empty()?f.initial:f.checked(v));
+                cfg.opt[i].put(f.key,f.restored(v));
             }
         }
         if(!mod()->hasSavedValue("dense-paired-trails")){
@@ -142,6 +142,14 @@ struct Workspace {
         if(!source.empty()){
             warning=journal.project.load(source);
             if(warning.empty())journal.saved=journal.project.save();
+            else{
+                // Keep the original available before a later autosave can replace it.
+                auto path=mod()->getSaveDir()/"hyper-workspace-recovery.hui";
+                bool saved=geode::utils::file::writeString(path,source).isOk();
+                warning=saved?"Workspace invalid. Original saved as hyper-workspace-recovery.hui":
+                    "Workspace invalid. Could not save a recovery copy.";
+                log::warn("{}",warning);
+            }
         }
         for(auto const& v:hx::variables)vars.put(v,"0");
         for(auto const& p:hx::specs)if(p.title.empty())log::warn("Missing tool description");
@@ -203,6 +211,14 @@ struct Workspace {
             mod()->setSavedValue(key+"heat",cells);
         }
     }
+    void forget(PlayLayer* l){
+        if(owner!=l)return;
+        owner=nullptr;attached=false;speedHeld=false;budget=false;
+        shortcutAction=confirm=-1;attempt={};clicks={};clock={};
+        stopping=restartFull=previewFinish=platformOverride=false;
+        restartAt=-1;deadAt=-10;inputAt=-1;frameSteps=0;
+        overlays.reset();
+    }
     void open(PlayLayer* l){
         load();owner=l;attempt={};attached=false;stats={};platformOverride=false;speedHeld=false;shortcutAction=confirm=-1;resetEvents();nativeBoxesVisible=false;selectedStart=-1;
         checkpointNames.clear();cpHistory.clear();modeDeaths={};
@@ -259,7 +275,12 @@ void frameLimit(bool game){
     if(lab.cfg.enabled[hx::Vsync]||saved>=0){
         auto setSwap=reinterpret_cast<SetSwap>(wglGetProcAddress("wglSwapIntervalEXT"));
         auto getSwap=reinterpret_cast<GetSwap>(wglGetProcAddress("wglGetSwapIntervalEXT"));
-        if(setSwap&&getSwap){
+        // Some Windows OpenGL drivers return non-callable sentinel values.
+        auto callable=[](auto proc){
+            auto address=reinterpret_cast<std::uintptr_t>(proc);
+            return address>3&&address!=std::numeric_limits<std::uintptr_t>::max();
+        };
+        if(wglGetCurrentContext()&&callable(setSwap)&&callable(getSwap)){
             if(saved<0)saved=getSwap();
             setSwap(lab.cfg.enabled[hx::Vsync]?int(lab.opt(hx::Vsync).yes("on",true)):saved);
             if(!lab.cfg.enabled[hx::Vsync])saved=-1;
@@ -275,7 +296,7 @@ void musicSettings(PlayLayer* l){
         audio->setBackgroundMusicVolume(float(lab.opt(hx::Music).n("volume",.8)));
         if(lab.opt(hx::Music).yes("sync",true)){
             double pos=1000*l->m_gameState.m_levelTime+lab.opt(hx::Music).n("offset");
-            audio->setMusicTimeMS(unsigned(std::clamp(pos,0.,36000000.)),false,0);
+            if(std::isfinite(pos))audio->setMusicTimeMS(unsigned(std::clamp(pos,0.,36000000.)),false,0);
         }
     }
     lab.musicSync=false;

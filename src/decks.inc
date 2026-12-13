@@ -90,7 +90,7 @@
             if(!held&&mod()->getSavedValue<std::string>(key+"factor","").empty()){toast("Hold this slot to save",Notice::Info);return;}
             for(auto const& f:hx::options(hx::Speed)){
                 if(held)mod()->setSavedValue(key+f.key,f.read(a));
-                else a.put(f.key,mod()->getSavedValue<std::string>(key+f.key,f.initial));
+                else a.put(f.key,f.restored(mod()->getSavedValue<std::string>(key+f.key,f.initial)));
             }
             if(!held)changed();
             toast(held?"Speed preset saved":"Speed preset loaded");return;
@@ -132,11 +132,15 @@
         if(id==1754){
             auto editor=LevelEditorLayer::get();
             if(!editor||!editor->m_level){toast("Open your local level editor",Notice::Info);return;}
+            if(!editor->m_editorUI||editor->m_playbackMode!=PlaybackMode::Not){
+                toast("Stop the playtest before copying",Notice::Info);return;
+            }
             auto data=editor->getLevelString();
             if(data.empty()||data.size()>8000000){toast("Cannot copy the current level",Notice::Error);return;}
-            auto copy=GameLevelManager::sharedState()->createNewLevel();
+            auto levels=GameLevelManager::sharedState();
+            auto copy=levels?levels->createNewLevel():nullptr;
             if(!copy){toast("Local copy failed",Notice::Error);return;}
-            copy->m_levelName=std::string(editor->m_level->m_levelName)+" copy";
+            copy->m_levelName=hx::prefixBytes(std::string(editor->m_level->m_levelName),13)+" copy";
             copy->m_audioTrack=editor->m_level->m_audioTrack;copy->m_songID=editor->m_level->m_songID;
             copy->m_levelString=ZipUtils::compressString(data,false,0,0);toast("Local copy saved");return;
         }

@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstddef>
@@ -57,14 +58,38 @@ template<class Bytes>bool validAvatarPng(Bytes const& data){
     if(u32(8)!=13||byte(12)!='I'||byte(13)!='H'||byte(14)!='D'||byte(15)!='R')return false;
     const auto w=u32(16),h=u32(20);
     if(!w||!h||w>1024||h>1024||byte(26)||byte(27)||byte(28)>1)return false;
-    // Check chunk boundaries before sending a local file to the game decoder.
-    bool imageData=false;
-    for(std::size_t i=33; i+12<=data.size();){
+    const auto depth=byte(24),type=byte(25);
+    if(type!=0&&type!=2&&type!=3&&type!=4&&type!=6)return false;
+    if(depth!=8&&!(depth==16&&type!=3)&&!((type==0||type==3)&&(depth==1||depth==2||depth==4)))return false;
+    // Reject incomplete imports before handing them to the platform decoder.
+    // The CRC covers the four type bytes and payload of each PNG chunk.
+    static constexpr auto table=[]{
+        std::array<std::uint32_t,256> values{};
+        for(unsigned i=0;i<256;++i){
+            std::uint32_t v=i;
+            for(int k=0;k<8;++k)v=(v>>1)^((v&1)?0xedb88320u:0u);
+            values[i]=v;
+        }
+        return values;
+    }();
+    bool imageData=false,palette=false;
+    for(std::size_t i=8; i+12<=data.size();){
         const auto length=u32(i);
         if(length>data.size()-i-12)return false;
         const auto tag=u32(i+4);
-        if(tag==0x49444154u && length>0)imageData=true; // IDAT
-        if(tag==0x49454e44u)return imageData && length==0; // IEND
+        std::uint32_t crc=0xffffffffu;
+        for(std::size_t j=i+4;j<i+8+length;++j)crc=table[(crc^byte(j))&255]^(crc>>8);
+        if((crc^0xffffffffu)!=u32(i+8+length))return false;
+        if(tag==0x49484452u&&i!=8)return false;
+        if(tag==0x504c5445u){
+            if(imageData||palette||!length||length>768||length%3)return false;
+            palette=true;
+        }
+        if(tag==0x49444154u&&length>0){
+            if(type==3&&!palette)return false;
+            imageData=true;
+        }
+        if(tag==0x49454e44u)return imageData&&length==0;
         i+=12+length;
     }
     return false;

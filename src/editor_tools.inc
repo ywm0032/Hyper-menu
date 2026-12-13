@@ -115,10 +115,11 @@
         if(!layoutDraft.ready()||layoutDraft.ids!=ids||layoutDraft.before!=points){
             editorResult="Selection changed. Preview the layout again.";layoutDraft={};return;
         }
-        auto backup=UndoObject::createWithTransformObjects(picked,UndoCommand::Transform);
+        // Snapshot the selection before any native undo or move callback runs.
+        auto objects=CCArray::create();objects->addObjectsFromArray(picked);
+        auto backup=UndoObject::createWithTransformObjects(objects,UndoCommand::Transform);
         if(!backup){editorResult="Unable to record undo. Nothing moved.";layoutDraft={};return;}
         level->addToUndoList(backup,false);
-        auto objects=CCArray::create();objects->addObjectsFromArray(picked);
         size_t i=0;
         for(auto obj:CCArrayExt<GameObject>(objects)){
             auto from=points[i],to=layoutDraft.after[i];++i;
@@ -141,17 +142,20 @@
         if(group<1){toast("Choose a positive group number",Notice::Warning);return;}
         std::vector<CCPoint> targets,sources;
         for(auto obj:CCArrayExt<GameObject>(level->m_objects)){
-            if(!obj)continue;
+            if(!obj||!wb::Point{obj->getPositionX(),obj->getPositionY()}.valid())continue;
             if(obj->m_groups)for(int j=0;j<obj->m_groupCount&&j<10;++j)
                 if(obj->getGroupID(j)==group){targets.push_back(obj->getPosition());break;}
             if(auto effect=typeinfo_cast<EffectGameObject*>(obj);effect&&effect->m_targetGroupID==group)sources.push_back(effect->getPosition());
         }
         if(targets.empty()||sources.empty()){toast("No trigger links for this group",Notice::Info);return;}
         auto d=canvasFor(layer,connectionID,9900);int count=0;
+        // Coincident trigger centres also consume work, even if no line is drawn.
+        int pairs=0;
         for(auto a:sources){
-            if(count>=256)break;
+            if(count>=256||pairs>=4096)break;
             for(auto b:targets){
-                if(count>=256)break;
+                if(count>=256||pairs>=4096)break;
+                ++pairs;
                 if(a.x==b.x&&a.y==b.y)continue;
                 d->drawSegment(a,b,.6f,ink(0xbe82ff,.64));
                 d->drawDot(b,2.5f,ink(0x54e8bf));++count;
@@ -187,7 +191,7 @@
         float startX=22,totalW=width-34,side=std::min(112.f,totalW*.24f);
         float x=startX+side+13,w=totalW-side-20;
         auto l=LevelEditorLayer::get();
-        auto ui=l?l->m_editorUI:nullptr;
+        auto ui=l&&l->m_level?l->m_editorUI:nullptr;
         int count=l&&l->m_objects?int(l->m_objects->count()):0;
         int picked=ui?int(editorSelection(ui)->count()):0;
         pageHeading("hm-ruler.png"_spr,"Editor Tools",ui?std::to_string(count)+" objects    /    "+std::to_string(picked)+" selected":"Build, inspect and organise local levels");
@@ -215,8 +219,9 @@
             command("hm-book.png"_spr,"Read editor guide",x+4,43,std::min(134.f,w-8),24,3080,true,8.2f);
             return;
         }
-        if(layoutDraft.ready()){drawLayoutDraft(x,w);return;}
         bool live=l->m_playbackMode!=PlaybackMode::Not;
+        if(live)layoutDraft={};
+        if(layoutDraft.ready()){drawLayoutDraft(x,w);return;}
         if(live&&editorTab!=7){
             heading("Playtest in progress",x,147,11,white,w);
             label("Stop playtesting to edit this level safely.",x,125,8.4f,muted,w);
@@ -312,9 +317,9 @@
         if(id==3080){openChapter("Editor Tools");return;}
         if(id==3070){layoutDraft={};return;}
         auto l=LevelEditorLayer::get();
-        if(!l||!l->m_editorUI)return;
+        if(!l||!l->m_level||!l->m_editorUI){layoutDraft={};return;}
         auto ui=l->m_editorUI;
-        if(l->m_playbackMode!=PlaybackMode::Not&&id!=3061&&(id<1170||id>1173))return;
+        if(l->m_playbackMode!=PlaybackMode::Not&&id!=3061&&(id<1170||id>1173)){layoutDraft={};return;}
         editorResult.clear();
         if(id>=3081&&id<=3085){backupSlot=id-3081;return;}
         if(id>=3030&&id<3030+wb::MoveCount){editObjects(l,id-3030,false);return;}
@@ -381,13 +386,18 @@
         if(id==1164){backupSlot=snapshot(l);toast(backupSlot>=0?"Local backup saved":"Backup failed",backupSlot>=0?Notice::Success:Notice::Error);backupSlot=std::max(0,backupSlot);return;}
         if(id==1165){
             auto key=editorKey(l)+std::to_string(backupSlot);
-            auto result=geode::utils::file::readString(mod()->getSaveDir()/(key+".level"));
+            auto path=mod()->getSaveDir()/(key+".level");
+            auto size=asp::fs::fileSize(path);
+            if(!size.isOk()){toast("No saved version",Notice::Info);return;}
+            if(std::move(size).unwrap()>8000000){toast("Snapshot too large",Notice::Error);return;}
+            auto result=geode::utils::file::readString(path);
             if(!result.isOk()){toast("No saved version",Notice::Info);return;}
             auto raw=std::move(result).unwrap();
             if(raw.empty()||raw.size()>8000000||raw.find(';')==std::string::npos){toast("Invalid snapshot",Notice::Error);return;}
-            auto copy=GameLevelManager::sharedState()->createNewLevel();
+            auto levels=GameLevelManager::sharedState();
+            auto copy=levels?levels->createNewLevel():nullptr;
             if(!copy){toast("Could not create a copy",Notice::Error);return;}
-            copy->m_levelName=std::string(l->m_level->m_levelName).substr(0,13)+" copy";
+            copy->m_levelName=hx::prefixBytes(std::string(l->m_level->m_levelName),13)+" copy";
             copy->m_levelString=ZipUtils::compressString(raw,false,0,0);
             toast("Restored to a new local level");return;
         }

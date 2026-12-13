@@ -68,7 +68,7 @@ struct FixedClock {
     int take(double dt,double rate){
         if(!std::isfinite(dt)||dt<=0||!std::isfinite(rate)||rate<1)return 0;
         backlog=std::min(backlog+dt,.25);
-        int steps=std::min(32,int(std::floor(backlog*rate+1e-8)));
+        int steps=int(std::min(32.,std::floor(backlog*rate+1e-8)));
         backlog=std::max(0.,backlog-steps/rate);
         return steps;
     }

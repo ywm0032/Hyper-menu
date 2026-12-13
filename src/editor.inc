@@ -45,6 +45,7 @@
         in->setPlaceholderColor({167,162,184,255});
         const float pitch=multi?editorPitch:std::min(9.f,h*.58f);
         const auto face=in->getContentLabel();
+        if(!face){label("Font unavailable",x+4,y+h/2,7,muted,w-8);return nullptr;}
         const float fontScale=pitch/std::max(1.f,face->getLineHeight());
         in->setFontScale(fontScale);in->setPlaceholderScale(fontScale);
         in->setMaxCharCount(multi?hypermenu::studio::maxSource:40);
@@ -52,7 +53,7 @@
             in->setWrap(false);
             in->setOverflowMode(TextInput::OverflowMode::Clip);
         }
-        in->setString(value);
+        in->setString(hx::validText(value)?value:"");
         canvas->addChild(in,4);
         editorInputs.push_back(CCRect(x,y,w,h));
         return in;
@@ -102,6 +103,7 @@
     void syncEditor(){
         if(!codeInput||!numbers||!statusLine)return;
         auto face=codeInput->getContentLabel();
+        if(!face)return;
         auto const& source=codeInput->getString();
         const int cursor=codeInput->getCursorPos();
         const float scroll=face->getPositionY();

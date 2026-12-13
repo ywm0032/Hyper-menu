@@ -39,7 +39,8 @@
             if(p->type()=="Text")p->put("text","FPS: {fps:0}");
             if(p->type()=="Graph")p->put("value","fps");
         }
-        selectProject(id);changed();drawer=false;fold=mobileStudio();templateChoice=-1;librarian=false;
+        if(!changed())return;
+        selectProject(id);drawer=false;fold=mobileStudio();templateChoice=-1;librarian=false;
         toast("Created "+hx::keyword[k]);
     }
     void itemList(float x,float w,int per=5){
@@ -286,6 +287,7 @@
         nextPreview=now+.4;sampleVariables(lab.owner,false);refreshPreview();
     }
     void formatScreen(){
+        if(!lab.warning.empty()){toast(lab.warning,Notice::Warning,6);lab.warning.clear();}
         if(sourceOpen){workspaceCode();return;}
         if(templateChoice>=0){templateScreen();return;}
         if(librarian){variableScreen();return;}
@@ -381,7 +383,8 @@
     }
     void paintProjectSource(){
         if(!codeInput)return;
-        auto face=codeInput->getContentLabel();face->validate();std::vector<int> colours;
+        auto face=codeInput->getContentLabel();if(!face)return;
+        face->validate();std::vector<int> colours;
         bool key=true,comment=false,expression=false;
         for(unsigned char c:scriptText){
             if((c&0xc0)==0x80)continue;
@@ -445,7 +448,9 @@
         if(!error.empty()){toast(error,Notice::Error);return false;}
         if(id==1657){toast("HyperScript validated");return false;}
         if(id==1656){recordScript(hx::document(parsed.items.front()));return true;}
-        *selectedItem()=parsed.items.front();changed();mod()->setSavedValue("draft-item",std::string{});sourceOpen=false;page=3;revealPage=true;
+        *selectedItem()=parsed.items.front();
+        if(!changed())return false;
+        mod()->setSavedValue("draft-item",std::string{});sourceOpen=false;page=3;revealPage=true;
         if(id==1651){
             auto p=selectedItem();auto link=p->link("event");
             if(p->kind!=hx::Event&&link&&lab.journal.project.find(link))selectProject(link);
@@ -456,7 +461,7 @@
         toast("Workspace saved");return true;
     }
     void chooseFile(bool png,bool merge=false){
-        if(pickingFile)return;
+        if(pickingFile||pickingAvatar)return;
         if(png&&(!selectedItem()||kind!=hx::Image)){toast("Create an image first",Notice::Info);return;}
         pickingFile=true;auto request=++pickerSerial;auto id=selected;auto revision=lab.journal.revision;
         geode::utils::file::FilePickOptions options;
@@ -471,7 +476,7 @@
                 panel->pickingFile=false;
                 if(!result.isOk()){toast("File picker unavailable",Notice::Error);return;}
                 auto chosen=std::move(result).unwrap();if(!chosen)return;
-                if(panel->page!=3||panel->selected!=id||lab.journal.revision!=revision){toast("Workspace changed. Choose the file again.",Notice::Warning);return;}
+                if(panel->page!=3||panel->selected!=id||panel->fieldIndex>=0||panel->sourceOpen||panel->dragging>=0||lab.journal.revision!=revision){toast("Workspace changed. Choose the file again.",Notice::Warning);return;}
                 auto size=asp::fs::fileSize(*chosen);
                 if(!size.isOk()||std::move(size).unwrap()>(png?hypermenu::maxAvatarBytes:hx::Project::maxSize)){toast("File too large",Notice::Error);return;}
                 if(png){
@@ -495,14 +500,16 @@
                         int next=0;
                         auto err=lab.journal.project.merge(source,next);
                         if(!err.empty()){toast(err,Notice::Error);return;}
-                        panel->selectProject(next);panel->changed();panel->render();
+                        if(!panel->changed())return;
+                        panel->selectProject(next);panel->render();
                         toast("Imported with connections");return;
                     }
                     hx::Project imported;auto err=imported.load(source);
                     if(!err.empty()){toast(err,Notice::Error);return;}
                     lab.journal.project=std::move(imported);panel->selectProject(0);
                 }
-                panel->changed();panel->render();
+                if(!panel->changed())return;
+                panel->render();
                 toast(png?"Image imported":"Project imported. Undo to return.");
             });
     }
@@ -546,7 +553,7 @@
             else newProjectItem(k);
         }else if(id==1521||id==1522)listPage+=id==1521?-1:1;
         else if(id==1523&&p){
-            auto next=doc.copy(selected);if(next){selectProject(next);changed();toast("Item duplicated");}
+            auto next=doc.copy(selected);if(next){if(!changed())return false;selectProject(next);toast("Item duplicated");}
             else toast("Workspace full",Notice::Warning);
         }else if((id==1524||id==1525)&&p){
             doc.move(selected,id==1524?-1:1);selectProject(selected);changed();
@@ -586,7 +593,8 @@
                 int k=doc.add(hx::Label);
                 auto label=doc.find(k);if(!label)return false;
                 label->put("name",name);label->put("text",name+"  {"+name+"}");
-                selectProject(k);librarian=false;changed();
+                if(!changed())return false;
+                selectProject(k);librarian=false;
             }
         }
         return true;

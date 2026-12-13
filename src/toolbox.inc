@@ -287,7 +287,7 @@
                 auto& a=lab.cfg.opt[tool];
                 for(auto const& f:hx::options(tool)){
                     if(id==1105)mod()->setSavedValue(prefix+"preset-"+f.key,f.read(a));
-                    else a.put(f.key,id==1104?f.initial:mod()->getSavedValue<std::string>(prefix+"preset-"+f.key,f.initial));
+                    else a.put(f.key,id==1104?f.initial:f.restored(mod()->getSavedValue<std::string>(prefix+"preset-"+f.key,f.initial)));
                 }
                 if(id==1105)mod()->setSavedValue(prefix+"preset",true);else changed();
                 toast(id==1104?"Defaults restored":id==1105?"Preset saved":"Preset loaded");

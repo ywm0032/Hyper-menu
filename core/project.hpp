@@ -84,7 +84,7 @@ struct Project {
         // Adding the record may reallocate the project.
         item=find(origin);
         item->set("event",id);
-        auto e=find(id);e->put("name",item->title()+" event");
+        auto e=find(id);e->put("name",prefixBytes(item->title(),42)+" event");
         if(!item->link("animation")){
             e->put("action","Colour");e->put("argument","#A855F7");
         }
@@ -93,7 +93,7 @@ struct Project {
     int copy(int id){
         auto old=find(id);if(!old||items.size()>=capacity||next>=999999)return 0;
         Item it=*old;it.id=next++;
-        it.put("name",it.kind==Variable?"value"+std::to_string(it.id):it.title().substr(0,36)+" copy");
+        it.put("name",it.kind==Variable?"value"+std::to_string(it.id):prefixBytes(it.title(),36)+" copy");
         if(it.drawable())it.set("y",it.n("y",8)+16);
         items.push_back(it);return it.id;
     }
@@ -166,6 +166,7 @@ struct Project {
     // Decode into a temporary project so an invalid import never damages the open one.
     string load(string const& src){
         if(src.empty()||src.size()>maxSize||src.find('\0')!=src.npos)return "Invalid project size";
+        if(!validText(src))return "Invalid UTF-8 in project";
         Project temp;std::istringstream in(src);string line;int row=0;
         auto error=[&](string const& msg){return "Line "+std::to_string(row)+"  "+msg;};
         while(std::getline(in,line)){
@@ -264,7 +265,7 @@ struct EventBus {
                 string raw=e->get("argument"+suffix,"1");
                 auto v=hypermenu::hx::format(raw,vars);
                 if(!v.error.empty())continue;
-                auto value=v.plain.substr(0,512);
+                auto value=prefixBytes(v.plain,512);
                 if(op=="Notify"){notice=value;until=now+2;continue;}
                 if(op=="Sound"){sound=value=="click"?"click":"notify";continue;}
                 if(op=="Switch HUD"){
@@ -310,6 +311,24 @@ struct Pose {
     double alpha=1,scale=1,angle=0,x=0,y=0,progress=1;
     bool type=false,count=false;
     int tint=-1;
+};
+// Only changes to the rendered glyphs or their style require new text nodes.
+// Transform, alpha and position still update each frame on their parent.
+struct TextFrame {
+    Rich rich;
+    int tint=-1;
+    double reveal=-1,count=-1;
+    TextFrame(Rich value,Pose const& pose):rich(std::move(value)),tint(pose.tint),
+        reveal(pose.type?pose.progress:-1),count(pose.count?pose.progress:-1){}
+    bool sameAs(TextFrame const& last)const{
+        if(tint!=last.tint||reveal!=last.reveal||count!=last.count||
+           rich.error!=last.rich.error||rich.spans.size()!=last.rich.spans.size())return false;
+        for(size_t i=0;i<rich.spans.size();++i){
+            auto const& a=rich.spans[i];auto const& b=last.rich.spans[i];
+            if(a.content!=b.content||a.style.data!=b.style.data)return false;
+        }
+        return true;
+    }
 };
 inline Pose pose(Item const& a,double elapsed,bool reduced){
     Pose out;if(reduced)return out;

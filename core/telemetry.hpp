@@ -65,11 +65,28 @@ struct Attempt {
         bool edge=time-lastHit>.08;
         lastHit=time;if(edge)++contacts;return edge;
     }
+    static constexpr size_t pathLimit=14400;
     void sample(double delta,double pct,double x,double y,bool touched){
-        time+=delta;progress=std::max(progress,pct);
+        if(!(delta>0)||!std::isfinite(time+delta))return;
+        time+=delta;
+        if(std::isfinite(pct))progress=std::max(progress,std::clamp(pct,0.,100.));
         if(touched)contactTime+=delta;
-        if(path.size()<14400&&(path.empty()||time-path.back().t>=1./60.-.0001))
-            path.push_back({time,x,y,float(pct),touched?2:held()>0?1:0});
+        if(!std::isfinite(x)||!std::isfinite(y)||!std::isfinite(pct)||
+           (!path.empty()&&time-path.back().t<1./60.-.0001))return;
+        if(path.size()>=pathLimit){
+            // Keep the most recent ten seconds intact for trails and timing.
+            // Thin only the older ghost path, retaining coverage from the start.
+            auto cut=path.size()-600;
+            double stride=(path[cut-1].t-path.front().t)/(pathLimit/2);
+            size_t keep=1;
+            for(size_t i=1;i<path.size();++i){
+                if(i<cut&&path[i].t-path[keep-1].t<stride)continue;
+                if(keep!=i)path[keep]=path[i];
+                ++keep;
+            }
+            path.resize(keep);
+        }
+        path.push_back({time,x,y,float(std::clamp(pct,0.,100.)),touched?2:held()>0?1:0});
     }
     Sample const* at(double t)const{
         auto i=std::lower_bound(path.begin(),path.end(),t,[](auto const& p,double time){return p.t<time;});

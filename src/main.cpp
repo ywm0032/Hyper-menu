@@ -102,7 +102,7 @@ const auto line=rgba(.30f,.29f,.35f,.25f);
 const auto violet=rgba(.42f,.30f,.68f);
 const ccColor3B white={250,248,253},muted={191,188,205},purple={199,154,255};
 void rect(CCDrawNode* d,float x,float y,float w,float h,float radius,ccColor4F fill,ccColor4F border=rgba(0,0,0,0)){
-    if(w<=0||h<=0)return;
+    if(!d||w<=0||h<=0||!std::isfinite(x+y+w+h+radius))return;
     radius=std::clamp(radius,0.f,std::min(w,h)*.5f);
     if(radius<.05f){
         CCPoint quad[]={{x,y},{x+w,y},{x+w,y+h},{x,y+h}};
@@ -232,6 +232,7 @@ CCNode* text(CCNode* parent,std::string const& value,float x,float y,float size,
         }
     }
     // Keep international account names readable via the system font.
+    if(!hypermenu::hx::validText(value))return nullptr;
     auto label=CCLabelTTF::create(value.c_str(),FONT,size);
     if(!label)return nullptr;
     label->setAnchorPoint({left?0.f:.5f,.5f});label->setPosition({x,y});label->setColor(color);
@@ -543,7 +544,8 @@ class HyperPanel final:public CCLayer {
     }
     static std::string importAvatar(asp::fs::Path const& chosen,bool theme){
         auto size=asp::fs::fileSize(chosen);
-        if(size.isOk()&&std::move(size).unwrap()>hypermenu::maxAvatarBytes)return "PNG limit is 2 MB";
+        if(!size.isOk())return "Could not read image size";
+        if(std::move(size).unwrap()>hypermenu::maxAvatarBytes)return "PNG limit is 2 MB";
         auto bytes=geode::utils::file::readBinary(chosen);
         if(!bytes.isOk())return "Could not read image";
         auto data=std::move(bytes).unwrap();
@@ -574,7 +576,7 @@ class HyperPanel final:public CCLayer {
         return "Profile updated";
     }
     void pickAvatar(bool theme=false){
-        if(pickingAvatar)return;
+        if(pickingAvatar||pickingFile)return;
         pickingAvatar=true;
         const auto request=++pickerSerial;
         geode::utils::file::FilePickOptions options;
@@ -953,8 +955,19 @@ class HyperPanel final:public CCLayer {
         const auto p=windowBounds().clamp({windowStart.x+dx,windowStart.y+dy});
         canvas->setPosition({p.x,p.y});
     }
+    bool rebuildOnEnter=false;
+    void releaseInputs(){
+        // The keyboard may retain an input after its page leaves the scene.
+        // Detach callbacks while the panel and its preview are still alive.
+        for(auto field:{codeInput,searchInput,nameInput})if(field){
+            field->setCallback({});
+            if(field->isFocused())field->unfocus();
+        }
+        codeInput=searchInput=nameInput=nullptr;
+    }
     void render(){
         if(windowGesture)finishWindowDrag();
+        if(pickingFile||pickingAvatar){++pickerSerial;pickingAvatar=pickingFile=false;}
         // Discard references before dismantling the old page. Finish any
         // interrupted animation at its intended selection when leaving Home.
         active=nullptr;
@@ -964,10 +977,8 @@ class HyperPanel final:public CCLayer {
         heldControl=nullptr;heldId=-1;pressTargets.clear();
         actions.clear();editorInputs.clear();
         sliderKnob=nullptr;sliderPreview=nullptr;sliderDrag=false;stageNode=nullptr;previewRoot=nullptr;playhead=nullptr;placed.clear();dragging=-1;divider=0;
-        if(codeInput)codeInput->unfocus();
-        if(searchInput)searchInput->unfocus();
-        if(nameInput)nameInput->unfocus();
-        codeInput=nullptr;searchInput=nullptr;nameInput=nullptr;resetEditorView();
+        releaseInputs();
+        resetEditorView();
         picker={};
         if(canvas)canvas->removeFromParent();
 
@@ -1044,9 +1055,7 @@ class HyperPanel final:public CCLayer {
         if(closing)return;
         if(windowGesture)finishWindowDrag();
         closing=true;active=nullptr;lab.menuOpen=false;lab.fire("onMenuClose");
-        if(codeInput)codeInput->unfocus();
-        if(searchInput)searchInput->unfocus();
-        if(nameInput)nameInput->unfocus();
+        releaseInputs();
         if(quietMotion()||!lab.menu.yes("animate",true)||!canvas){closeNow();return;}
         canvas->stopAllActions();screenFrame->stopAllActions();
         screenFrame->runAction(CCFadeTo::create(.16f,0));
@@ -1166,10 +1175,21 @@ public:
         if(page==3)tickProject();
         if(codeInput&&page==3&&sourceOpen){
             auto face=codeInput->getContentLabel();
+            if(!face)return;
             if(face->isQuadsDirty()||face->isTextDirty()||canvas->getOpacity()!=paintOpacity){paintProjectSource();paintOpacity=canvas->getOpacity();}
         }else if(codeInput)syncEditor();
     }
-    void onExit()override{lab.menuOpen=false;CCLayer::onExit();}
+    void onEnter()override{
+        CCLayer::onEnter();
+        lab.menuOpen=!closing;
+        if(rebuildOnEnter&&!closing){rebuildOnEnter=false;render();}
+    }
+    void onExit()override{
+        active=nullptr;lab.menuOpen=false;rebuildOnEnter=true;
+        pickingFile=pickingAvatar=false;
+        releaseInputs();
+        CCLayer::onExit();
+    }
     static HyperPanel* create(CCPoint origin){auto p=new HyperPanel;if(p->init(origin)){p->autorelease();return p;}delete p;return nullptr;}
     void registerWithTouchDispatcher()override{CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this,-2000,true);}
     bool ccTouchBegan(CCTouch* touch,CCEvent*)override{
@@ -1365,6 +1385,7 @@ public:
         if(nowSeconds()<nextBackup)return;
         nextBackup=nowSeconds()+120;
         auto l=LevelEditorLayer::get();
+        if(l&&l->m_playbackMode!=PlaybackMode::Not){nextBackup=nowSeconds()+2;return;}
         if(l&&flag("lab-backup")&&snapshot(l)>=0)toast("Local backup saved",Notice::Info);
     }
     static HyperOrb* create(std::string const& ctx){auto p=new HyperOrb;if(p->init(ctx)){p->autorelease();return p;}delete p;return nullptr;}

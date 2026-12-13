@@ -6,9 +6,11 @@ void prepareSession(PlayLayer* game){
 }
 void detachSession(PlayLayer* game){
     if(!game||game!=lab.owner)return;
-    releaseSpeed();lab.shortcutAction=-1;lab.finish();lab.remember();
-    musicSettings(nullptr);lab.owner=nullptr;lab.attached=false;
-    lab.attempt={};lab.resolve(nullptr);frameLimit(false);
+    // Releasing a key normally reapplies every gameplay setting. During exit
+    // the old players, checkpoint UI and platform controls may already be gone.
+    lab.speedHeld=false;lab.shortcutAction=-1;lab.finish();lab.remember();
+    musicSettings(nullptr);lab.forget(game);
+    lab.resolve(nullptr);frameLimit(false);
 }
 void attachSession(PlayLayer* game){
     if(!game||!game->m_player1)return;
@@ -23,14 +25,25 @@ void attachSession(PlayLayer* game){
     }
 }
 class $modify(HyperPlay,PlayLayer){
+public:
+    struct Fields {
+        PlayLayer* session=nullptr;
+        // A cancelled deferred load may be destroyed without entering a scene.
+        // Only invalidate the matching owner. Never call the engine here.
+        ~Fields(){if(session)lab.forget(session);}
+    };
     bool shouldDrawDebugHitboxes(){
         return (lab.owner==this&&nativeBoxes())||PlayLayer::shouldDrawDebugHitboxes();
     }
     void setupHasCompleted(){
         // Bind the saved profile as soon as the player exists. Mount UI only
         // after GD has finished constructing the level and touch controls.
+        m_fields->session=this;
+        Ref<PlayLayer> loading(this);
         prepareSession(this);
-        PlayLayer::setupHasCompleted();attachSession(this);
+        bool prepared=lab.owner==this;
+        PlayLayer::setupHasCompleted();
+        if((prepared&&lab.owner==this)||(!prepared&&PlayLayer::get()==this))attachSession(this);
     }
     void resetLevel(){
         if(lab.owner==this){
@@ -61,6 +74,7 @@ class $modify(HyperPlay,PlayLayer){
         PlayLayer::delayedResetLevel();
     }
     void loadFromCheckpoint(CheckpointObject* cp){
+        Ref<CheckpointObject> checkpoint(cp);
         PlayLayer::loadFromCheckpoint(cp);
         if(this!=lab.owner||!cp||!m_isPracticeMode||!enabled(hx::FixedCP)||!markedAttempt(this))return;
         auto& a=lab.opt(hx::FixedCP);
@@ -87,7 +101,10 @@ class $modify(HyperPlay,PlayLayer){
         if(lab.owner==this&&m_isPaused)frameLimit(false);
     }
     void resume(){
+        m_fields->session=this;
+        Ref<PlayLayer> resuming(this);
         PlayLayer::resume();
+        if(PlayLayer::get()!=this)return;
         attachSession(this);
         if(lab.owner==this){
             lab.resolve(this);updateProtection(this);frameLimit(true);lab.lastClock=0;lab.musicSync=true;
@@ -108,7 +125,7 @@ class $modify(HyperPlay,PlayLayer){
         if(!object||object==m_anticheatSpike){
             PlayLayer::destroyPlayer(player,object);return;
         }
-        if(!lab.owner&&m_player1&&PlayLayer::get()==this)prepareSession(this);
+        if(!lab.owner&&m_player1&&PlayLayer::get()==this){m_fields->session=this;prepareSession(this);}
         if(lab.owner!=this||!player||player->m_isDead||m_hasCompletedLevel||
            (player!=m_player1&&player!=m_player2)){
             TestResultScope scope(this);PlayLayer::destroyPlayer(player,object);return;
@@ -244,6 +261,7 @@ class $modify(HyperClock,GJBaseGameLayer){
         if(!lab.attached&&m_player1&&PlayLayer::get()==static_cast<GJBaseGameLayer*>(this))attachSession(PlayLayer::get());
         auto l=lab.owner;
         if(!l||l!=static_cast<GJBaseGameLayer*>(this)||!l->m_player1||l->m_isPaused){GJBaseGameLayer::update(dt);return;}
+        if(!std::isfinite(dt)||dt<0)dt=0;
         syncMode(l);
         const double now=nowSeconds();
         if(lab.shortcutAction>=0&&!lab.restartFull&&!l->m_hasCompletedLevel){
@@ -303,7 +321,8 @@ class $modify(HyperClock,GJBaseGameLayer){
         }else advance(dt);
         if(lab.owner!=l||lab.stats.attempts!=runAtStart)return;
         lab.updateCost=(nowSeconds()-now)*1000;
-        lab.ticks+=std::max(0,m_tickIndex-before);lab.tickTime+=actual;
+        auto elapsedTicks=std::clamp(double(m_tickIndex)-double(before),0.,1e6);
+        lab.ticks=std::min(10000000,lab.ticks+int(elapsedTicks));lab.tickTime+=actual;
         if(lab.tickTime>=1){lab.tps=int(lab.ticks/lab.tickTime);lab.tickTime=0;lab.ticks=0;}
         if(dt>0)afterPhysics(l,dt,now);
         else readout(l,now);

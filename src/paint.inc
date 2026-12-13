@@ -134,7 +134,17 @@ void richText(CCNode* parent,hx::Rich const& rich,float w,float h,hx::Pose const
         line.node->setPositionX(hx::lineOrigin(w,line.low,line.high,pad,fit,align)/fit);
     body->setScale(fit);body->setPosition({0,(h-(top+bottom)*fit)*.5f});
 }
-void paintWidget(CCNode* root,hx::Item const& it,hx::Bag const& vars,hx::Pose const& pose,std::deque<double> const& series){
+hx::Rich formatWidget(hx::Item const& it,hx::Bag const& vars){
+    auto copy=it;
+    if(!copy.data.contains("align"))copy.put("align",hx::anchorAlignment(it));
+    auto source=it.get("text",it.type()=="Button"?"Action":"FPS: {fps:0}");
+    if(auto ref=lab.journal.project.find(it.link("label"));ref&&ref->kind==hx::Label)source=ref->get("text");
+    // Avoid retaining a copy of the whole source in every styled span.
+    copy.data.erase("text");
+    return hx::format(source,vars,std::move(copy));
+}
+void paintWidget(CCNode* root,hx::Item const& it,hx::Bag const& vars,hx::Pose const& pose,
+                 std::deque<double> const& series,hx::Rich const* prepared=nullptr){
     auto bounds=hudBox(it);float w=bounds.w,h=bounds.h;
     auto t=it.type();auto d=CCDrawNode::create();root->addChild(d,0);
     int c=pose.tint<0?it.color("color",t=="Text"?0xffffff:0xa855f7):pose.tint;
@@ -142,10 +152,9 @@ void paintWidget(CCNode* root,hx::Item const& it,hx::Bag const& vars,hx::Pose co
     auto bg=ink(it.color("background",0x0c0912),it.n("bgOpacity",it.defaultBackdrop(),0,1));
     if(bg.a>0&&t!="Image"&&t!="Icon"&&t!="Divider"&&t!="Spacer")rect(d,0,0,w,h,radius,bg);
     if(t=="Text"||t=="Button"){
-        auto copy=it;
-        if(!copy.data.contains("align"))copy.put("align",hx::anchorAlignment(it));
-        if(auto ref=lab.journal.project.find(it.link("label"));ref&&ref->kind==hx::Label)copy.put("text",ref->get("text"));
-        auto value=hx::format(copy.get("text",t=="Button"?"Action":"FPS: {fps:0}"),vars,copy);
+        hx::Rich local;
+        if(!prepared){local=formatWidget(it,vars);prepared=&local;}
+        auto const& value=*prepared;
         if(!value.spans.empty()&&value.spans.front().style.yes("panel")){
             auto& a=value.spans.front().style;rect(d,0,0,w,h,float(a.n("radius",5,0,30)),ink(a.color("background",0x141418),a.n("bgOpacity",.85,0,1)));
         }

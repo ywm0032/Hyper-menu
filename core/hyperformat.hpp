@@ -19,6 +19,27 @@
 namespace hypermenu::hx {
 using std::string;
 using View = std::string_view;
+// Geode and the platform font renderers expect complete UTF-8 characters.
+inline bool validText(View s){
+    for(size_t i=0;i<s.size();){
+        unsigned char c=s[i++];
+        if(c==0)return false;
+        if(c<128)continue;
+        if(c<0xc2||c>0xf4)return false;
+        size_t extra=c<0xe0?1:c<0xf0?2:3;
+        if(extra>s.size()-i)return false;
+        unsigned char second=s[i];
+        if((c==0xe0&&second<0xa0)||(c==0xed&&second>=0xa0)||
+           (c==0xf0&&second<0x90)||(c==0xf4&&second>=0x90))return false;
+        while(extra--)if((s[i++]&0xc0)!=0x80)return false;
+    }
+    return true;
+}
+inline string prefixBytes(View s,size_t limit){
+    if(s.size()<=limit)return string(s);
+    while(limit&&(s[limit]&0xc0)==0x80)--limit;
+    return string(s.substr(0,limit));
+}
 inline string clean(View s) {
     const auto i=s.find_first_not_of(" \t\r\n");
     return i==s.npos?"":string(s.substr(i,s.find_last_not_of(" \t\r\n")-i+1));
@@ -115,12 +136,13 @@ inline const std::vector<string> defaults=split(
 class Expression {
     Bag const& values;
     string source;
-    View s;
+    size_t end=0;
+    View input()const{return View(source).substr(0,end);}
     size_t at=0;
     int steps=0;
-    void skip(){while(at<s.size()&&std::isspace((unsigned char)s[at]))++at;}
+    void skip(){auto s=input();while(at<s.size()&&std::isspace((unsigned char)s[at]))++at;}
     bool take(View op){
-        skip();if(!s.substr(at).starts_with(op))return false;
+        skip();if(!input().substr(at).starts_with(op))return false;
         at+=op.size();return true;
     }
     string fail(string what){if(error.empty())error=std::move(what);return "0";}
@@ -160,6 +182,7 @@ class Expression {
         if(take("+"))return checked(num(primary(depth+1)));
         if(take("(")){auto v=parse(1,depth+1);if(!take(")"))return fail("Missing )");return v;}
         skip();
+        auto s=input();
         if(at==s.size())return fail("Missing value");
         if(s[at]=='\''||s[at]=='"'){
             auto c=s[at++];auto end=s.find(c,at);
@@ -187,6 +210,7 @@ class Expression {
         return values.get(name);
     }
     string parse(int minPrec,int depth){
+        auto s=input();
         string left=primary(depth);
         while(error.empty()){
             skip();
@@ -218,15 +242,17 @@ class Expression {
     }
 public:
     string error;
-    Expression(Bag const& v,View expr):values(v),source(expr),s(source){}
+    Expression(Bag const& v,View expr):values(v),source(expr){}
     static bool truth(string const& v){double n;return numeric(v,n)?n!=0:!v.empty()&&v!="false"&&v!="off";}
     string evaluate(){
+        error.clear();at=0;steps=0;
+        View s=source;
         if(s.size()>512)return fail("Expression too long");
         auto colon=s.find(':');
         auto fmt=colon==s.npos?"":clean(s.substr(colon+1));
-        s=s.substr(0,colon);
+        end=s.substr(0,colon).size();
         string val=parse(1,0);skip();
-        if(at!=s.size())return fail("Unexpected symbol");
+        if(at!=end)return fail("Unexpected symbol");
         if(!error.empty())return "";
         double n;
         if(fmt.empty())return numeric(val,n)&&val.find('.')!=val.npos?decimal(n):val;
@@ -269,7 +295,9 @@ inline Rich format(View raw,Bag const& values,Bag style={}){
             auto end=raw.find('}');
             if(end==raw.npos){r.error="Missing }";break;}
             if(show){
-                Expression e(values,raw.substr(1,end-1));buffer+=e.evaluate();r.error=e.error;
+                Expression e(values,raw.substr(1,end-1));auto value=e.evaluate();r.error=e.error;
+                if(r.plain.size()+buffer.size()+value.size()>3072){r.error="Label output too large";break;}
+                buffer+=value;
             }
             raw.remove_prefix(end+1);continue;
         }

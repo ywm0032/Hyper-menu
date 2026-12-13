@@ -62,3 +62,17 @@ Run on Windows and Android64 with a disposable local level. Keep the development
 - Read and swipe on a phone, open Contents, search a setting, copy a code sample and check that bookmarks and reading position survive a restart. Compare with Reduced Motion on and off.
 - Test hitbox trails at 30, 60, 120 and 240 FPS. Compare the blue track through the red grid against a normal jump. Check dual mode, mini changes, teleports, stationary players, a reset and a paused frame. Verify that a custom profile retains non-default colours and settings.
 - On a disposable local level, make a twelve-block selection. Check all 22 filters with locked layers. Compare the preview, Apply, native Undo and Redo in a grid, arc, circle and mirrored staircase. Confirm group links, free ID, focus, analysis and backup restore. Check both single and multi-selection, and that an active playtest blocks edits.
+
+### Stability regression checks for v1.00
+
+The portable suite in `tests/stability.inc` runs with the core job. It covers preset recovery, bad image and text data, long label names, conditional styling, animation updates and a simulated ten-minute attempt.
+
+Use the following checks in the game on both targets.
+
+1. Open a local level, leave during loading, enter another level and repeat pause, restart and quit. Check that there is one HUD, music returns to its usual pitch and the previous attempt's timers do not fire.
+2. Open and close the keyboard while editing a label or source file. Navigate back with the keyboard open. Confirm that text from an old page cannot change a new one.
+3. Link an event to a long label name. Duplicate a name containing a multibyte character. Relaunch and verify both labels and their links.
+4. Check a static label beside a changing counter. Check a conditional colour with unchanged visible text, then a typewriter and count-up animation. Repeat with Reduced Motion.
+5. Play a level past four minutes with a trail enabled, switch size and enter dual mode. Check that the most recent player movement remains visible.
+6. In a separate local copy, preview a layout, change the selection and try Apply. Check undo and redo after a fresh preview. With auto backup enabled, playtest past the backup interval and confirm the snapshot waits for editing to resume.
+7. Repeat with the other mods normally installed. Record the game version, platform, steps and Geode crash log if a check fails.

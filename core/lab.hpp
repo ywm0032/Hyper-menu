@@ -16,7 +16,16 @@ struct Field {
             return decimal(std::clamp(x,lo,hi));
         }
         if(options=="color")return rgb(v)<0?"":hex(rgb(v));
+        if(options=="bool"&&v!="1"&&v!="0")return "";
+        if(options.find('|')!=string::npos){
+            auto allowed=split(options);
+            if(std::find(allowed.begin(),allowed.end(),v)==allowed.end())return "";
+        }
         return v;
+    }
+    string restored(string const& value)const{
+        auto result=checked(value);
+        return result.empty()||result.size()>4096||!validText(result)?initial:result;
     }
 };
 inline Field flagField(string key,string name,bool on=false){return {key,name,on?"1":"0","bool"};}
