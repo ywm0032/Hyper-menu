@@ -196,7 +196,24 @@ std::string gdUsername(){
 }
 bool gdSignedIn(){auto a=GJAccountManager::sharedState();return a&&a->m_accountID>0&&!a->m_username.empty();}
 int totalAttempts(){auto stats=GameStatsManager::sharedState();return stats?std::max(0,stats->getStat("2")):0;}
-CCNode* text(CCNode* parent,std::string const& value,float x,float y,float size,ccColor3B color=white,bool left=true,float maxWidth=0,bool strong=false){
+// Centre the visible text, independent of the font baseline and side bearings.
+// The optional width keeps an adjacent icon and its caption centred together.
+CCPoint glyphCentre(CCLabelBMFont* label,float* visibleWidth){
+    auto size=label->getContentSize();
+    if(!label->getChildrenCount()||size.width<=0||size.height<=0)return {.5f,.5f};
+    float left=1e6f,right=-1e6f,bottom=1e6f,top=-1e6f;
+    for(auto glyph:CCArrayExt<CCNode>(label->getChildren())){
+        if(!glyph||!glyph->isVisible())continue;
+        auto r=glyph->boundingBox();
+        if(r.size.width<=0||r.size.height<=0)continue;
+        left=std::min(left,r.origin.x);right=std::max(right,r.origin.x+r.size.width);
+        bottom=std::min(bottom,r.origin.y);top=std::max(top,r.origin.y+r.size.height);
+    }
+    if(left>=right||bottom>=top)return {.5f,.5f};
+    if(visibleWidth)*visibleWidth=(right-left)*label->getScaleX();
+    return {(left+right)*.5f/size.width,(bottom+top)*.5f/size.height};
+}
+CCNode* text(CCNode* parent,std::string const& value,float x,float y,float size,ccColor3B color=white,bool left=true,float maxWidth=0,bool strong=false,float* visibleWidth=nullptr){
     const bool ascii=std::all_of(value.begin(),value.end(),[](unsigned char c){return c>=32&&c<=126;});
     if(ascii){
         auto label=CCLabelBMFont::create(value.c_str(),strong?"hm-ui-bold.fnt"_spr:"hm-ui-regular.fnt"_spr);
@@ -205,7 +222,7 @@ CCNode* text(CCNode* parent,std::string const& value,float x,float y,float size,
             // Normalize against the actual line height rather than atlas pixels.
             float scale=hypermenu::fontScale(size,label->getContentSize().height);
             if(maxWidth>0&&label->getContentSize().width*scale>maxWidth)scale=maxWidth/label->getContentSize().width;
-            label->setScale(scale);label->setAnchorPoint({left?0.f:.5f,.5f});
+            label->setScale(scale);label->setAnchorPoint(left?CCPoint(0,.5f):glyphCentre(label,visibleWidth));
             label->setPosition({x,y});label->setColor(color);parent->addChild(label,2);return label;
         }
     }
@@ -385,23 +402,12 @@ class HyperPanel final:public CCLayer {
     }
     void caption(CCNode* parent,char const* file,std::string const& title,float w,float h,float size){
         float iconSize=file?std::min(h*.57f,w*.31f):0, gap=file?std::min(4.f,h*.20f):0;
-        auto body=text(parent,localised(title),0,0,size,white,false,std::max(1.f,w-8-iconSize-gap),true);
-        float tw=body?body->getContentSize().width*body->getScaleX():0;
+        float tw=0;
+        auto body=text(parent,localised(title),0,0,size,white,false,std::max(1.f,w-8-iconSize-gap),true,&tw);
+        if(body&&tw<=0)tw=body->getContentSize().width*body->getScaleX();
         auto centre=hx::centreCaption(iconSize,gap,tw);
         if(file)asset(parent,file,centre.icon,0,iconSize,iconSize,white,255,2);
-        if(!body)return;
-        // Font line height includes ascenders and descenders. Align on the
-        // union of the actual visible glyphs for mixed-case button labels.
-        float shift=0;
-        if(body->getChildrenCount()){
-            float low=1e6f,high=-1e6f;
-            for(auto g:CCArrayExt<CCNode>(body->getChildren())){
-                if(!g||!g->isVisible()||!g->getContentSize().height)continue;
-                auto box=g->boundingBox();low=std::min(low,box.origin.y);high=std::max(high,box.origin.y+box.size.height);
-            }
-            if(low<=high)shift=std::clamp((body->getContentSize().height-low-high)*.5f*body->getScaleY(),-size*.17f,size*.17f);
-        }
-        body->setPosition({centre.text,shift});
+        if(body)body->setPosition({centre.text,0});
     }
     void button(std::string const& title,float x,float y,float w,float h,int id,bool selected=false){
         auto node=control(x,y,w,h,id);

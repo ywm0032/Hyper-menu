@@ -34,6 +34,11 @@ def bake(name, family, source, pixels, weight, columns):
         assert w + 2 * margin <= cell_w and h + 2 * margin <= cell_h and y + h < 512
         if w and h:
             draw.text((x-l, y-t), c, font=font, anchor="ls", fill="white")
+            # Preserve advances and baselines. Cocos uses each glyph's rectangle
+            # to centre a run, so transparent side bearings belong in offsets.
+            left, top, right, bottom = atlas.crop((x, y, x+w, y+h)).getchannel("A").getbbox()
+            x, y, l, t = x+left, y+top, l+left, t+top
+            w, h = right-left, bottom-top
         rows.append(f'char id={code} x={x} y={y} width={w} height={h} xoffset={l} yoffset={ascent+t} xadvance={round(font.getlength(c))} page=0 chnl=15')
     rows.append('kernings count=0')
     atlas.save(out / f"{name}.png", optimize=True)

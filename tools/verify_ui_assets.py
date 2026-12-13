@@ -25,7 +25,7 @@ for name in list(required):
                 code, x, y, w, h = map(int, values)
                 assert x >= 2 and y >= 2 and x+w+2 <= atlas.width and y+h+2 <= atlas.height, name
                 if code != 32:
-                    assert alpha.crop((x, y, x+w, y+h)).getbbox(), (name, code)
+                    assert alpha.crop((x, y, x+w, y+h)).getbbox() == (0, 0, w, h), (name, code)
                 border = alpha.crop((x-2, y-2, x+w+2, y+h+2))
                 border.paste(0, (2, 2, w+2, h+2))
                 assert border.getbbox() is None, (name, code)
