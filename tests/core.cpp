@@ -3,6 +3,8 @@
 #include "runtime.hpp"
 #include "ui_math.hpp"
 #include "colour_wheel.hpp"
+#include "overlays.hpp"
+#include "welcome.hpp"
 #include "workspace.hpp"
 #include "telemetry.hpp"
 #include "inspector.hpp"
@@ -269,5 +271,6 @@ int main(){
  CHECK(hypermenu::toastRemaining(1,0)==0);
 #include "lab.inc"
 #include "interaction.inc"
+#include "guides.inc"
  std::cout << "All core checks passed\n";
 }

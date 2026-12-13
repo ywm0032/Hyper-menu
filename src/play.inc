@@ -72,13 +72,13 @@ CCDrawNode* canvasFor(CCNode* parent,const char* key,int z){
     if(!d){d=CCDrawNode::create();d->setID(key);parent->addChild(d,z);}
     d->clear();return d;
 }
-void plotBox(CCDrawNode* d,CCPoint p,float w,float h,float angle,int color,float opacity,float stroke){
+void plotBox(CCDrawNode* d,CCPoint p,float w,float h,float angle,int color,float opacity,float stroke,float alpha=1){
     if(!std::isfinite(p.x)||!std::isfinite(p.y)||!std::isfinite(w)||!std::isfinite(h)||!std::isfinite(angle)||w<.1f||h<.1f||w>5000||h>5000)return;
     float c=std::cos(angle),s=std::sin(angle);
     CCPoint q[4];int i=0;
     for(auto v:{CCPoint(-w/2,-h/2),CCPoint(w/2,-h/2),CCPoint(w/2,h/2),CCPoint(-w/2,h/2)})
         q[i++]=CCPoint(p.x+v.x*c-v.y*s,p.y+v.x*s+v.y*c);
-    d->drawPolygon(q,4,ink(color,opacity),stroke*.5f,ink(color));
+    d->drawPolygon(q,4,ink(color,opacity),stroke*.5f,ink(color,alpha));
 }
 bool wantsBoxes(){
     return enabled(hx::Boxes)||(lab.deadAt>=0&&enabled(hx::DeathBoxes));
@@ -108,6 +108,7 @@ bool syncDebugDraw(PlayLayer* l){
     }
     return true;
 }
+#include "player_overlays.inc"
 void worldFeatures(PlayLayer* l,double now){
     using namespace hx;
     auto p=l->m_player1;auto parent=l->m_objectLayer;
@@ -115,10 +116,12 @@ void worldFeatures(PlayLayer* l,double now){
     auto& r=lab.stats.current;auto point=p->getPosition();
     bool pause=enabled(PauseDeath)&&lab.deadAt>=0;
     bool wave=enabled(WaveTrail)&&p->m_isDart;
-    bool boxes=!syncDebugDraw(l)&&(wantsBoxes()||enabled(TestBox));
+    const bool live=wantsBoxes()||enabled(TestBox);
+    bool boxes=!syncDebugDraw(l)&&live;
+    bool players=live||enabled(BoxTrail)||enabled(InputMarks)||enabled(Guides)||enabled(GroundState)||pause;
     bool guides=enabled(hx::GravityGuide)||enabled(hx::PathGuide)||enabled(hx::Coins)||enabled(hx::GhostOn)||enabled(hx::AlwaysTrail);
     bool death=enabled(DeathFX)&&lab.deadAt>=0;
-    if(!guides&&!boxes&&!pause&&!enabled(BoxTrail)&&!enabled(Trail)&&!wave&&!enabled(Ghost)&&!death){
+    if(!guides&&!players&&!enabled(Trail)&&!wave&&!enabled(Ghost)&&!death){
         if(auto old=parent->getChildByID(WORLD_INK))old->removeFromParent();
         return;
     }
@@ -174,18 +177,7 @@ void worldFeatures(PlayLayer* l,double now){
         auto centre=[](CCRect const& box){
             return CCPoint(box.origin.x+box.size.width*.5f,box.origin.y+box.size.height*.5f);
         };
-        auto outlinePlayer=[&](PlayerObject* player){
-            auto bounds=player->getObjectRect();
-            bool valid=bounds.size.width>0&&bounds.size.height>0;
-            auto at=valid?centre(bounds):player->getPosition();
-            float w=valid?bounds.size.width:30*player->m_vehicleSize;
-            float h=valid?bounds.size.height:30*player->m_vehicleSize;
-            plotBox(d,at,w*playerScale,h*playerScale,rotate?-player->getRotation()*.017453f:0,
-                a.color("player",0x69ff89),fill,stroke);
-        };
-        outlinePlayer(p);
         auto other=l->m_gameState.m_isDualMode?l->m_player2:nullptr;
-        if(other)outlinePlayer(other);
         // Read live active objects. The positions in a start-of-level index
         // become stale as soon as a moving object or a teleport is involved.
         const float range=a.yes("near",true)?180.f:700.f;
@@ -210,18 +202,15 @@ void worldFeatures(PlayLayer* l,double now){
             plotBox(d,pos,w,h,rotate?-obj->getRotation()*.017453f:0,c,fill,stroke);++drawn;
         }
     }
-    if(enabled(Trail)||wave||enabled(BoxTrail)||(pause&&lab.opt(PauseDeath).yes("trail",true))){
-        int n=wave?WaveTrail:enabled(BoxTrail)||pause?BoxTrail:Trail;
+    if(players)playerOverlays(d,l);
+    if(enabled(Trail)||wave){
+        int n=wave?WaveTrail:Trail;
         auto& a=lab.opt(n);int length=int(a.n("length",wave?70:20,1,100));
         CCPoint prev=point;
         for(int i=0;i<std::min<int>(int(r.path.size()),length);++i){
             auto& q=r.path[r.path.size()-1-i];CCPoint next{float(q.x),float(q.y)};
             float alpha=1-i/float(length);
-            if(n==BoxTrail){
-                int c=q.state==2?a.color("collision"):q.state?a.color("click"):a.color("release");
-                float alpha2=float(a.n("opacity",.5))*(a.yes("fade",true)?alpha:1);
-                rect(d,next.x-10,next.y-10,20,20,1,ink(c,alpha2*.15),ink(c,alpha2));
-            }else if(prev.x!=next.x||prev.y!=next.y){
+            if(prev.x!=next.x||prev.y!=next.y){
                 int c=a.color("color");float thick=1.8f;
                 if(wave){
                     double phase=(lab.reduced?0:now*a.n("speed",1))+i*.08;
@@ -495,10 +484,10 @@ void afterPhysics(PlayLayer* l,double dt,double now){
         double pct=std::isfinite(raw)?std::clamp(raw,0.,100.):0;
         auto pos=p->getPosition();s.current.sample(dt,pct,pos.x,pos.y,s.touched);
         s.seconds[lab.mode]+=dt;if(s.touched)s.inContact[lab.mode]+=dt;
-        if(pct>lab.previousProgress)lab.fire("onProgressReached",lab.previousProgress,pct);
+        if(pct>lab.previousProgress){lab.fire("onProgressReached",lab.previousProgress,pct);progressAlert(pct);}
         lab.previousProgress=pct;
     }
-    practiceUpdate(l,now);s.touched=false;
+    recordBoxes(l);practiceUpdate(l,now);s.touched=false;
     if(enabled(Adaptive)){
         auto& cfg=lab.opt(Adaptive);
         bool drop=s.average<cfg.n("target",60)*.92;

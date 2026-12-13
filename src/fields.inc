@@ -143,13 +143,23 @@
             float cell=(w-32)/3;
             for(int i=0;i<12&&suggestionPage*12+i<int(choices.size());++i){
                 auto const& choice=choices[suggestionPage*12+i];
-                button(choice.second,x+12+(cell+4)*(i%3),148-29*(i/3),cell,24,1220+i,fieldDraft==choice.first);
+                float xx=x+12+(cell+4)*(i%3),yy=148-29*(i/3);
+                bool chosen=fieldDraft==choice.first;
+                if(editing.key=="font"){
+                    auto card=control(xx,yy,cell,24,1220+i);
+                    roundedAsset(card,buttonTexture(chosen),0,0,cell,24,6,chosen?tint(accent()):white);
+                    auto sample=CCNodeRGBA::create();sample->setPosition({-cell/2,-12});
+                    sample->setCascadeOpacityEnabled(true);card->addChild(sample,2);
+                    hx::Bag style;style.put("font",choice.first);style.put("align","Centre");style.set("size",11);
+                    style.set("padding",6);richText(sample,hx::format(choice.second,{},style),cell,24,{});
+                }else button(choice.second,xx,yy,cell,24,1220+i,chosen);
             }
             if(count>1)pager(x+w-109,41,93,suggestionPage,count,1185,1186);
             command("hm-close.png"_spr,"Cancel",x+12,30,76,21,1181);
             return;
         }
         if(editing.options=="anchor"){
+            label("Changing anchor resets the offsets and text alignment.",x+13,63,7.4f,muted,w-26);
             auto names=hx::split(hx::anchors);float cell=(w-32)/3;
             for(int i=0;i<9;++i)button(names[i],x+12+(cell+4)*(i%3),139-34*(i/3),cell,28,1210+i,fieldDraft==std::to_string(i));
         }else{
@@ -231,6 +241,7 @@
                 if(parent){
                     bag->set("hud",parent->link("hud"));bag->set("x",0);bag->set("y",0);
                     bag->set("z",std::min(50.,parent->n("z")+1));
+                    bag->data.erase("anchor");
                 }
             }
             fieldIndex=-1;changed();return true;
@@ -257,7 +268,9 @@
                 (editing.key=="from"&&hx::number(value)>=bag->n("to",100)))){toast("End must follow start",Notice::Warning);return false;}
             if((tool==hx::Section||tool==hx::RepeatInput)&&page==1&&((editing.key=="end"&&hx::number(value)<=bag->n("start"))||
                 (editing.key=="start"&&hx::number(value)>=bag->n("end",100)))){toast("End must follow start",Notice::Warning);return false;}
-            applyField(*bag,editing,value);
+            if(editing.options=="anchor"&&page==3&&selectedItem()){
+                if(value!=editing.read(*bag)||!bag->data.contains("anchor"))hx::anchorItem(*selectedItem(),int(hx::number(value)));
+            }else applyField(*bag,editing,value);
             if(page==6&&editing.key=="accent")lab.menu.set("accentOn",1);
             changed();fieldIndex=-1;return true;
         }

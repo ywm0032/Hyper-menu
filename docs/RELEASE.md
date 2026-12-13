@@ -46,6 +46,13 @@ Run on Windows and Android64 with a disposable local level. Keep the development
 
 - Drag H by an off-centre grip in Create, Search, pause and the editor. Reverse a flick and grab H while it snaps. Cancel a touch, re-enter the scene and check the saved position. Repeat with snap off and Reduced Motion on.
 - Hold a switch and release after one second. Check for a single state change. Hold the tool title to open settings. Star and unstar a disabled tool. Tap a toast over a button and verify the underlying action was not triggered.
-- Make a custom label with a name and format. Check all six fonts, no default backdrop and an explicit background. Create an event from the label and verify the action, edit link, undo, redo and save. Try black, white, RGB, HEX, ring selection and cancel in the colour picker.
+- Make a custom label with a name and format. Check all 12 fonts, no default backdrop and an explicit background. Create an event from the label and verify the action, edit link, undo, redo and save. Try black, white, RGB, HEX, ring selection and cancel in the colour picker.
 - Test native and custom hitboxes with moving hazards and dual players. Check death-only and frame stepping. Disable the overlay and check GD's own practice setting. Test solid and pulsing wave trails on a copy of the same path at 0.5×, 1× and 2× trail width.
 - With the bypass enabled, compare measured FPS against a separate render counter during play, pause, resume and scene changes. Check recovery from GD's 120 FPS reset and restoration on disable. Record VSync, device refresh rate and power mode.
+
+### First launch, label placement and player boxes
+
+- On a fresh profile, wait two seconds on the main menu. Check the dimming, glow, typed greeting, pause, GD name and upward movement. Test Skip, Finish, Back, dots, interrupted swipes and replay from the Profile tab. Test Reduced Motion and switching scenes during the delay.
+- On wide and narrow screens, compare a centred multiline label in the editor and in play. Try all 12 font samples, all nine anchors and a rotated and scaled image. Change an offset and reload the level. Check a grouped element and a scroll view.
+- Compare red outer and blue inner player boxes and trails in normal, mini and mixed dual sections. Check moving platforms, death-only, frame step, checkpoint restore, teleport and reset. Check a long level with both trails on. Compare live geometry with GD's native draw, including any overlap if GD's own player outlines are enabled.
+- Try press/release marks, horizontal and vertical guides, gravity-aware ground indicators and repeated progress milestones. Confirm that Player Guides triggers local-only protection.

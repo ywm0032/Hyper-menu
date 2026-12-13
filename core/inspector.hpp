@@ -52,13 +52,13 @@ inline Fields properties(Item const& t,int section){
     }
     if(section==1&&t.drawable()){
         if(t.type()=="Text"||t.type()=="Button"){
-            add({{"font","Font","Inter","Inter|Inter Bold|Roboto Mono|GD Big|GD Chat|GD Gold"},{"size","Size",10,4,42}});
+            add({{"font","Font","Inter","Inter|Inter Bold|Roboto Mono|GD Big|GD Chat|GD Gold|Inter Light|Inter Black|Roboto Mono Bold|GD 01|GD 05|GD 12"},{"size","Size",10,4,42}});
             toggle("b","Bold");toggle("i","Italic");toggle("u","Underline");toggle("s","Strikethrough");
             color("color","Text colour");toggle("gradient","Gradient");color("endColor","End colour","#D8B4FE");
             toggle("outline","Outline");color("outline.color","Edge colour","#000000");
             add({{"outline.thickness","Thickness",1,.1,3,.1}});toggle("shadow","Shadow");
             color("shadow.color","Shadow colour","#000000");
-            add({{"spacing","Letter spacing",0,0,6,.1},{"align","Alignment","Left","Left|Centre|Right"}});
+            add({{"spacing","Letter spacing",0,0,6,.1},{"align","Alignment",anchorAlignment(t),"Left|Centre|Right"}});
         }else color("color","Tint",t.type()=="Image"?"#FFFFFF":"#A855F7");
         add({{"opacity","Opacity",1,0,1,.05}});
         if(t.type()=="Image"){toggle("lock","Lock ratio",true);add({{"crop","Crop edges",0,0,.45,.01}});}
@@ -68,7 +68,8 @@ inline Fields properties(Item const& t,int section){
         }
     }
     if(section==2&&t.drawable()){
-        add({{"anchor","Anchor","0","anchor"},{"x","X offset",8,-440,440},{"y","Y offset",8,-245,245},
+        auto offset=offsets(t);
+        add({{"anchor","Anchor","0","anchor"},{"x","X offset",offset.x,-2048,2048},{"y","Y offset",offset.y,-2048,2048},
              {"width","Width",t.type()=="Text"?128.:100.,8,440},{"height","Height",t.type()=="Text"?19.:t.type()=="Progress bar"?10.:48.,4,245},
              {"scale","Scale",1,.1,4,.05},{"rotation","Angle",0,-360,360},{"z","Layer",0,-50,50}});
         toggle("snap","Snap to grid");add({{"gridSize","Grid size",5,1,30}});toggle("locked","Lock position");

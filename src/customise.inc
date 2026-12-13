@@ -19,6 +19,7 @@
             "Your name comes from Geometry Dash."};
         pageHeading("hm-settings.png"_spr,"Customise",tips[settingsTab]);
         if(settingsTab<4)command("hm-reset.png"_spr,"Reset tab",x+w-78,187,78,20,1765);
+        else command("hm-play.png"_spr,"Replay guide",x+w-88,187,88,20,1768);
         float bw=(w-12)/5;
         for(int i=0;i<5;++i)command(icons[i],names[i],x+i*(bw+3),155,bw,23,1760+i,settingsTab==i,7.5f);
         surface(x,44,side,104);surface(rx,44,rw,104);

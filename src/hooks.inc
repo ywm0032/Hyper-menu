@@ -224,6 +224,11 @@ class $modify(HyperClock,GJBaseGameLayer){
             if(button==1){
                 if(!lab.injecting)lab.clicks[p1?0:1].manual(down);
                 auto p=p1?m_player1:m_player2;
+                if(enabled(hx::InputMarks)&&p&&!p->m_isDead&&(p1||m_gameState.m_isDualMode)){
+                    auto point=p->getPosition();
+                    if(std::isfinite(point.x)&&std::isfinite(point.y))
+                        lab.overlays.marks[p1?0:1].push({point.x,point.y,lab.stats.current.time,down});
+                }
                 if(down&&p&&!p->m_isDead&&gameMode(p)==0&&m_isPracticeMode&&markedAttempt(lab.owner)&&
                    enabled(hx::JumpAssist)&&lab.opt(hx::JumpAssist).yes(p1?"p1":"p2",true)&&
                    hx::Config::modeMatches(lab.opt(hx::JumpAssist),modeNames[gameMode(p)]))p->m_isOnGround=true;
@@ -358,6 +363,10 @@ class $modify(HyperKeys,CCKeyboardDispatcher){
         auto scene=CCDirector::sharedDirector()->getRunningScene();
         auto& speed=lab.opt(hx::Speed);
         if(!down&&lab.speedHeld&&hx::matches(speed.get("key"),int(code))){releaseSpeed();return true;}
+        if(scene&&scene->getChildByID(GUIDE_ID)&&down&&!repeat){
+            if(int(code)==27)static_cast<WelcomeGuide*>(scene->getChildByID(GUIDE_ID))->keyBackClicked();
+            return true;
+        }
         if(scene&&!scene->getChildByID(PANEL_ID)&&down&&!repeat){
             if((!l||l->m_isPaused)&&hx::matches(lab.menu.get("key"),int(code))){
                 auto size=CCDirector::sharedDirector()->getWinSize();

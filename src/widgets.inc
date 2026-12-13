@@ -17,7 +17,7 @@ class HyperOverlay final:public CCLayer {
     float scrollY=0;
     PlayLayer* game=nullptr;
     std::map<int,WidgetState> views;
-    CCNodeRGBA* area=nullptr;
+    CCNodeRGBA *area=nullptr,*screen=nullptr;
     CCNode* stepButton=nullptr;
     double refresh=0;
     bool lastStep=false;
@@ -27,10 +27,8 @@ public:
         if(!v->init()){delete v;return nullptr;}
         v->autorelease();v->game=l;
         v->setID("ywm0032.hyper-menu/overlay");v->setTouchEnabled(true);
-        auto s=CCDirector::sharedDirector()->getWinSize();
-        v->area=CCNodeRGBA::create();v->area->setScale(std::min(s.width/440,s.height/245));
-        v->area->setPosition({(s.width-440*v->area->getScale())/2,(s.height-245*v->area->getScale())/2});
-        v->addChild(v->area);parent->addChild(v,97);v->scheduleUpdate();return v;
+        v->area=CCNodeRGBA::create();v->screen=CCNodeRGBA::create();
+        v->addChild(v->screen);v->addChild(v->area,1);parent->addChild(v,97);v->scheduleUpdate();return v;
     }
     void onExit()override{
         floating.lift(true);touchID=scrollID=-1;tracked=nullptr;
@@ -43,6 +41,7 @@ public:
         auto pos=area->convertToNodeSpace(touch->getLocation());
         if(floating.begin(touch,pos))return true;
         if(lastStep&&CCRect(390,36,44,36).containsPoint(pos)){lab.frameSteps=int(lab.opt(hx::Step).n("count",1,1,60));return true;}
+        pos=screen->convertToNodeSpace(touch->getLocation());
         hx::Item const* top=nullptr;int z=-51;
         for(auto const& it:lab.journal.project.items){
             auto match=views.find(it.id);
@@ -80,7 +79,7 @@ public:
         }
         if(t!=tracked)return;
         if(scrollID>=0){
-            float y=area->convertToNodeSpace(t->getLocation()).y;
+            float y=screen->convertToNodeSpace(t->getLocation()).y;
             layout.shift(scrollID,y-scrollY);scrollY=y;return;
         }
         auto item=lab.journal.project.find(touchID);if(!item||!views.contains(touchID))return;
@@ -99,8 +98,15 @@ public:
             lab.restartAt=-1;lab.restartFull=false;game->resetLevelFromStart();return;
         }
         auto& doc=lab.journal.project;auto now=nowSeconds();
-        bool change=revision!=lab.journal.revision;
-        if(change){layout.build(doc);tracked=nullptr;touchID=scrollID=-1;area->removeAllChildrenWithCleanup(true);views.clear();stepButton=nullptr;revision=lab.journal.revision;}
+        auto view=displayGeometry();
+        bool change=revision!=lab.journal.revision||view.w!=layout.view.w||view.h!=layout.view.h||view.scale!=layout.view.scale;
+        if(change){
+            floating.lift(true);floating.clear();tracked=nullptr;touchID=scrollID=-1;
+            area->removeAllChildrenWithCleanup(true);screen->removeAllChildrenWithCleanup(true);
+            area->setScale(view.scale);area->setPosition({(view.w-440)*view.scale*.5f,(view.h-245)*view.scale*.5f});
+            screen->setScale(view.scale);layout.build(doc,view);
+            views.clear();stepButton=nullptr;revision=lab.journal.revision;
+        }
         if(game){
             if(!change&&game->m_isPaused)floating.lift(true);
             floating.update(area,change);
@@ -173,8 +179,8 @@ public:
                 if(b.clip){
                     auto clip=layout.at(b.clip);
                     auto frame=RailViewport::create(CCRect(clip.x,clip.y,clip.w,clip.h));
-                    area->addChild(frame,z);frame->addChild(v.node);
-                }else area->addChild(v.node,z);
+                    screen->addChild(frame,z);frame->addChild(v.node);
+                }else screen->addChild(v.node,z);
             }
             if(due){
                 auto obj=item;

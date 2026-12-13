@@ -4,6 +4,10 @@ A free Geometry Dash mod for Geode 6.0.0 and GD 2.2091 on Android64 and Windows.
 
 The **Community Cheat and Extension Catalogue** is scheduled for **v1.50**. The v1.00 Catalogue tab shows the release plan and links to local creation in Hyper Studio. It cannot fetch or install community items.
 
+## First launch
+
+On a fresh profile, leave the main menu open for two seconds. The welcome animation types the greeting and your Geometry Dash name. Swipe the four pages or use the dots, Back and Next. Skip or Finish saves completion. Existing profiles can use **Settings → Profile → Replay guide**. Reduced Motion skips typing and slide animations.
+
 ## Native dashboard
 
 Tap the larger H orb on the main menu, Create, Search, level lists, level info, the pause screen or the editor. It has a soft dark shadow. The optional screen glow appears only in fullscreen. The menu opens from the orb over about half a second. Drag the orb to reposition it. Use the window button beside Close to switch between fullscreen and compact mode. In compact mode, drag the title bar to move the window. The menu remembers its relative position and keeps the controls on screen. The main menu, browsing screens, pause screen and editor each remember a position. Browsing screens share one position.
@@ -17,9 +21,13 @@ All pages use translucent black panels, solid controls and padded high-resolutio
 
 ## Make a label
 
-Go to **Formatting → Labels → New label → Custom label**. Enter a name and a format such as `{level.name}  {progress:0.0}%  /  {fps:0} FPS`. Tap Apply. Under **Appearance → Font**, choose Inter, Inter Bold, Roboto Mono, GD Big, GD Chat or GD Gold. Labels start as plain text. Increase BG opacity to add a panel.
+Go to **Formatting → Labels → New label → Custom label**. Enter a name and a format such as `{level.name}  {progress:0.0}%  /  {fps:0} FPS`. Tap Apply. **Appearance → Font** previews 12 faces in their own type. **Centre** aligns the item and its text together. Set a screen anchor before fine-tuning X and Y offsets. Labels start as plain text. Increase BG opacity to add a panel.
 
 Use **General → Event** on a label, HUD, image or component to create an event, select an existing one or edit the current link. Use **Back to item** to return. An event created this way stays available in Events.
+
+## Hitboxes and practice tools
+
+Open **Cheats → Visuals**. Show Hitboxes draws the outer box in red and the inner box in blue. Hitbox Trail remembers both sizes per player. Hold a name to choose colours, player filters, history length, spacing or opacity. Input Markers, Player Guides and Ground Indicator also live under Visuals. Use **Practice → Progress Alerts** for timed milestone notices.
 
 ## Controls and shortcuts
 

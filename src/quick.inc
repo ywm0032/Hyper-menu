@@ -4,6 +4,8 @@ std::string flipTool(int i){
     auto& cfg=lab.cfg;
     auto prev=cfg.enabled;auto paused=cfg.suspended;
     auto note=cfg.toggle(i);
+    if(i==hx::InputMarks)for(auto& h:lab.overlays.marks)h.clear();
+    if(i==hx::BoxTrail)for(auto& h:lab.overlays.boxes)h.reset();
     for(int j=0;j<hx::Tools;++j)if(cfg.enabled[j]!=prev[j]||cfg.suspended[j]!=paused[j])lab.persist(j);
     applySettings(lab.owner);
     lab.cheat=hx::specs[i].title;lab.fire(cfg.enabled[i]?"onCheatEnabled":"onCheatDisabled");

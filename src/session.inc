@@ -43,6 +43,7 @@ struct Workspace {
     hx::Journal journal;
     hx::EventBus events;
     hx::Stats stats;
+    hx::OverlayHistory overlays;
     hx::FrameTarget cap;
     hx::FrameMeter frames;
     bool showFps=false;
@@ -98,6 +99,12 @@ struct Workspace {
     }
     void load(){
         if(loaded)return;
+        // Read the old profile before getSavedValue fills in missing defaults.
+        if(!mod()->hasSavedValue("welcome-finished")){
+            bool returning=mod()->hasSavedValue("format-project")||mod()->hasSavedValue("play-seconds")||
+                mod()->hasSavedValue("orb-main-x")||mod()->hasSavedValue("fullscreen-dashboard");
+            mod()->setSavedValue("welcome-finished",returning);
+        }
         loaded=true;preferences(false);showFps=flag("fps-display");
         for(int i=0;i<hx::Tools;++i){
             auto k=toolKey(i);cfg.enabled[i]=flag(k+"enabled");cfg.suspended[i]=mod()->getSavedValue<int>(k+"paused",-1);
@@ -105,6 +112,13 @@ struct Workspace {
                 auto v=mod()->getSavedValue<std::string>(k+f.key,f.initial);
                 cfg.opt[i].put(f.key,f.checked(v).empty()?f.initial:f.checked(v));
             }
+        }
+        if(!mod()->hasSavedValue("paired-player-rects")){
+            if(cfg.opt[hx::Boxes].color("player")==0x69ff89){
+                cfg.opt[hx::Boxes].put("player","#FF384E");
+                mod()->setSavedValue(toolKey(hx::Boxes)+"player",std::string("#FF384E"));
+            }
+            mod()->setSavedValue("paired-player-rects",true);
         }
         // Old builds had only custom hitboxes. Keep explicit style changes.
         auto renderer=toolKey(hx::Boxes)+"renderer";
@@ -192,7 +206,7 @@ struct Workspace {
         resolve(l);fire("onLevelStart");
     }
     void restart(PlayLayer* l){
-        stats.reset();resolve(l);clock={};clicks={};stopping=false;previewFinish=false;confirm=shortcutAction=-1;
+        overlays.reset();stats.reset();resolve(l);clock={};clicks={};stopping=false;previewFinish=false;confirm=shortcutAction=-1;
         cpTime=0;attemptAt=nowSeconds();deadAt=-10;contactAt=-10;needReset=false;restartFull=false;restartAt=-1;
         frameSteps=0;inputAt=-1;previousProgress=0;musicSync=true;lastClock=0;cpPending=false;
         if(l->m_player1){checkpoint=frozen=l->m_player1->getPosition();lastUpsideDown=l->m_player1->m_isUpsideDown;lastSpeed=l->m_player1->m_playerSpeed;}

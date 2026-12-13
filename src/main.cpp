@@ -30,6 +30,8 @@
 #include "inspector.hpp"
 #include "controls.hpp"
 #include "colour_wheel.hpp"
+#include "overlays.hpp"
+#include "welcome.hpp"
 #include <ctime>
 #include <set>
 #include <fstream>
@@ -300,6 +302,7 @@ void applyFeature(int i){
 #include "widgets.inc"
 #include "play.inc"
 #include "snapshot.inc"
+#include "welcome.inc"
 class HyperPanel final:public CCLayer {
     struct Action{CCRect bounds;int id;};
     std::vector<Action> actions;
@@ -1055,6 +1058,7 @@ class HyperPanel final:public CCLayer {
         if(id>=1760&&id<=1764){settingsTab=id-1760;revealPage=true;render();return;}
         if(id==1765){resetSettingsTab();render();return;}
         if(id==1766){toast("Notification preview");return;}
+        if(id==1768){WelcomeGuide::show(CCDirector::sharedDirector()->getRunningScene());return;}
         if(id==1767){page=1;group=9;starsOnly=false;searching=false;tool=-1;gadgetPage=0;revealPage=true;render();return;}
         if(id==1706){pickAvatar(true);return;}
         if(id>=1750&&id<1760){shortcutCommand(id);return;}
@@ -1245,7 +1249,8 @@ public:
         railGesture=false;railDragging=false;interrupted=false;
     }
     void keyBackClicked()override{
-        if(closing)return;
+        auto scene=CCDirector::sharedDirector()->getRunningScene();
+        if(closing||(scene&&scene->getChildByID(GUIDE_ID)))return;
         if(safetyPrompt.open()){safetyPrompt.finish(false);render();return;}
         if(fieldIndex>=0){fieldIndex=-1;render();return;}
         if(page==3&&eventOrigin&&kind==hx::Event&&!sourceOpen&&!classic&&!librarian&&templateChoice<0){
@@ -1261,7 +1266,7 @@ public:
     }
 };
 void openHyper(CCPoint origin){
-    auto scene=CCDirector::sharedDirector()->getRunningScene();if(!scene||scene->getChildByID(PANEL_ID))return;
+    auto scene=CCDirector::sharedDirector()->getRunningScene();if(!scene||scene->getChildByID(PANEL_ID)||scene->getChildByID(GUIDE_ID))return;
     if(auto p=HyperPanel::create(origin))scene->addChild(p,10000);
 }
 class HyperOrb final:public CCLayer{
@@ -1343,7 +1348,7 @@ public:
     static HyperOrb* create(std::string const& ctx){auto p=new HyperOrb;if(p->init(ctx)){p->autorelease();return p;}delete p;return nullptr;}
     void visit()override{
         auto scene=CCDirector::sharedDirector()->getRunningScene();
-        if(lab.capturing||(scene&&scene->getChildByID(PANEL_ID))){lastAccent=-1;return;}
+        if(lab.capturing||(scene&&(scene->getChildByID(PANEL_ID)||scene->getChildByID(GUIDE_ID)))){lastAccent=-1;return;}
         if(lastAccent<0){restyle();restore();}
         CCLayer::visit();
     }
@@ -1424,7 +1429,7 @@ class $modify(HyperLeaderboardsLayer,LeaderboardsLayer){
     bool init(LeaderboardType type, LeaderboardStat stat){if(!LeaderboardsLayer::init(type, stat))return false;addOrb(this,"browse");return true;}
 };
 class $modify(HyperMainMenu,MenuLayer){
-    bool init(){if(!MenuLayer::init())return false;lab.load();frameLimit(false);addOrb(this,"main");return true;}
+    bool init(){if(!MenuLayer::init())return false;lab.load();frameLimit(false);addOrb(this,"main");WelcomeDelay::offer(this);return true;}
 };
 class $modify(HyperPause,PauseLayer){
     void customSetup(){PauseLayer::customSetup();addOrb(this,"pause");PauseAppearance::mount(this);}

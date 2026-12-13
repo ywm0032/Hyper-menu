@@ -172,11 +172,15 @@
         auto root=RailViewport::create(stage);previewRoot->addChild(root,2);
         auto area=CCNode::create();area->setPosition(stage.origin);area->setScale(stageScale);root->addChild(area);
         auto grid=CCDrawNode::create();area->addChild(grid,-70);
-        rect(grid,0,0,440,245,9,rgba(.04,.03,.065,.93));
-        for(int i=1;i<11;++i)grid->drawSegment({40.f*i,0},{40.f*i,245},.42f,rgba(.5,.4,.7,.19));
-        for(int i=1;i<6;++i)grid->drawSegment({0,40.f*i},{440,40.f*i},.42f,rgba(.5,.4,.7,.19));
+        auto view=displayGeometry();
+        rect(grid,0,0,view.w,view.h,9,rgba(.04,.03,.065,.93));
+        for(int i=1;i<12;++i){
+            auto guide=rgba(.60,.42,.86,i==6?.58f:.19f);
+            float x=view.w*i/12;grid->drawSegment({x,0},{x,view.h},.52f,guide);
+            if(i%2==0){float y=view.h*i/12;grid->drawSegment({0,y},{view.w,y},.52f,guide);}
+        }
         int hud=p->kind==hx::Hud?p->id:p->link("hud");
-        int count=0;previewLayout.build(doc);
+        int count=0;previewLayout.build(doc,view);
         for(auto const& base:doc.items){
             if(!base.drawable()||base.link("hud")!=hud||count++>=40)continue;
             auto item=base;
@@ -215,8 +219,9 @@
             if(kind==hx::Variable)button("Variable library",x+7,35,w-14,18,1527);
             return;
         }
-        stageScale=std::min((w-14)/440.f,117.f/245);
-        stage=CCRect(x+(w-stageScale*440)/2,118-stageScale*122.5f,stageScale*440,stageScale*245);
+        auto view=displayGeometry();
+        stageScale=std::min((w-14)/view.w,117.f/view.h);
+        stage=CCRect(x+(w-stageScale*view.w)/2,118-stageScale*view.h/2,stageScale*view.w,stageScale*view.h);
         previewRoot=CCNodeRGBA::create();previewRoot->setCascadeOpacityEnabled(true);canvas->addChild(previewRoot,4);
         if(p->kind==hx::Animation){
             iconButton(playing?"hm-stop.png"_spr:"hm-play.png"_spr,x+7,46,18,18,1564,true);
@@ -565,7 +570,7 @@
         else if(id==1563)templatePage=0;
         else if(id==1564){if(playing)pausedAt=nowSeconds()-previewClock;else previewClock=nowSeconds()-pausedAt;playing=!playing;}
         else if(id==1565){previewClock=nowSeconds();pausedAt=0;playing=true;}
-        else if(id==1567&&p){p->set("anchor",4);p->set("x",0);p->set("y",0);changed();}
+        else if(id==1567&&p){hx::anchorItem(*p,4);changed();}
         else if(id==1568&&p){p->set("z",std::min(50.,p->n("z")+1));changed();}
         else if(id==1569&&p){
             auto& bus=lab.events;
@@ -596,10 +601,12 @@
         int best=-1,z=-100;
         for(auto const& [key,n]:placed){
             auto const& q=previewItems.at(key);auto b=hudBox(q);
-            auto at=n->getPosition();float pad=std::max(5.f,2.f/stageScale);
+            if(n->getScaleX()<=.001f||n->getScaleY()<=.001f)continue;
+            auto local=n->convertToNodeSpace(canvas->convertToWorldSpace(p));
+            float pad=std::max(3.f,2.f/(stageScale*n->getScaleX()));
             if(q.yes("locked"))continue;
             auto clip=previewLayout.at(key).clip;if(clip&&!previewLayout.at(clip).contains(point.x,point.y))continue;
-            if(CCRect(at.x-b.w/2-pad,at.y-b.h/2-pad,b.w+pad*2,b.h+pad*2).containsPoint(point)){
+            if(CCRect(-pad,-pad,b.w+pad*2,b.h+pad*2).containsPoint(local)){
                 int depth=key==selected?99:int(q.n("z",0,-50,50));
                 if(depth>=z){best=key;z=depth;}
             }
@@ -607,7 +614,9 @@
         if(best<0)return false;
         auto n=placed.at(best);auto b=hudBox(previewItems.at(best));
         dragging=best;dragOffset=n->getPosition();
-        resizing=best==selected&&std::abs(point.x-dragOffset.x-b.w*.5f)<6/stageScale&&std::abs(point.y-dragOffset.y+b.h*.5f)<6/stageScale;
+        auto local=n->convertToNodeSpace(canvas->convertToWorldSpace(p));
+        float grab=std::min(b.w*.30f,5.f/(stageScale*n->getScaleX()));
+        resizing=best==selected&&std::abs(local.x-b.w)<grab&&std::abs(local.y)<std::min(b.h*.48f,grab);
         return true;
     }
     bool moveProject(CCPoint p,bool finish){
@@ -625,28 +634,28 @@
         if(it==previewItems.end()||!native){dragging=-1;return true;}
         auto const& original=it->second;auto b=hudBox(original);
         float dx=(p.x-start.x)/stageScale,dy=(p.y-start.y)/stageScale;
-        auto snap=[&](double value){auto step=original.n("gridSize",5,1,30);return original.yes("snap")?std::round(value/step)*step:std::round(value);};
         auto node=placed.at(dragging);
         bool moved=std::hypot(p.x-start.x,p.y-start.y)>2;
+        const float scale=float(original.n("scale",1,.1,4)),angle=float(original.n("rotation"));
+        const auto view=previewLayout.view;
+        const float step=original.yes("snap")?float(original.n("gridSize",5,1,30)):0;
+        auto centre=hx::Vec{dragOffset.x,dragOffset.y};
+        float w=b.w,h=b.h;
         if(resizing){
-            float w=float(std::clamp(snap(b.w+dx),8.,440.)),h=float(std::clamp(snap(b.h-dy),4.,245.));
-            float fx=std::clamp(float(original.n("anchor",0,0,8)),0.f,8.f);
-            node->setScaleX(w/b.w*float(original.n("scale",1)));node->setScaleY(h/b.h*float(original.n("scale",1)));
-            node->setPosition({dragOffset.x+(w-b.w)*.5f,dragOffset.y-(h-b.h)*.5f});
-            if(finish&&moved){
-                native->set("width",w);native->set("height",h);
-                native->set("x",original.n("x",8)+(w-b.w)*(int(fx)%3)*.5);
-                native->set("y",original.n("y",8)+(h-b.h)*(int(fx)/3)*.5);
-            }
+            auto delta=hx::rotatePoint({dx/scale,dy/scale},-angle);
+            auto snap=[&](float v){return step>0?std::round(v/step)*step:v;};
+            w=std::clamp(snap(b.w+delta.x),8.f,440.f);h=std::clamp(snap(b.h-delta.y),4.f,245.f);
+            auto shift=hx::rotatePoint({(w-b.w)*scale*.5f,(b.h-h)*scale*.5f},angle);
+            centre.x+=shift.x;centre.y+=shift.y;
+            node->setScaleX(w/b.w*scale);node->setScaleY(h/b.h*scale);
         }else{
-            float xx=std::clamp(float(snap(dragOffset.x+dx)),b.w*.5f,440-b.w*.5f);
-            float yy=std::clamp(float(snap(dragOffset.y+dy)),b.h*.5f,245-b.h*.5f);
-            node->setPosition({xx,yy});
-            if(finish&&moved){
-                native->set("x",original.n("x",8)+xx-dragOffset.x);
-                native->set("y",original.n("y",8)-yy+dragOffset.y);
-            }
+            auto extent=hx::halfExtent(w,h,scale,angle);
+            float tolerance=step>0?std::max(step*.5f,1.5f/stageScale):.001f;
+            centre.x=hx::dragAxis(centre.x+dx,extent.x,view.w,step,tolerance);
+            centre.y=hx::dragAxis(centre.y+dy,extent.y,view.h,step,tolerance);
         }
+        node->setPosition({centre.x,centre.y});
+        if(finish&&moved)previewLayout.place(lab.journal.project,*native,centre,w,h);
         if(finish){
             if(!moved||selected!=dragging)selectProject(dragging);
             if(moved)changed();

@@ -33,7 +33,7 @@ enum Tool { Noclip, Speed, Restart, NoDeath, Freeze, TestBox, Mirror, Shake, Zoo
     FixedCP, FastEnd, StopTriggers, Precise, Classic, BestPercent, LiveCheats, EndCheats,
     NoGlow, SkipShaders, SelectParticles, Lightning, Circles, OrbPulse, HideWave, NoBlink, StillPlayer, NoJumpAnim, ShipFire, RobotFire, DashFire,
     SpiderFlash, NoBlend, RevealObjects, AlwaysTrail, NeverTrail, GhostOn, GhostOff, WaveStyle, ShipTilt, HideFinish, IconFX,
-    HideScreen, HidePauseScreen, PauseScale, TouchDots, PaintInput, Tools };
+    HideScreen, HidePauseScreen, PauseScale, TouchDots, PaintInput, InputMarks, Guides, GroundState, ProgressAlert, Tools };
 struct ToolSpec {string title,description;Fields fields;bool assist=false;};
 inline const std::array<ToolSpec,Tools> specs=[]{
     auto f=[](string k,string title,bool on=false){return flagField(k,title,on);};auto c=tintField;
@@ -82,11 +82,14 @@ inline const std::array<ToolSpec,Tools> specs=[]{
     a[Detail]={"Low Detail Mode","Hide high-detail decorations.",{}};
     a[Memory]={"Memory Usage Monitor","Sample process memory once a second.",{}};
     a[Profiler]={"Performance Profiler","Measure CPU time spent updating gameplay.",{}};
-    a[Boxes]={"Show Hitboxes","Game outlines by default. Editing colours or sizing switches to Custom.",{
+    a[Boxes]={"Show Hitboxes","Red outer and blue inner boxes. Choose Game or Custom for level objects.",{
         {"renderer","Renderer","Game","Game|Custom"},
-        c("player","Player","#69FF89"),c("solid","Solid","#FFFFFF"),c("hazard","Hazard","#FF5365"),c("orb","Orb","#FFE478"),c("portal","Portal","#56CBFF"),
+        c("player","Outer box","#FF384E"),c("inner","Inner box","#3988FF"),f("p1","Player 1",true),f("p2","Player 2",true),c("solid","Solid","#FFFFFF"),c("hazard","Hazard","#FF5365"),c("orb","Orb","#FFE478"),c("portal","Portal","#56CBFF"),
         {"fill","Fill opacity",.12,0,1,.05},{"stroke","Outline",1,.2,4,.2},f("rotated","Rotate outlines"),f("near","Nearby only",true)},true};
-    a[BoxTrail]={"Hitbox Trail","Trace recent input and collision states.",{{"length","Length",16,2,60},{"opacity","Opacity",.5,.05,1,.05},c("click","Pressed","#52FFF3"),c("release","Released","#CE8CFF"),c("collision","Collision","#FF4157"),f("fade","Auto fade",true)}};
+    a[BoxTrail]={"Hitbox Trail","Track both box sizes for each player, including mini and dual changes.",{
+        {"length","Length",16,2,60},{"opacity","Opacity",.55,.05,1,.05},c("outer","Outer box","#FF384E"),c("inner","Inner box","#3988FF"),
+        {"stroke","Outline",.8,.2,4,.1},{"spacing","Interval (ms)",17,4,100,1},f("p1","Player 1",true),f("p2","Player 2",true),
+        f("inputs","Input colour dots"),c("click","Pressed","#52FFF3"),c("release","Released","#CE8CFF"),c("collision","Collision","#FF4157"),f("fade","Auto fade",true)}};
     a[WaveTrail]={"Custom Wave Trail","Set wave width and trace colours.",{{"thickness","Thickness",2,.3,8,.1},c("color","Primary","#9F3AF2"),c("second","Secondary","#E9B9FF"),f("rainbow","Rainbow"),{"speed","Cycle rate",1,.1,6,.1},f("solid","Solid trail",true)}};
     a[Trail]={"Player Trail","Draw a fading path behind the player.",{{"length","Length",25,2,90},c("color","Trail colour","#BC7DFF"),{"fade","Fade (s)",.6,.05,4,.05}}};
     a[DeathFX]={"Custom Death Effect","Animate a burst at the collision point.",{c("color","Particle colour","#B958FF"),{"amount","Particles",16,2,48},{"duration","Duration (ms)",400,100,2000,25}}};
@@ -169,9 +172,24 @@ inline const std::array<ToolSpec,Tools> specs=[]{
     a[PauseScale]={"Zoom Pause Menu","Scale the pause controls around the screen centre.",{{"scale","Zoom",.9,.6,1.4,.05}}};
     a[TouchDots]={"Show Touches","Highlight in-game touch points.",{c("color","Colour","#BA78FF"),{"size","Radius",8,2,24},{"alpha","Opacity",.65,.1,1,.05}}};
     a[PaintInput]={"Paint","Draw fading strokes as you play.",{c("color","Colour","#A459FF"),{"size","Width",3,1,12},{"fade","Fade (s)",1,.2,5,.1}}};
+    a[InputMarks]={"Input Markers","Mark jump presses and releases at the player's position.",{
+        c("down","Press","#BC81FF"),c("up","Release","#66EAB7"),{"size","Dot radius",2.5,.5,7,.25},
+        {"life","Duration (s)",1.3,.1,5,.1},f("release","Show releases",true),f("fade","Fade",true),f("p1","Player 1",true),f("p2","Player 2",true)}};
+    a[Guides]={"Player Guides","Show horizontal and vertical alignment lines through the player.",{
+        f("horizontal","Horizontal",true),f("vertical","Vertical",true),c("color","Line colour","#CB9CFF"),
+        {"range","Length",140,20,640,5},{"stroke","Thickness",.7,.2,3,.1},{"opacity","Opacity",.58,.05,1,.05},
+        f("p1","Player 1",true),f("p2","Player 2",true)},true};
+    a[GroundState]={"Ground Indicator","Show when a player is grounded, airborne or dashing.",{
+        c("land","Grounded","#60F5A1"),c("air","Airborne","#FF6079"),c("dash","Dashing","#FFE06C"),
+        {"gap","Distance",24,12,75},{"size","Width",20,5,56},f("flip","Follow gravity",true),
+        f("p1","Player 1",true),f("p2","Player 2",true)}};
+    a[ProgressAlert]={"Progress Alerts","Show a notice as you reach milestones. Each one fires once per attempt.",{
+        {"every","Every %",10,1,50},{"from","Start at %",10,1,99},{"life","Duration (s)",1.5,1,6,.25},
+        {"tone","Colour","Purple","Purple|Green|Amber"},f("best","Show attempt time",true)}};
     return a;
 }();
-inline int category(int t){if(t==Pitch||t==ClockRate||t>=HideScreen)return 8;
+inline int category(int t){if(t>=InputMarks)return t==ProgressAlert?1:3;
+    if(t==Pitch||t==ClockRate||t>=HideScreen)return 8;
     if(t>=NoGlow)return 3;
     if(t>=ConfirmRestart)return 0;
     return t<Start?0:t<Fps?1:t<Boxes?2:t<Collision?3:4;}
@@ -192,14 +210,14 @@ inline bool defaultsToPractice(int tool){
 enum class Block { None, Practice, Mode, Players, Dual };
 inline Fields options(int tool){
     auto out=specs[tool].fields;
-    if(!practiceLocked(tool)&&tool!=Ghost&&(tool<Fps||tool==ClockRate||tool==Pitch||(tool>=Respawn&&tool<HideScreen&&tool!=AutoPractice)))out.insert(out.begin(),flagField("practice","Practice only",defaultsToPractice(tool)));
-    if(tool<Fps||(tool>=Boxes&&tool<Collision)||tool==Heat||tool==Pitch||tool==ClockRate||(tool>=JumpAssist&&tool<HideScreen&&tool!=AutoPractice&&tool!=Platformer&&tool!=FixedCP))out.emplace_back("mode","Gamemode","Any",modes);
+    if(!practiceLocked(tool)&&tool!=Ghost&&(tool>=InputMarks||tool<Fps||tool==ClockRate||tool==Pitch||(tool>=Respawn&&tool<HideScreen&&tool!=AutoPractice)))out.insert(out.begin(),flagField("practice","Practice only",defaultsToPractice(tool)));
+    if(tool>=InputMarks||tool<Fps||(tool>=Boxes&&tool<Collision)||tool==Heat||tool==Pitch||tool==ClockRate||(tool>=JumpAssist&&tool<HideScreen&&tool!=AutoPractice&&tool!=Platformer&&tool!=FixedCP))out.emplace_back("mode","Gamemode","Any",modes);
     if(tool==Noclip)std::rotate(out.begin()+1,out.end()-1,out.end());
     if(!specs[tool].assist)out.push_back(flagField("protect","Auto Safe trigger"));
     return out;
 }
 inline bool boxAppearance(View key){
-    for(auto const& f:specs[Boxes].fields)if(f.key==key)return key!="renderer";
+    for(auto const& f:specs[Boxes].fields)if(f.key==key)return key!="renderer"&&key!="p1"&&key!="p2"&&key!="inner";
     return false;
 }
 struct WaveAppearance {

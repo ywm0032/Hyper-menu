@@ -10,7 +10,7 @@ out.mkdir(exist_ok=True)
 
 def bake(name, family, source, pixels, weight, columns):
     font = ImageFont.truetype(str(root / "tools" / "assets" / source), pixels)
-    if source == "Inter.ttf":
+    if source in ("Inter.ttf", "RobotoMono.ttf"):
         axes = font.get_variation_axes()
         font.set_variation_by_axes([
             weight if "Weight" in str(axis["name"]) else axis["default"] for axis in axes
@@ -43,3 +43,6 @@ def bake(name, family, source, pixels, weight, columns):
 bake("studio-mono", "Hyper Studio Mono", "RobotoMono.ttf", 42, 400, 16)
 bake("hm-ui-regular", "Inter", "Inter.ttf", 48, 400, 16)
 bake("hm-ui-bold", "Inter", "Inter.ttf", 48, 700, 16)
+bake("hm-light", "Inter Light", "Inter.ttf", 48, 300, 16)
+bake("hm-black", "Inter Black", "Inter.ttf", 48, 900, 16)
+bake("hm-mono-bold", "Roboto Mono Bold", "RobotoMono.ttf", 42, 700, 16)

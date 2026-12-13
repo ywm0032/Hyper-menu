@@ -110,3 +110,11 @@
 - Added custom label creation, clear default backdrops, native GD fonts and inline event linking for labels, images, HUDs and components.
 - Added native hitboxes and refreshed the custom dual-player overlay. Solid Wave Trail now applies width and pulse controls when the streak is drawn.
 - Reapply the selected FPS target across scene changes and report elapsed-time render FPS independently of gameplay speed.
+
+### v1.00 · Hitbox pairs, precise positioning and welcome guide
+
+- Added outer and inner player outlines with matching trails, separate dual-player history, colours and timing controls.
+- Added Input Markers, Player Guides, Ground Indicator and Progress Alerts.
+- Updated screen anchors and live previews to follow the device's aspect ratio. Centring includes the visible glyphs on each line. Dragging and resizing respect rotation and scale.
+- Expanded the font picker to 12 self-previewing choices.
+- Added a skippable welcome animation with the player's GD name and a four-page swipe guide. Replay it from Settings → Profile.
