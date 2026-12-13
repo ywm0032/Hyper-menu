@@ -110,7 +110,7 @@ class WelcomeGuide final:public CCLayer {
         if(noticeFace)noticeFace->removeFromParent();
         noticeFace=group(notice);
         riskLines={};
-        auto stage=flow.stage;
+        auto stage=flow.notice();
         if(stage==Stage::Warning){
             roundedAsset(noticeFace,"hm-panel.png"_spr,0,0,374,215,13,white,0);
             asset(noticeFace,"hm-warning.png"_spr,0,85,26,26,{255,196,95});

@@ -54,7 +54,13 @@
         }else{
             text(canvas,lab.opt(tool).get("shape","Circle"),rx+rw/2,62,7.6f,purple,false,rw-12,true);
         }
-        toolFooter(x,w);
+        float bw=(w-15)/4;
+        int bank=TouchStorage::selected();
+        bool occupied=flag(inputfx::presetPrefix(toolKey(tool),bank)+"preset");
+        command("hm-reset.png"_spr,"Defaults",x,20,bw,20,1104);
+        button("Slot "+std::to_string(bank)+(occupied?"   Saved":"   Empty"),x+bw+5,20,bw,20,3530,occupied);
+        command("hm-save.png"_spr,"Save preset",x+2*(bw+5),20,bw,20,1105);
+        command("hm-folder.png"_spr,"Load preset",x+3*(bw+5),20,bw,20,1106);
     }
     void pickTouchImage(){
         if(pickingFile||pickingAvatar)return;
@@ -70,7 +76,7 @@
                 p->pickingFile=false;
                 if(!result.isOk()){toast("Could not open image picker",Notice::Error);return;}
                 auto chosen=std::move(result).unwrap();if(!chosen)return;
-                if(!TouchStorage::put(TouchStorage::read(*chosen),false)){
+                if(!TouchStorage::put(TouchStorage::read(*chosen))){
                     toast("Use a valid still image up to 1024 px and 2 MB",Notice::Error);return;
                 }
                 lab.cfg.opt[hx::TouchDots].put("shape","Custom image");

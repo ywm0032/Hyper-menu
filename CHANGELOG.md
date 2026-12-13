@@ -9,7 +9,7 @@
 
 ## v1.00 — Touches, cosmetics and welcome
 
-- Replaced touch dots with a configurable multi-input display and touch preview. Added timer styles, paths, animated shapes, local image imports, a preset and Windows key markers.
+- Replaced touch dots with a configurable multi-input display and touch preview. Added timer styles, paths, animated shapes, local image imports, four image and style presets and Windows key markers.
 - Added garage-only cosmetic switches, original equipment restoration and controls for all nine forms, colours, trails and death effects.
 - Shared H placement across menu, browsing, editor and pause layers. Added migration from separate positions and size-aware clamping.
 - Handled objectless deaths during simulation and tracked sustained contacts independently in dual play. Added collision sound and kept assisted attempts local.

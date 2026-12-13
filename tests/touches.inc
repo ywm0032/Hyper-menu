@@ -2,8 +2,10 @@
     namespace hx=hypermenu::hx;
     namespace input=hx::input;
     hx::WelcomeFlow flow;
+    CHECK(flow.stage==hx::WelcomeStage::Greeting&&flow.notice()==hx::WelcomeStage::Warning);
     flow.agree();CHECK(!flow.reading());
-    flow.reveal();flow.ask();flow.agree();CHECK(!flow.accepted);
+    flow.reveal();CHECK(flow.stage==flow.notice()&&flow.notice()==hx::WelcomeStage::Warning);
+    flow.ask();flow.agree();CHECK(!flow.accepted&&flow.notice()==hx::WelcomeStage::Confirm);
     flow.cancel();flow.ask();flow.outcome(false);flow.cancel();flow.agree();
     CHECK(flow.reading());
     hx::WelcomeFlow remove;remove.reveal();remove.ask();remove.outcome(true);remove.agree();
@@ -32,6 +34,13 @@
     }
 
     std::set<std::string> keys;
+    CHECK(input::imagePrefix(0)=="touch-active-"&&input::imagePrefix(1)=="touch-preset-");
+    CHECK(input::presetPrefix("lab-",1)=="lab-");
+    for(int i=0;i<=input::presetCount;++i){
+        for(int file:{1,2})CHECK(keys.insert(input::imagePrefix(i)+std::to_string(file)+".img").second);
+        if(i)CHECK(keys.insert(input::presetPrefix("lab-",i)+"preset").second);
+    }
+    keys.clear();
     for(auto const& group:hx::touchTabs)for(auto const& f:group){
         CHECK(keys.insert(f.key).second&&f.restored(f.initial)==f.initial);
     }

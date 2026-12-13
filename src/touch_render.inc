@@ -1,12 +1,13 @@
 namespace inputfx=hx::input;
 struct TouchStorage {
     // Two alternating files keep the last valid import intact on write failure.
-    // The preset owns a separate copy so replacing a style never breaks it.
-    static std::string key(bool preset){return preset?"touch-preset-image":"touch-active-image";}
-    static auto path(bool preset,int slot){
-        return mod()->getSaveDir()/((preset?std::string("touch-preset-"):"touch-active-")+std::to_string(slot)+".img");
+    // Each preset owns a separate copy so replacing a style never breaks it.
+    static int selected(){return std::clamp(mod()->getSavedValue<int>("touch-bank",1),1,inputfx::presetCount);}
+    static std::string key(int bank){return inputfx::imagePrefix(bank)+"image";}
+    static auto path(int bank,int slot){
+        return mod()->getSaveDir()/(inputfx::imagePrefix(bank)+std::to_string(slot)+".img");
     }
-    static int slot(bool preset){return std::clamp(mod()->getSavedValue<int>(key(preset),0),0,2);}
+    static int slot(int bank=0){return std::clamp(mod()->getSavedValue<int>(key(bank),0),0,2);}
     static std::vector<uint8_t> read(asp::fs::Path const& source){
         auto size=asp::fs::fileSize(source);
         if(!size.isOk()||std::move(size).unwrap()>hypermenu::maxAvatarBytes)return {};
@@ -14,20 +15,25 @@ struct TouchStorage {
         if(!content.isOk())return {};
         return std::move(content).unwrap();
     }
-    static bool put(std::vector<uint8_t> const& data,bool preset){
-        if(!hypermenu::decodeTouchImage(data))return false;
-        int next=slot(preset)==1?2:1;
-        if(!geode::utils::file::writeBinary(path(preset,next),data).isOk())return false;
-        mod()->setSavedValue(key(preset),next);++touchRevision;return true;
+    static void setSlot(int bank,int slot){
+        mod()->setSavedValue(key(bank),slot);
+        if(!bank)++touchRevision;
     }
-    static bool copy(bool toPreset){
-        int saved=slot(!toPreset);
-        if(!saved){mod()->setSavedValue(key(toPreset),0);++touchRevision;return true;}
-        return put(read(path(!toPreset,saved)),toPreset);
+    static bool put(std::vector<uint8_t> const& data,int bank=0){
+        if(!hypermenu::decodeTouchImage(data))return false;
+        int next=slot(bank)==1?2:1;
+        if(!geode::utils::file::writeBinary(path(bank,next),data).isOk())return false;
+        setSlot(bank,next);return true;
+    }
+    static bool copy(bool toPreset,int bank){
+        int source=toPreset?0:bank,dest=toPreset?bank:0;
+        int saved=slot(source);
+        if(!saved){setSlot(dest,0);return true;}
+        return put(read(path(source,saved)),dest);
     }
     static CCTexture2D* texture(){
-        int saved=slot(false);if(!saved)return nullptr;
-        auto img=hypermenu::decodeTouchImage(read(path(false,saved)));if(!img)return nullptr;
+        int saved=slot();if(!saved)return nullptr;
+        auto img=hypermenu::decodeTouchImage(read(path(0,saved)));if(!img)return nullptr;
         auto tex=new CCTexture2D;
         if(!tex->initWithData(img.pixels.data(),kCCTexture2DPixelFormat_RGBA8888,img.width,img.height,
                               CCSize(float(img.width),float(img.height)))){tex->release();return nullptr;}

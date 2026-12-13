@@ -267,7 +267,7 @@
                 selectProject(dest);eventOrigin=origin;
                 drawer=fold=mobileStudio();revealPage=true;return true;
             }
-            if(page==1&&tool==hx::TouchDots&&editing.key=="shape"&&value=="Custom image"&&!TouchStorage::slot(false)){
+            if(page==1&&tool==hx::TouchDots&&editing.key=="shape"&&value=="Custom image"&&!TouchStorage::slot()){
                 touchTab=2;propertyPage=0;fieldIndex=-1;
                 toast("Import a PNG, JPEG or WebP first",Notice::Info);return true;
             }

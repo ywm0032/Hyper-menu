@@ -314,11 +314,13 @@
             if(id==1102||id==1103)propertyPage+=id==1102?-1:1;
             if(id==1108)showReport=!showReport;
             if(id>=1104&&id<=1106){
+                int bank=tool==hx::TouchDots?TouchStorage::selected():0;
+                if(bank)prefix=inputfx::presetPrefix(prefix,bank);
                 if(id==1106&&!flag(prefix+"preset")){toast("Save a preset first",Notice::Info);return false;}
                 auto& a=lab.cfg.opt[tool];
                 if(tool==hx::TouchDots){
-                    if(id==1104){mod()->setSavedValue(TouchStorage::key(false),0);++touchRevision;}
-                    else if(!TouchStorage::copy(id==1105)){
+                    if(id==1104)TouchStorage::setSlot(0,0);
+                    else if(!TouchStorage::copy(id==1105,bank)){
                         toast("Could not copy the touch image",Notice::Error);return false;
                     }
                 }

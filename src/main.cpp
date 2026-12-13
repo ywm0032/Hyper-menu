@@ -1110,6 +1110,10 @@ class HyperPanel final:public CCLayer {
         if(id==191){close();return;}
         if(id==303)++touchRevision;
         if(page==1&&id>=3540&&id<=3555){previewAction(id);return;}
+        if(page==1&&tool==hx::TouchDots&&id==3530){
+            mod()->setSavedValue("touch-bank",TouchStorage::selected()%inputfx::presetCount+1);
+            render();return;
+        }
         if(page==1&&tool==hx::TouchDots&&id>=3520&&id<=3529){
             if(id==3527){pickTouchImage();return;}
             if(id==3528||id==3529)propertyPage+=id==3528?-1:1;

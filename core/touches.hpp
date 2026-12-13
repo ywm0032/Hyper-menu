@@ -5,6 +5,16 @@
 namespace hypermenu::hx {
 namespace input {
 constexpr int slots=16;
+constexpr int presetCount=4;
+// Bank zero holds the current style. Keep bank one at the original save keys.
+inline std::string imagePrefix(int bank){
+    if(!bank)return "touch-active-";
+    return bank==1?"touch-preset-":"touch-preset-"+std::to_string(bank)+"-";
+}
+inline std::string presetPrefix(std::string prefix,int bank){
+    if(bank>1)prefix+="slot-"+std::to_string(bank)+"-";
+    return prefix;
+}
 constexpr int capacity=128;
 constexpr float pi=3.14159265f;
 enum class Phase {Press,Hold,Release};

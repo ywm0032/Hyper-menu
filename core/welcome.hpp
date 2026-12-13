@@ -8,6 +8,10 @@ enum class WelcomeStage {Greeting,Warning,Confirm,Removed,Failed,Guide};
 struct WelcomeFlow {
     WelcomeStage stage=WelcomeStage::Greeting;
     bool accepted=false;
+    // Build the risk panel behind the greeting without enabling its buttons yet.
+    WelcomeStage notice() const {
+        return stage==WelcomeStage::Greeting?WelcomeStage::Warning:stage;
+    }
     void reveal(){if(stage==WelcomeStage::Greeting)stage=WelcomeStage::Warning;}
     void agree(){if(stage==WelcomeStage::Warning){accepted=true;stage=WelcomeStage::Guide;}}
     void ask(){if(stage==WelcomeStage::Warning)stage=WelcomeStage::Confirm;}
