@@ -113,7 +113,8 @@ inline bool identifier(View k) {
 }
 inline const std::vector<string> variables=split(
     "fps|fps.average|fps.minimum|fps.maximum|fps.limit|tps|frameTime|memoryUsage|inputDelay|"
-    "cps|cps.average|cps.maximum|clicks|releases|holdTime|framePerfects|"
+    "cps|cps.average|cps.maximum|cps.peak|clicks|releases|holdTime|framePerfects|"
+    "input.held|input.count|input.p1|input.p2|input.state|"
     "attempt|attempts.total|attempts.session|deaths|progress|bestRun|previousRun|gamemode|speed|gravity|"
     "player.x|player.y|player.rotation|player.velocity|player.dual|practice|"
     "noclip.enabled|noclip.accuracy|noclip.deaths|noclip.lastDeath|noclip.tintColor|"
@@ -140,6 +141,7 @@ class Expression {
     View input()const{return View(source).substr(0,end);}
     size_t at=0;
     int steps=0;
+    bool ignoreValue=false;
     void skip(){auto s=input();while(at<s.size()&&std::isspace((unsigned char)s[at]))++at;}
     bool take(View op){
         skip();if(!input().substr(at).starts_with(op))return false;
@@ -148,9 +150,10 @@ class Expression {
     string fail(string what){if(error.empty())error=std::move(what);return "0";}
     double num(string const& v){
         double n;if(numeric(v,n))return n;
-        fail("Expected a number");return 0;
+        if(!ignoreValue)fail("Expected a number");
+        return 0;
     }
-    string checked(double n){return std::isfinite(n)&&std::abs(n)<=1e14?decimal(n,6):fail("Math out of range");}
+    string checked(double n){if(ignoreValue)return "0";return std::isfinite(n)&&std::abs(n)<=1e14?decimal(n,6):fail("Math out of range");}
     string call(string const& op,std::vector<double> const& a){
         if(a.size()==1){
             double x=a[0];
@@ -198,6 +201,20 @@ class Expression {
         if(name=="true")return "1";
         if(name=="false")return "0";
         if(take("(")){
+            if(name=="if"){
+                // Parse both arms against one depth/step budget. Only the
+                // selected arm can raise a value error, e.g. division by zero.
+                bool condition=truth(parse(1,depth+1));
+                if(!take(","))return fail("Expected true branch");
+                bool parent=ignoreValue;
+                ignoreValue=parent||!condition;
+                auto yes=parse(1,depth+1);ignoreValue=parent;
+                if(!take(","))return fail("Expected false branch");
+                ignoreValue=parent||condition;
+                auto no=parse(1,depth+1);ignoreValue=parent;
+                if(!take(")"))return fail("Missing )");
+                return condition?yes:no;
+            }
             std::vector<double> a;
             do{
                 a.push_back(num(parse(1,depth+1)));
@@ -206,6 +223,7 @@ class Expression {
             if(!take(")"))return fail("Missing )");
             return call(name,a);
         }
+        if(ignoreValue)return "0";
         if(!values.data.contains(name))return fail("Unknown variable "+name.substr(0,32));
         return values.get(name);
     }
@@ -234,6 +252,7 @@ class Expression {
                 else if(op=="+")left=checked(a+b);
                 else if(op=="-")left=checked(a-b);
                 else if(op=="*")left=checked(a*b);
+                else if(ignoreValue)left="0";
                 else if(!b)return fail("Division by zero");
                 else left=checked(op=="/"?a/b:std::fmod(a,b));
             }
@@ -245,10 +264,15 @@ public:
     Expression(Bag const& v,View expr):values(v),source(expr){}
     static bool truth(string const& v){double n;return numeric(v,n)?n!=0:!v.empty()&&v!="false"&&v!="off";}
     string evaluate(){
-        error.clear();at=0;steps=0;
+        error.clear();at=0;steps=0;ignoreValue=false;
         View s=source;
         if(s.size()>512)return fail("Expression too long");
-        auto colon=s.find(':');
+        size_t colon=s.npos;char quote=0;
+        for(size_t i=0;i<s.size();++i){
+            if(quote){if(s[i]==quote)quote=0;}
+            else if(s[i]=='\''||s[i]=='"')quote=s[i];
+            else if(s[i]==':'){colon=i;break;}
+        }
         auto fmt=colon==s.npos?"":clean(s.substr(colon+1));
         end=s.substr(0,colon).size();
         string val=parse(1,0);skip();
@@ -303,6 +327,11 @@ inline Rich format(View raw,Bag const& values,Bag style={}){
         }
         if(raw.front()!='<'){buffer.push_back(raw.front());raw.remove_prefix(1);continue;}
         size_t end=1;
+        if(raw.starts_with("<color={")){
+            auto close=raw.find('}');
+            if(close==raw.npos){r.error="Missing } in colour";break;}
+            end=close+1;
+        }
         while((end=raw.find('>',end))!=raw.npos){
             if(raw.starts_with("<if ")&&end+1<raw.size()){
                 auto next=raw.find_first_of("<>",end+1);
@@ -331,7 +360,15 @@ inline Rich format(View raw,Bag const& values,Bag style={}){
         if(k=="if"){
             if(show){Expression e(values,v);show=Expression::truth(e.evaluate());r.error=e.error;}
         }else if(k=="b"||k=="i"||k=="u"||k=="s")style.set(k,1);
-        else if(k=="color"||k=="size"||k=="opacity"||k=="font")style.put(k,v);
+        else if(k=="color"&&v.starts_with('{')&&v.ends_with('}')){
+            if(show){
+                Expression e(values,View(v).substr(1,v.size()-2));
+                auto value=e.evaluate();auto c=rgb(value);
+                if(!e.error.empty())r.error=e.error;
+                else if(c<0)r.error="Colour expression must return RGB or HEX";
+                else style.put("color",hex(c));
+            }
+        }else if(k=="color"||k=="size"||k=="opacity"||k=="font")style.put(k,v);
         else if(k=="gradient"){
             auto pair=split(v,',');
             if(pair.size()!=2||rgb(pair[0])<0||rgb(pair[1])<0)r.error="Invalid gradient";

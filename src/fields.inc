@@ -10,6 +10,32 @@
     int eventOrigin=0;
     std::vector<std::pair<std::string,std::string>> choices;
     std::vector<std::string> suggestions;
+    hx::Completion completion;
+    std::array<CCNodeRGBA*,3> completionCells{};
+    CCNodeRGBA* completionCounter=nullptr;
+    int completionCaret=-1;
+    float completionWidth=0;
+    bool formatLabelField()const{
+        return editing.key=="text"||editing.key=="newFormat"||editing.key.starts_with("argument");
+    }
+    void refreshCompletions(bool reset){
+        if(!completionCounter||!nameInput)return;
+        completionCaret=nameInput->getCursorPos();
+        completion=hx::completeFormat(fieldDraft,completionCaret,formatLabelField(),suggestions);
+        int total=int(completion.list.size()),pages=std::max(1,(total+2)/3);
+        suggestionPage=reset?0:std::clamp(suggestionPage,0,pages-1);
+        completionCounter->removeAllChildrenWithCleanup(true);
+        text(completionCounter,total?std::to_string(suggestionPage+1)+" / "+std::to_string(pages):"0",0,0,6.8f,white,false,33);
+        for(int i=0;i<3;++i)if(auto cell=completionCells[i]){
+            auto index=suggestionPage*3+i;
+            cell->removeAllChildrenWithCleanup(true);cell->setVisible(index<total);
+            if(index<total){
+                roundedAsset(cell,buttonTexture(false),0,0,completionWidth,16,4,white);
+                caption(cell,nullptr,completion.list[index],completionWidth,16,7);
+            }
+        }
+        if(auto face=nameInput->getContentLabel())paintSyntax(face,fieldDraft,true,formatLabelField());
+    }
     int tool=-1,group=0,toolPage=0;
     bool starsOnly=false;
     int selected=0,kind=0,listPage=0,tab=0;
@@ -29,6 +55,8 @@
     hx::Bag* inspectBag(){
         if(page==8)return &editorFields;
         if(page==6)return &lab.menu;
+        if(page==1&&tool<0&&group==11)return &look;
+        if(page==1&&tool<0&&group==12)return &exercise;
         if(page==1&&tool<0&&group==9)return &lab.shortcuts;
         if(page==1&&tool>=0&&tool<hx::Tools)return &lab.cfg.opt[tool];
         if(page==1)return &editorFields;
@@ -36,6 +64,7 @@
     }
     bool changed(){
         if(page==8){editorChanged();return true;}
+        if(page==1&&tool<0&&(group==11||group==12)){previewOptions(true);return true;}
         if(page==6||(page==1&&tool<0&&group==9)){
             lab.preferences(true);
             if(page==6&&lab.menu.yes("blur")&&!softScene){
@@ -188,12 +217,14 @@
                 label(hx::decimal(editing.lo),sliderLeft,97,7,muted);
                 label(hx::decimal(editing.hi),sliderLeft+sliderSpan-10,97,7,muted);
             }else if(multi){
-                pager(x+11,97,68,suggestionPage,int((suggestions.size()+2)/3),1185,1186);
-                float tw=(w-98)/3;
-                for(int i=0;i<3;++i){
-                    int index=suggestionPage*3+i;
-                    if(index<int(suggestions.size()))button(suggestions[index],x+84+(tw+2)*i,89,tw,16,1187+i);
-                }
+                plainIcon("hm-left.png"_spr,x+21,97,10,1185,18);
+                plainIcon("hm-right.png"_spr,x+69,97,10,1186,18);
+                completionCounter=CCNodeRGBA::create();
+                completionCounter->setCascadeOpacityEnabled(true);completionCounter->setPosition({x+45,97});
+                canvas->addChild(completionCounter,3);
+                completionWidth=(w-98)/3;
+                for(int i=0;i<3;++i)completionCells[i]=control(x+84+(completionWidth+2)*i,89,completionWidth,16,1187+i);
+                refreshCompletions(false);
             }
             updateFieldPreview();
         }
@@ -202,6 +233,7 @@
     }
     void updateFieldPreview(){
         if(!sliderPreview)return;
+        if(completionCounter)refreshCompletions(true);
         sliderPreview->removeAllChildrenWithCleanup(true);
         auto vars=lab.vars;lab.events.resolve(lab.journal.project,vars);
         std::string result=fieldDraft,error;
@@ -234,6 +266,10 @@
                 if(value=="+event"&&!changed())return false;
                 selectProject(dest);eventOrigin=origin;
                 drawer=fold=mobileStudio();revealPage=true;return true;
+            }
+            if(page==1&&tool==hx::TouchDots&&editing.key=="shape"&&value=="Custom image"&&!TouchStorage::slot(false)){
+                touchTab=2;propertyPage=0;fieldIndex=-1;
+                toast("Import a PNG, JPEG or WebP first",Notice::Info);return true;
             }
             applyField(*bag,editing,value);
             if(editing.key=="variable"&&kind==hx::Label&&page==3&&value!="0"){
@@ -287,16 +323,17 @@
             auto step=(page==1&&tool==hx::Speed&&editing.key=="factor")?lab.opt(tool).n("step",.05):editing.step;
             adjustSlider(sliderLeft+float((hx::number(fieldDraft)+(id==1183?step:-step)-editing.lo)/range)*sliderSpan);
         }
-        if(id==1185||id==1186){suggestionPage=std::clamp(suggestionPage+(id==1185?-1:1),0,choices.empty()?int((suggestions.size()-1)/3):int((choices.size()-1)/12));return true;}
+        if(id==1185||id==1186){
+            if(completionCounter){suggestionPage+=id==1185?-1:1;refreshCompletions(false);return false;}
+            suggestionPage=std::clamp(suggestionPage+(id==1185?-1:1),0,std::max(0,(int(choices.size())-1)/12));
+            return true;
+        }
         if(id>=1187&&id<=1189&&nameInput){
             auto index=size_t(suggestionPage*3+id-1187);
-            if(index>=suggestions.size())return false;
-            auto const& v=suggestions[index];
-            bool braces=editing.key=="text"||editing.key=="newFormat"||editing.key.starts_with("argument");
-            auto pos=std::clamp(nameInput->getCursorPos(),0,int(hypermenu::studio::codepoints(fieldDraft)));
-            size_t i=0;
-            while(i<fieldDraft.size()&&pos>0){++i;while(i<fieldDraft.size()&&(fieldDraft[i]&0xc0)==0x80)++i;--pos;}
-            fieldDraft.insert(i,braces?"{"+v+"}":v);nameInput->setString(fieldDraft);updateFieldPreview();
+            if(!completionCounter||index>=completion.list.size())return false;
+            int caret=completion.insert(fieldDraft,completion.list[index]);
+            if(caret<0){toast("Label text is too long",Notice::Warning);return false;}
+            nameInput->setString(fieldDraft);nameInput->setCursorPos(caret);updateFieldPreview();
         }
         if(id>=1210&&id<=1218&&editing.options=="anchor"){fieldDraft=std::to_string(id-1210);return true;}
         if(id>=1290&&id<=1298&&choosingColour()){

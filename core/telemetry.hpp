@@ -45,20 +45,33 @@ struct Attempt {
     std::vector<Input> inputs;
     std::vector<Sample> path;
     std::array<double,6> holds{};
+    std::deque<double> recentPresses;
+    double lastRelease=-10;
+    int heldInputs()const{return int(std::count_if(holds.begin(),holds.end(),[](double t){return t>0;}));}
+    bool heldBy(bool second)const{
+        size_t i=second?3:0;return holds[i]>0||holds[i+1]>0||holds[i+2]>0;
+    }
+    const char* state()const{
+        if(heldInputs())return time-lastInput<.12?"Pressed":"Holding";
+        return time-lastRelease<.12?"Released":"Idle";
+    }
     double accuracy()const{return time>0?std::clamp(100*(1-contactTime/time),0.,100.):100.;}
     int cps()const{
-        int n=0;for(auto i=inputs.rbegin();i!=inputs.rend()&&i->t>time-1;++i)if(i->down)++n;
+        int n=0;for(auto i=recentPresses.rbegin();i!=recentPresses.rend()&&*i>time-1;++i)++n;
         return n;
     }
     void press(bool down,int key,bool record){
         if(key<0||key>=6)return;
-        if(down){++clicks;holds[key]=time+1;lastInput=time;}
-        else {++releases;if(holds[key]&&time+1-holds[key]<=1./240.+.0001)++shortTaps;holds[key]=0;}
+        if(down){
+            ++clicks;holds[key]=time+1;lastInput=time;
+            while(!recentPresses.empty()&&(recentPresses.front()<=time-1||recentPresses.size()>=4096))recentPresses.pop_front();
+            recentPresses.push_back(time);peak=std::max(peak,int(recentPresses.size()));
+        }
+        else {lastRelease=time;++releases;if(holds[key]&&time+1-holds[key]<=1./240.+.0001)++shortTaps;holds[key]=0;}
         if(record){
             if(inputs.size()==4096)inputs.erase(inputs.begin(),inputs.begin()+1024);
             inputs.push_back({time,down,key});
         }
-        peak=std::max(peak,cps());
     }
     double held()const{double h=0;for(auto start:holds)if(start>0)h=std::max(h,time+1-start);return h;}
     // Track both players independently. Adjacent simulation frames are the

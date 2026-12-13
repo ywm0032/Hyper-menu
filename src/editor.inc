@@ -58,9 +58,9 @@
         editorInputs.push_back(CCRect(x,y,w,h));
         return in;
     }
-    void paintSyntax(geode::Label* face,std::string const& source){
+    void paintSyntax(geode::Label* face,std::string const& source,bool formatting=false,bool isLabel=true){
         using Ink=hypermenu::studio::Ink;
-        const auto inks=hypermenu::studio::highlight(source);
+        const auto inks=formatting?hx::formatInk(source,isLabel):hypermenu::studio::highlight(source);
         face->validate();
         const auto& glyphs=face->getGlyphInfos();
         uint32_t index=0;

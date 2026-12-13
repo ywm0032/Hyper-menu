@@ -54,6 +54,10 @@ inline std::vector<Article> makeBook(){
     add("Floor, ceil and abs","Floor rounds toward negative infinity. Ceil rounds toward positive infinity. Use abs to remove the sign when direction does not matter. For a speed readout, the next example displays the magnitude of the player's vertical velocity.","{abs(player.velocity):0.00}");
     add("Distances and powers","pow(x, 2) squares a value. The square root of two squared offsets added together gives the distance between points. This example measures from the level origin using player coordinates. It does not measure remaining progress.","{sqrt(pow(player.x,2)+pow(player.y,2)):0}");
     add("Waves and curves","sin and cos take angles in radians. Multiplying time by about 6.283 gives one cycle per second. The expression below ranges from zero to one. If you try log, give it a positive number to keep the result defined.","{(sin(runTime * 6.283) + 1) / 2:0.00}");
+    add("Autocomplete a counter","Type a brace and the first few letters of a variable in a label. Try cps. to narrow the list. Tap a suggestion to replace the partial token. In a condition or a custom variable, begin typing the name directly. Variables you create also appear.","{cps} CPS    Peak {cps.peak}    Avg {cps.average:0.0}");
+    add("Show a different value","The if function picks a value using a condition. Quote text in each branch. It also works in your Variable expressions. In Variables, add a new item called fast and set its value to cps >= 6. Use {fast} in another label.","{if(input.held, 'Held', 'Ready')}");
+    add("React to a hold","Use a colour expression to turn text green while an input is held. Replace the test with cps >= 6 to respond to a click rate. Use input.p2 to watch a second player.","<color={if(input.held,'#51E69C','#B987FF')}>{input.state}</color>");
+    add("Track frame pacing","Measure frame time in milliseconds. A lower number means less time passed between rendered frames. This example highlights intervals above 16.7 ms.","<if frameTime > 16.7><color=#FF8750>Slow</color><else>OK</if> {frameTime:0.00} ms");
     add("Choose between messages","Put a test after if. The first part appears when it passes. The optional else part handles other values. Always close the if tag. You can place a variable inside either message and keep the other one plain.","<if fps >= 60>Smooth<else>Below 60</if>");
     add("Compare text and numbers","Use == for equality and != for inequality. Compare numbers with <, <=, > or >=. Put text such as a gamemode name in quotes. In a Condition field write the expression directly, without the label braces.","gamemode == \"Ship\" && progress >= 20",expressionSample);
     add("Combine conditions","Both sides of && must pass. Either side of || can pass. A leading ! reverses a test. Use parentheses to group alternatives. The example shows a HUD in normal play when either Ship or Wave is active.","!practice && (gamemode == \"Ship\" || gamemode == \"Wave\")",expressionSample);
@@ -147,6 +151,9 @@ inline std::vector<Article> makeBook(){
     add("Full Noclip or one player","Hold Noclip in Gameplay. Enable both players for full coverage or select just one for dual sections. A Player 2 filter waits until dual play begins. The gamemode filter follows the selected player. Turn on Practice only to keep normal play unchanged.");
     add("What counts as a hit","Noclip acts when the game requests a lethal collision. You can still land, use a pad, enter a portal and activate a trigger. Sustained contact counts once per player. Two simultaneous hits in dual count twice. Accuracy measures the share of time without contact.");
     add("Flash, sound and limits","Set the flash colour, duration, opacity and fade on the Flash tab. Limits & sound adds a click for each new prevented death. A zero death or accuracy limit disables that check. With automatic restart off, passing a limit ends protection from further hits.");
+    add("Cosmetic Preview Studio","Open Cheats, Cosmetics, then Preview Studio. Pick a form and use the arrows to browse frames. Adjust both colours, try a trail and tap Test death effect. Only this preview remembers the combination. The studio uses GD forms with Hyper Menu trails and bursts.");
+    add("Collision Sandbox","Open Cheats, Practice, then Collision Sandbox. Drag the square onto an obstacle or press Play and time a jump. Step moves the lane forward by four physics ticks. Choose an obstacle or try Mixed. The sandbox has its own small physics model and no connection to level results.");
+    add("Read a sandbox run","The counter increments once when the square enters a hazard. Clear shows the percentage of simulated time spent outside contact. A safe landing on a block keeps the run clear. Change the hit colour, flash duration and opacity. Reset clears only the current simulation.");
     add("Try Show Touches","Choose Universal in Cheats. Hold Show Touches or tap its gear. You can test a shape without enabling the tool in gameplay. Press, drag and release in Live preview. Use a second finger to compare two inputs. Swipe the settings or use the small arrows for more controls.");
     add("Style a pointer","General sets the shape, radius and opacity. Appearance changes the fill, border, glow and shadow. With State colours on, watch the marker change from pressed to holding to released. Turn on Colour by input to distinguish fingers by hue.");
     add("Use a touch image","Open Custom Images and tap Import image. Choose a still PNG, JPEG or WebP up to 2 MB and 1024 pixels per side. A successful import selects Custom image. Try a transparent PNG and adjust scale, rotation and tint. A damaged file leaves your last image in place.");
@@ -203,6 +210,10 @@ inline std::vector<Article> makeBook(){
         {"tps","Observed game updates per second."},{"frameTime","Time for a rendered frame in milliseconds."},
         {"memoryUsage","Latest process memory sample."},{"inputDelay","Milliseconds from an observed input to the next update. This excludes display latency."},
         {"cps","Presses in the recent one-second window."},{"cps.average","Presses divided by elapsed attempt seconds, using at least one second."},
+        {"input.held","1 while any gameplay button is down, otherwise 0."},{"input.count","Number of gameplay controls currently held."},
+        {"input.p1","1 when player one holds a gameplay control."},{"input.p2","1 when player two holds a gameplay control."},
+        {"input.state","Pressed, Holding, Released or Idle. Press and release last 120 ms of game time."},
+        {"cps.peak","Peak one-second click rate this attempt. Also available as cps.maximum."},
         {"cps.maximum","Highest recorded CPS for this attempt."},{"clicks","Presses observed during this attempt."},
         {"releases","Releases observed during this attempt."},{"holdTime","Duration of the longest current hold in seconds."},
         {"framePerfects","Count of very short taps around one 240 Hz step or less. This estimates tap duration only."},
@@ -253,7 +264,8 @@ inline std::vector<Article> makeBook(){
         else if(hx::defaultsToPractice(i))body+=" Starts with practice filtering enabled.";
         if(spec.assist)body+=" This is a gameplay assist.";
         auto options=hx::options(i);
-        if(!options.empty()){
+        if(i==hx::TouchDots)body+=" See Practice for images, hold timers, animated trails, input information and presets. Try the live preview with two fingers.";
+        else if(!options.empty()){
             body+=" Settings include ";
             for(size_t k=0;k<options.size();++k){
                 if(k)body+=", ";

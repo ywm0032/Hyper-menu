@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.00 — Preview Studio and practice
+
+- Added a local Cosmetic Preview Studio with per-form frames, primary and secondary colours, trails and test bursts.
+- Added a separate five-obstacle practice simulation with contact feedback, frame stepping and local counters.
+- Added cursor-aware HyperFormat completion, syntax colours, conditional expressions, reactive colours and gameplay input states. Kept CPS tracking active when recording is off.
+- Fixed the touch renderer's compatibility with the Cocos parent API on both platforms.
+
 ## v1.00 — Touches, cosmetics and welcome
 
 - Replaced touch dots with a configurable multi-input display and touch preview. Added timer styles, paths, animated shapes, local image imports, a preset and Windows key markers.

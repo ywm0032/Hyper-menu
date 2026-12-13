@@ -87,3 +87,9 @@ Use a disposable local profile and test Android64 and Windows.
 4. Compare input actions with Show Touches off and on. Try rapid alternating taps, two moving fingers, two simultaneous holds, a mouse drag, held keys and focus loss. Check timer freeze on release, elapsed real time at different speeds and immediate clearing on pause, retry and quit.
 5. Test each shape, each timer, press/hold/release effects, Paint and the touch preset. Try a transparent PNG, a JPEG, static WebP, a truncated image and one wider than 1024 pixels. Monitor memory during repeated imports and long drags.
 6. On local test levels cover cube, ship, ball, UFO, wave, robot, spider and swing in normal, practice, platformer and dual. Compare saws, floor and ceiling spikes, moving and rotating objects, invisible hazards, custom hazards, lethal slopes and the level bounds. Test orbs, pads, portals, ordinary landings and triggers. Check single-player filters, dual counters, flash and sound. Check that assisted runs grant no records or rewards even after turning the switch off.
+
+### Local playgrounds and HyperFormat
+
+- Inside Cosmetics open Preview Studio. Cycle all nine player forms and the first and last frames. Test colour, scale, trails, bursts and Reduced Motion. Confirm nothing changes in the real garage. Reopen the preview to verify its saved choices.
+- Inside Practice open Collision Sandbox. Try holding the square in a saw, a clear jump and a block landing. Check Play, Pause, Step and Reset. Confirm native attempts, rewards and records stay unchanged.
+- In a custom label type `{cps.pe` and complete the suggestion. Try `<color={if(input.held,'#51E69C','#B987FF')}>{input.state}</color>`. Compare player filters and peak CPS with recording off. Check that a custom variable still loads on an older project and that highlights survive editing and page transitions.

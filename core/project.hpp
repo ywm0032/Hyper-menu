@@ -193,7 +193,10 @@ struct Project {
         if(temp.items.empty()&&src!="# HyperScript workspace v1\n")return "No project items";
         for(auto const& it:temp.items){
             if(it.kind==Variable&&(!identifier(it.title())||it.title().find('-')!=string::npos||it.title()=="true"||it.title()=="false"))return "Invalid variable name";
-            if(it.kind==Variable&&std::find(variables.begin(),variables.end(),it.title())!=variables.end())return "Reserved variable name";
+            // Keep older projects that defined a name added by this update readable.
+            // As with other project overrides their existing expression wins.
+            if(it.kind==Variable&&std::find(variables.begin(),variables.end(),it.title())!=variables.end()
+               &&it.title()!="cps.peak"&&!it.title().starts_with("input."))return "Reserved variable name";
             if(it.kind==Variable&&std::count_if(temp.items.begin(),temp.items.end(),[&](auto const& v){return v.kind==Variable&&v.title()==it.title();})>1)return "Duplicate variable";
             if(it.kind==Image&&it.data.contains("asset")){
                 auto s=it.get("asset");

@@ -317,6 +317,9 @@ void sampleVariables(PlayLayer* l,bool slow){
     v.set("fps.limit",1./std::max(.0001,CCDirector::sharedDirector()->getAnimationInterval()));
     v.set("frameTime",s.frame);v.set("frameSpikes",s.spikes);v.set("tps",lab.tps);v.set("inputDelay",lab.inputDelay);
     v.set("cps",r.cps());v.set("cps.maximum",r.peak);v.set("cps.average",r.clicks/std::max(1.,r.time));
+    v.set("cps.peak",r.peak);v.put("input.state",r.state());
+    v.set("input.held",r.heldInputs()>0);v.set("input.count",r.heldInputs());
+    v.set("input.p1",r.heldBy(false));v.set("input.p2",r.heldBy(true));
     v.set("clicks",r.clicks);v.set("releases",r.releases);v.set("holdTime",r.held());v.set("framePerfects",r.shortTaps);
     v.set("attempt",l?l->m_attempts:s.attempts);v.set("attempts.session",s.attempts);v.set("deaths",s.realDeaths);
     v.set("progress",lab.previousProgress);v.set("bestRun",std::max(r.progress,s.best.progress));v.set("previousRun",s.previous.progress);

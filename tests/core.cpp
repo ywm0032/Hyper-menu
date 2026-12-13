@@ -13,6 +13,8 @@
 #include "controls.hpp"
 #include "cosmetics.hpp"
 #include "touches.hpp"
+#include "preview.hpp"
+#include "format_editor.hpp"
 #include <vector>
 #undef hyper
 #include <limits>
@@ -279,5 +281,6 @@ int main(){
 #include "workbench.inc"
 #include "stability.inc"
 #include "touches.inc"
+#include "preview.inc"
  std::cout << "All core checks passed\n";
 }

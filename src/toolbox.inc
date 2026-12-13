@@ -177,7 +177,8 @@
         const float x=22,w=width-34;
         iconButton("hm-back.png"_spr,x,186,22,22,1120);
         heading("Cosmetics",x+29,200,11.5f);
-        label("Temporary garage choices on this device",x+29,188,7,muted,w-118);
+        label("Local garage choices",x+29,188,7,muted,w-216);
+        command("hm-eye.png"_spr,"Preview Studio",x+w-181,186,96,22,3540,true);
         command("hm-reset.png"_spr,"Reset All",x+w-80,186,80,22,3515);
         auto pick=[&](int i,float xx,float y,float size){
             bool direct=cosmetics.direct(i);
@@ -279,7 +280,9 @@
         bool local=markedAttempt(lab.owner)||lab.cfg.assisted;
         glyph("hm-shield.png"_spr,x+6,29,11,safe?ccColor3B{116,241,180}:local?ccColor3B{255,204,130}:muted);
         label(safe?"Safe Mode on":local?"Local only":"Normal progress",x+16,29,7.1f,white,88);
-        if(lab.cfg.block[hx::Noclip]==hx::Block::Practice)
+        if(group==1&&!starsOnly&&!searching)
+            command("hm-play.png"_spr,"Collision Sandbox",x+104,18,std::min(139.f,w-194),22,3550,true);
+        else if(lab.cfg.block[hx::Noclip]==hx::Block::Practice)
             button("Noclip in both modes",x+104,18,std::min(139.f,w-194),22,1117,true);
         else command("hm-type.png"_spr,"HUD labels",x+112,19,85,19,1116,false,7);
     }

@@ -139,7 +139,7 @@ class TouchCanvas final:public CCNodeRGBA {
         revision=touchRevision;
         auto const& a=lab.opt(hx::TouchDots);
         style=inputfx::Style(a);face=labelFont(a);
-        reduced=quietMotion()||lab.reduced;
+        reduced=quietMotion();
         auto const& paint=lab.opt(hx::PaintInput);
         paintFade=paint.n("fade",1,.2,5);paintWidth=float(paint.n("size",3));paintColour=paint.color("color");
         texture=show()&&style.shape==inputfx::Shape::Image?TouchStorage::texture():nullptr;
@@ -267,7 +267,7 @@ public:
         canvas->clear();inkLayer->clear();drawn=false;
         for(auto& v:views)v.hide();
     }
-    bool accepts()const{
+    bool accepts(){
         return preview||(lab.owner&&getParent()&&getParent()->getParent()==lab.owner&&!lab.owner->m_isPaused&&
                        !lab.menuOpen&&(show()||painting()));
     }

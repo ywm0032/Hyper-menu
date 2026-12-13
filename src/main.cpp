@@ -50,6 +50,9 @@
 #include "cosmetics.hpp"
 #include "touch_image.hpp"
 #include "touches.hpp"
+#include "preview.hpp"
+#include "format_editor.hpp"
+#include <Geode/binding/SimplePlayer.hpp>
 #include <cstring>
 #include <Geode/modify/LeaderboardsLayer.hpp>
 #include <Geode/modify/GauntletLayer.hpp>
@@ -795,6 +798,7 @@ class HyperPanel final:public CCLayer {
 #include "decks.inc"
 #include "safety.inc"
 #include "touch_panel.inc"
+#include "preview.inc"
 #include "toolbox.inc"
 #include "formatting.inc"
     void changeProgram(int id){
@@ -1001,6 +1005,8 @@ class HyperPanel final:public CCLayer {
         // interrupted animation at its intended selection when leaving Home.
         active=nullptr;
         touchPreview=nullptr;
+        clearPreviews();
+        completionCells={};completionCounter=nullptr;completionCaret=-1;
         rail.jump(rail.selected());
         railDots={};railCards={};railGesture=false;railDragging=false;interrupted=false;
         reduced=quietMotion();
@@ -1048,7 +1054,9 @@ class HyperPanel final:public CCLayer {
         else switch(page){
             case 0:home();break;
             case 1:
-                if(group==10&&tool<0&&!starsOnly&&!searching)cosmeticGrid();
+                if(group==11&&tool<0)previewStudio();
+                else if(group==12&&tool<0)sandboxPage();
+                else if(group==10&&tool<0&&!starsOnly&&!searching)cosmeticGrid();
                 else if(group==9&&tool<0&&!starsOnly)shortcutsPage();
                 else if(group==7&&tool<0&&!starsOnly&&!searching){
                     tools(height-3);
@@ -1100,6 +1108,8 @@ class HyperPanel final:public CCLayer {
         }
         if(id==630||id==631){askSafety(id);return;}
         if(id==191){close();return;}
+        if(id==303)++touchRevision;
+        if(page==1&&id>=3540&&id<=3555){previewAction(id);return;}
         if(page==1&&tool==hx::TouchDots&&id>=3520&&id<=3529){
             if(id==3527){pickTouchImage();return;}
             if(id==3528||id==3529)propertyPage+=id==3528?-1:1;
@@ -1213,6 +1223,15 @@ public:
                 invoke(id,true);returnId=-1;return;
             }
         }
+        tickPreviews(dt);
+        if(completionCounter&&nameInput){
+            if(completionCaret!=nameInput->getCursorPos())refreshCompletions(true);
+            if(auto face=nameInput->getContentLabel()){
+                if(face->isQuadsDirty()||face->isTextDirty()||paintOpacity!=canvas->getOpacity()){
+                    paintSyntax(face,fieldDraft,true,formatLabelField());paintOpacity=canvas->getOpacity();
+                }
+            }
+        }
         if(rail.advance(dt))layoutRail();
         if(page==3)tickProject();
         if(codeInput&&page==3&&sourceOpen){
@@ -1237,6 +1256,8 @@ public:
     void registerWithTouchDispatcher()override{CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this,-2000,true);}
     bool ccTouchBegan(CCTouch* touch,CCEvent*)override{
         if(closing)return true;
+        if(!active&&!laneFinger&&moveProbe(touch,true))return true;
+        if(laneFinger)return true;
         if(touchPreview&&touchPreview->pointer(touch,0))return true;
         if(active)return true;
         const auto p=canvas->convertToNodeSpace(touch->getLocation());
@@ -1267,6 +1288,7 @@ public:
         return true;
     }
     void ccTouchMoved(CCTouch* touch,CCEvent*)override{
+        if(moveProbe(touch,false))return;
         if(touchPreview&&touchPreview->pointer(touch,1))return;
         if(active!=touch)return;
         if(picker.drag){colourMove(canvas->convertToNodeSpace(touch->getLocation()));return;}
@@ -1289,6 +1311,7 @@ public:
         }
     }
     void ccTouchEnded(CCTouch* touch,CCEvent*)override{
+        if(laneFinger==touch){laneFinger=nullptr;lane.dragging=false;return;}
         if(touchPreview&&touchPreview->pointer(touch,2))return;
         if(active!=touch)return;
         if(picker.drag){picker.drag=0;active=nullptr;return;}
@@ -1328,6 +1351,7 @@ public:
         else if(start.x<0||start.y<0||start.x>fullWidth||start.y>height)close();
     }
     void ccTouchCancelled(CCTouch* touch,CCEvent*)override{
+        if(laneFinger==touch){laneFinger=nullptr;lane.dragging=false;return;}
         if(touchPreview&&touchPreview->pointer(touch,3))return;
         if(active!=touch)return;
         active=nullptr;picker.drag=0;liftControl();
@@ -1348,6 +1372,8 @@ public:
         if(page==8&&layoutDraft.ready()){layoutDraft={};render();return;}
         if(page==7&&manualBack()){render();return;}
         if(page==1&&tool>=0){tool=-1;render();return;}
+        if(page==1&&group==11){previewAction(3541);return;}
+        if(page==1&&group==12){previewAction(3551);return;}
         if(page==1&&(searching||group==9||group==10)){searching=false;group=0;render();return;}
         if(page==3&&(sourceOpen||classic||librarian||templateChoice>=0||drawer||previewOnly)){
             sourceOpen=false;classic=false;librarian=false;templateChoice=-1;drawer=false;previewOnly=false;render();return;
