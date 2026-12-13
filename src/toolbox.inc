@@ -113,13 +113,17 @@
         else if(hx::practiceLocked(tool))status+="   /   Practice only";
         label(status,x+9,166,7,purple,w-110);
         if(tool==hx::Noclip){
-            static const char* tabs[]={"Players","Tint","Limits"};
+            static const char* tabs[]={"Players","Flash","Limits & sound"};
             propertyPage=std::clamp(propertyPage,0,2);
             fields=hx::noclipFields(propertyPage);
             float tw=(w-24)/3;
             for(int i=0;i<3;++i)button(tabs[i],x+8+i*(tw+4),136,tw,20,1143+i,propertyPage==i);
             for(int j=0;j<int(fields.size());++j)
                 fieldCell(x+8+(j%2)*(w-10)/2,109-j/2*27,(w-22)/2,23,j);
+            if(propertyPage==0){
+                auto p1=a.yes("p1",true),p2=a.yes("p2",true);
+                label(p1&&p2?"Full Noclip":p1?"Player 1 only":p2?"Player 2 only":"Select a player",x+w-102,166,7,white,94);
+            }
             if(propertyPage==1){
                 float cx=x+w*.75f-2;
                 auto sample=roundedAsset(canvas,"hm-accent.png"_spr,cx,66.5f,(w-22)/2,23,5,colour(a.color("color",0xff365e)));
@@ -168,13 +172,37 @@
         command("hm-save.png"_spr,"Save preset",x+bw+5,20,bw,20,1105);
         command("hm-folder.png"_spr,"Load preset",x+2*(bw+5),20,bw,20,1106);
     }
+    void cosmeticGrid(){
+        loadCosmetics();
+        const float x=22,w=width-34;
+        iconButton("hm-back.png"_spr,x,186,22,22,1120);
+        heading("Cosmetics",x+29,200,11.5f);
+        label("Temporary garage choices on this device",x+29,188,7,muted,w-118);
+        command("hm-reset.png"_spr,"Reset All",x+w-80,186,80,22,3515);
+        auto pick=[&](int i,float xx,float y,float size){
+            bool direct=cosmetics.direct(i);
+            bool inherited=cosmetics.includes(i)&&!direct;
+            if(inherited){
+                roundedAsset(canvas,buttonTexture(false),xx+size/2,y+13,size,26,5,white);
+                text(canvas,Cosmetics::names[i],xx+size/2,y+13,7.6f,purple,false,size-10,true);
+            }else button(Cosmetics::names[i],xx,y,size,26,3501+i,direct);
+        };
+        pick(Cosmetics::Everything,x,150,(w-5)/2);
+        pick(Cosmetics::Icons,x+(w+5)/2,150,(w-5)/2);
+        float col=(w-10)/3;
+        for(int i=0;i<12;++i)pick(i,x+i%3*(col+5),119-i/3*30,col);
+        label(cosmetics.bits&((1u<<Cosmetics::Icons)|(1u<<Cosmetics::Everything))?
+            "Purple text follows a master switch. Turn it off to edit those choices.":
+            "Choose a style in the garage. Turning it off restores your earned selection.",x+2,18,7.3f,muted,w-4);
+    }
     void toolGrid(){
         if(tool==hx::Speed){speedDeck();return;}
+        if(tool==hx::TouchDots){touchDeck();return;}
         if(tool>=0){advancedTool();return;}
         const float x=22,w=width-34;
         static const auto groups=hx::split("Gameplay|Practice|Performance|Visuals|Analytics|Editor Tools|Safety|Utilities|Universal|Shortcuts");
         heading("Cheats",x,199,12);
-        label("Hold for settings",x+53,199,7.2f,muted,std::max(32.f,w-260));
+        button("Cosmetics",x+48,188,std::min(92.f,w-270),21,3500);
         command("hm-gauge.png"_spr,"Speedhack",x+w-218,188,78,21,1742,true,7.1f);
         iconButton("hm-search.png"_spr,x+w-135,188,21,21,1740,searching);
         iconButton("hm-star.png"_spr,x+w-109,188,21,21,1112,starsOnly);
@@ -285,6 +313,12 @@
             if(id>=1104&&id<=1106){
                 if(id==1106&&!flag(prefix+"preset")){toast("Save a preset first",Notice::Info);return false;}
                 auto& a=lab.cfg.opt[tool];
+                if(tool==hx::TouchDots){
+                    if(id==1104){mod()->setSavedValue(TouchStorage::key(false),0);++touchRevision;}
+                    else if(!TouchStorage::copy(id==1105)){
+                        toast("Could not copy the touch image",Notice::Error);return false;
+                    }
+                }
                 for(auto const& f:hx::options(tool)){
                     if(id==1105)mod()->setSavedValue(prefix+"preset-"+f.key,f.read(a));
                     else a.put(f.key,id==1104?f.initial:f.restored(mod()->getSavedValue<std::string>(prefix+"preset-"+f.key,f.initial)));

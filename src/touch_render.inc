@@ -1,0 +1,335 @@
+namespace inputfx=hx::input;
+struct TouchStorage {
+    // Two alternating files keep the last valid import intact on write failure.
+    // The preset owns a separate copy so replacing a style never breaks it.
+    static std::string key(bool preset){return preset?"touch-preset-image":"touch-active-image";}
+    static auto path(bool preset,int slot){
+        return mod()->getSaveDir()/((preset?std::string("touch-preset-"):"touch-active-")+std::to_string(slot)+".img");
+    }
+    static int slot(bool preset){return std::clamp(mod()->getSavedValue<int>(key(preset),0),0,2);}
+    static std::vector<uint8_t> read(asp::fs::Path const& source){
+        auto size=asp::fs::fileSize(source);
+        if(!size.isOk()||std::move(size).unwrap()>hypermenu::maxAvatarBytes)return {};
+        auto content=geode::utils::file::readBinary(source);
+        if(!content.isOk())return {};
+        return std::move(content).unwrap();
+    }
+    static bool put(std::vector<uint8_t> const& data,bool preset){
+        if(!hypermenu::decodeTouchImage(data))return false;
+        int next=slot(preset)==1?2:1;
+        if(!geode::utils::file::writeBinary(path(preset,next),data).isOk())return false;
+        mod()->setSavedValue(key(preset),next);++touchRevision;return true;
+    }
+    static bool copy(bool toPreset){
+        int saved=slot(!toPreset);
+        if(!saved){mod()->setSavedValue(key(toPreset),0);++touchRevision;return true;}
+        return put(read(path(!toPreset,saved)),toPreset);
+    }
+    static CCTexture2D* texture(){
+        int saved=slot(false);if(!saved)return nullptr;
+        auto img=hypermenu::decodeTouchImage(read(path(false,saved)));if(!img)return nullptr;
+        auto tex=new CCTexture2D;
+        if(!tex->initWithData(img.pixels.data(),kCCTexture2DPixelFormat_RGBA8888,img.width,img.height,
+                              CCSize(float(img.width),float(img.height)))){tex->release();return nullptr;}
+        tex->autorelease();return tex;
+    }
+};
+// Render a real circle on both targets. The stock drawDot shader is square on
+// some drivers. Convex outlines and explicit line segments avoid that shader.
+namespace touchart {
+using inputfx::pi;
+inline CCPoint polar(CCPoint p,float r,float a){return {p.x+r*std::cos(a),p.y+r*std::sin(a)};}
+inline void lineTo(CCDrawNode* d,CCPoint a,CCPoint b,float w,ccColor4F c){
+    if(w>0&&c.a>.001f&&std::abs(a.x-b.x)+std::abs(a.y-b.y)>.001f)d->drawSegment(a,b,w*.5f,c);
+}
+inline void arc(CCDrawNode* d,CCPoint p,float r,float w,float fraction,ccColor4F c){
+    if(r<=0||fraction<=0||c.a<=.001f)return;
+    int steps=std::max(1,int(std::ceil(32*fraction)));
+    auto from=polar(p,r,pi*.5f);
+    for(int i=1;i<=steps;++i){
+        auto to=polar(p,r,pi*(.5f-2.f*fraction*i/steps));
+        lineTo(d,from,to,w,c);from=to;
+    }
+}
+inline void shape(CCDrawNode* d,inputfx::Shape form,CCPoint p,float r,float w,ccColor4F fill,ccColor4F border){
+    using Shape=inputfx::Shape;
+    if(r<.1f||fill.a<=.001f)return;
+    w=std::min(w,r*.8f);
+    if(form==Shape::Crosshair||form==Shape::Ring){
+        if(w>0)arc(d,p,r,w+1.5f,1,border);
+        arc(d,p,r,std::max(1.f,w),1,fill);
+        if(form==Shape::Crosshair){
+            for(int i=0;i<4;++i)lineTo(d,polar(p,r*.38f,i*pi/2),polar(p,r*1.35f,i*pi/2),std::max(1.f,w),fill);
+        }
+        return;
+    }
+    if(form==Shape::Rounded||form==Shape::Square){
+        float corner=form==Shape::Rounded?r*.4f:0;
+        if(w>0)rect(d,p.x-r,p.y-r,r*2,r*2,corner,border);
+        r-=w;
+        rect(d,p.x-r,p.y-r,r*2,r*2,corner*.85f,fill);return;
+    }
+    int n=form==Shape::Triangle?3:form==Shape::Diamond?4:form==Shape::Hexagon?6:form==Shape::Star?10:28;
+    std::array<CCPoint,28> v;
+    for(int i=0;i<n;++i)v[i]=polar(p,r*(n==10&&i%2?.49f:1.f),pi*(.5f+2.f*i/n));
+    if(n==10){
+        // A concave star cannot be filled with CCDrawNode's triangle fan.
+        for(int i=0;i<n;++i){
+            CCPoint tri[]={p,v[i],v[(i+1)%n]};
+            d->drawPolygon(tri,3,fill,0,rgba(0,0,0,0));
+            lineTo(d,tri[1],tri[2],w,border);
+        }
+    }else d->drawPolygon(v.data(),n,fill,w*.5f,border);
+}
+inline void trail(CCDrawNode* d,inputfx::Track const& t,inputfx::Style const& style,double now,bool reduced,int tintColour){
+    float dotAt=0;
+    inputfx::trailSegments(t,style,now,[&](auto a,auto b,float width,float alpha,float at){
+        int c=style.rainbow?inputfx::rainbow(float(std::fmod(reduced?0.:now*.32,1.))+at*.006f):tintColour;
+        CCPoint start{a.x,a.y},end{b.x,b.y};
+        if(style.dots){
+            float len=inputfx::distance(a,b);
+            while(dotAt<=at+len){
+                auto pos=inputfx::mix(a,b,std::clamp((dotAt-at)/len,0.f,1.f));
+                if(style.trailGlow>0)shape(d,inputfx::Shape::Circle,{pos.x,pos.y},width,0,ink(c,alpha*.16*style.trailGlow),{});
+                shape(d,inputfx::Shape::Circle,{pos.x,pos.y},width*.5f,0,ink(c,alpha),{});
+                dotAt+=std::max(3.f,style.trailWidth*1.7f);
+            }
+        }else{
+            if(style.trailGlow>0)lineTo(d,start,end,width*2.25f,ink(c,alpha*.3*style.trailGlow));
+            lineTo(d,start,end,width,ink(c,alpha));
+        }
+    });
+}
+} // namespace touchart
+
+class TouchCanvas final:public CCNodeRGBA {
+    struct View {
+        CCSprite* image=nullptr;
+        std::array<CCLabelBMFont*,10> labels{};
+        void hide(){
+            if(image)image->setVisible(false);
+            for(auto label:labels)if(label)label->setVisible(false);
+        }
+    };
+    std::array<View,inputfx::slots> views{};
+    inputfx::Tracks touches;
+    inputfx::Style style{lab.opt(hx::TouchDots)};
+    unsigned revision=0;
+    CCDrawNode *canvas=nullptr,*inkLayer=nullptr;
+    Ref<CCTexture2D> texture;
+    CCSize bounds{};
+    bool drawn=false,preview=false,reduced=false;
+    char const* face=nullptr;
+    struct Stroke {CCPoint from,to;double time;};
+    std::array<Stroke,192> strokes{};
+    int first=0,count=0;
+    double paintFade=1;
+    int paintColour=0;
+    float paintWidth=3;
+    bool show()const{return preview||lab.on(hx::TouchDots);}
+    bool painting()const{return !preview&&lab.on(hx::PaintInput);}
+    void sync(){
+        if(revision==touchRevision)return;
+        clear();
+        for(auto& v:views){
+            if(v.image)v.image->removeFromParent();
+            for(auto label:v.labels)if(label)label->removeFromParent();
+            v={};
+        }
+        revision=touchRevision;
+        auto const& a=lab.opt(hx::TouchDots);
+        style=inputfx::Style(a);face=labelFont(a);
+        reduced=quietMotion()||lab.reduced;
+        auto const& paint=lab.opt(hx::PaintInput);
+        paintFade=paint.n("fade",1,.2,5);paintWidth=float(paint.n("size",3));paintColour=paint.color("color");
+        texture=show()&&style.shape==inputfx::Shape::Image?TouchStorage::texture():nullptr;
+    }
+    void caption(View& v,int row,char const* value,float x,float y,float size,int color,float alpha){
+        auto& label=v.labels[row];
+        if(!label){
+            label=CCLabelBMFont::create(value,row==0?face:"hm-ui-bold.fnt"_spr);
+            if(!label)return;
+            addChild(label,4);label->setAnchorPoint({.5f,.5f});
+        }else if(std::strcmp(label->getString(),value))label->setString(value);
+        auto dim=label->getContentSize();
+        float k=std::min(hypermenu::fontScale(size,dim.height),bounds.width/std::max(1.f,dim.width));
+        float w=std::min(bounds.width,dim.width*k)/2,h=std::min(bounds.height,dim.height*k)/2;
+        label->setScale(k);label->setColor(colour(color));label->setOpacity(GLubyte(255*alpha));
+        label->setPosition({std::clamp(x,w,bounds.width-w),std::clamp(y,h,bounds.height-h)});
+        label->setVisible(true);
+    }
+    void annotate(View& v,inputfx::Track const& t,double now,inputfx::Pose pose,float radius){
+        float x=t.head.x,y=t.head.y;
+        int ms=t.millis(now);char buf[96];
+        if(style.timer){
+            auto size=style.fontSize;
+            float gap=radius+size*.85f+3;
+            auto side=style.side;
+            float xx=x+(side==2?-1:side==3?1:0)*(gap+size*2.3f);
+            float yy=y+(side==0?1:side==1?-1:0)*gap;
+            if(style.timerStyle<=1){
+                inputfx::timeText(buf,sizeof(buf),ms,style.timerStyle==1);
+                caption(v,0,buf,xx,yy,size,style.timerColour,pose.alpha);
+            }else{
+                float fraction=float(std::min(1.,t.duration(now)/style.interval));
+                auto c=ink(style.timerColour,pose.alpha);
+                if(style.timerStyle==2){
+                    float r=side==4?radius+3:size*.64f;
+                    touchart::arc(inkLayer,{xx,yy},r,1.5f,1,ink(0,.48*pose.alpha));
+                    touchart::arc(inkLayer,{xx,yy},r,1.5f,fraction,c);
+                }else{
+                    float w=size*4,h=std::max(1.8f,size*.28f);
+                    rect(inkLayer,xx-w/2,yy-h/2,w,h,h/2,ink(0,.5*pose.alpha));
+                    if(fraction*w>.05f)rect(inkLayer,xx-w/2,yy-h/2,w*fraction,h,h/2,c);
+                }
+            }
+        }
+        if(t.key){
+            if(t.id==32)std::snprintf(buf,sizeof(buf),"Space");
+            else if(t.id>=33&&t.id<=90)std::snprintf(buf,sizeof(buf),"%c",t.id);
+            else std::snprintf(buf,sizeof(buf),"K%d",t.id);
+            caption(v,1,buf,x,y,8,0xffffff,pose.alpha);
+        }
+        if(!style.info)return;
+        const char* phase=!t.down?"Released":pose.phase==inputfx::Phase::Press?"Pressed":"Holding";
+        int row=2;
+        auto info=[&](unsigned bit,const char* format,auto... values){
+            if(!(style.info&(1u<<bit)))return;
+            std::snprintf(buf,sizeof(buf),format,values...);
+            int col=(row-2)%2,idx=(row-2)/2;
+            float width=std::min(111.f,bounds.width-2);
+            float left=std::clamp(x-width/2,0.f,std::max(0.f,bounds.width-width));
+            float origin=y-radius-9-(style.timer&&style.side==1?style.fontSize*2:0);
+            if(origin<32)origin=std::min(bounds.height-6,y+radius+38+(style.timer&&style.side==0?style.fontSize*2:0));
+            if(col==0)rect(inkLayer,left,origin-idx*9-4.5f,width,9,1.5f,ink(0x0a0612,.78*pose.alpha));
+            caption(v,row,buf,left+width*(col?.75f:.25f),origin-idx*9,6.8f,0xffffff,pose.alpha);
+            ++row;
+        };
+        info(0,"%.0f, %.0f",x,y);info(1,t.key?"Key %d":"ID %d",t.id);
+        info(2,"%d ms",ms);info(3,"%u total",touches.presses);
+        info(4,t.gap<0?"First tap":"%.0f ms gap",t.gap*1000);
+        info(5,"%.0f pt/s",now-t.head.t>.12?0.:double(t.speed));
+        info(6,"%s",phase);info(7,"%d active",touches.held);
+    }
+    void paint(int index,double now){
+        auto& t=touches.list[index];auto& view=views[index];view.hide();
+        if(!t.used||!show()||(!t.key&&!style.pointers))return;
+        auto pose=inputfx::pose(t,style,now,reduced);
+        int c=style.separate?inputfx::rainbow(float(t.ordinal%24)*.618034f):pose.colour;
+        touchart::trail(canvas,t,style,now,reduced,style.separate?c:style.trailColour);
+        if(pose.alpha<=0)return;
+        float alpha=style.alpha*pose.alpha;
+        auto pos=CCPoint{t.head.x,t.head.y};
+        bool image=style.shape==inputfx::Shape::Image&&texture;
+        float r=style.size*pose.scale*(image?style.imageScale:1);
+        auto form=style.shape;
+        if(pose.wave>0)touchart::arc(canvas,pos,r*(1+pose.wave*1.5f*style.amount),1.3f,1,ink(c,alpha*(1-pose.wave)));
+        if(style.shadow&&!image)touchart::shape(canvas,form,{pos.x+1,pos.y-1.6f},r,0,ink(0,alpha*.5),{});
+        if(style.glow>0)for(int i=3;i>=1;--i)
+            touchart::shape(canvas,form,pos,r*(1+i*.18f),0,ink(c,style.glow*alpha*(4-i)*.09f),{});
+        if(image){
+            if(!view.image){
+                view.image=CCSprite::createWithTexture(texture);
+                if(view.image){
+                    view.image->setBlendFunc({GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA});
+                    view.image->setOpacityModifyRGB(false);addChild(view.image,2);
+                }
+            }
+            if(auto sprite=view.image){
+                auto dim=sprite->getContentSize();
+                sprite->setPosition(pos);sprite->setScale(2*r/std::max({dim.width,dim.height,1.f}));
+                sprite->setRotation(style.imageAngle);sprite->setOpacity(GLubyte(255*alpha));
+                sprite->setColor(colour(style.tint?(style.separate?c:style.imageColour):0xffffff));
+                sprite->setVisible(true);
+            }
+        }else{
+            touchart::shape(canvas,form,pos,r,style.stroke,ink(c,alpha),ink(style.outline,alpha));
+            if(style.stateColours&&!style.separate&&form!=inputfx::Shape::Ring&&form!=inputfx::Shape::Crosshair)
+                touchart::shape(canvas,form,pos,r*.48f,0,ink(style.fill,alpha),{});
+        }
+        annotate(view,t,now,pose,r);
+    }
+public:
+    static TouchCanvas* make(CCNode* parent,CCSize size,bool preview){
+        auto self=new TouchCanvas;
+        if(!self->init()){delete self;return nullptr;}
+        self->autorelease();self->setCascadeOpacityEnabled(true);
+        self->preview=preview;self->bounds=size;
+        self->canvas=CCDrawNode::create();self->inkLayer=CCDrawNode::create();
+        if(!self->canvas||!self->inkLayer)return nullptr;
+        self->addChild(self->canvas,1);self->addChild(self->inkLayer,3);
+        parent->addChild(self,5);self->sync();self->scheduleUpdate();return self;
+    }
+    bool inside(CCPoint p)const{return p.x>=0&&p.y>=0&&p.x<=bounds.width&&p.y<=bounds.height;}
+    bool hasImage()const{return bool(texture);}
+    void clear(){
+        touches.clear();first=count=0;
+        canvas->clear();inkLayer->clear();drawn=false;
+        for(auto& v:views)v.hide();
+    }
+    bool accepts()const{
+        return preview||(lab.owner&&getParent()&&getParent()->getParent()==lab.owner&&!lab.owner->m_isPaused&&
+                       !lab.menuOpen&&(show()||painting()));
+    }
+    void keyEvent(int code,bool down){
+        if(!accepts())return;
+        sync();
+        if(!show()||!style.keys||code<0)return;
+        auto now=nowSeconds();
+        if(!down){touches.release(code,true,now);return;}
+        if(touches.find(code,true))return;
+        float step=std::max(32.f,style.size*2+10);
+        int columns=std::max(1,int(bounds.width/step));
+        for(int i=0;i<inputfx::slots;++i){
+            float x=bounds.width/2+(i%columns-(columns-1)*.5f)*step;
+            float y=std::min(bounds.height-8,style.size+9+i/columns*step);
+            bool free=true;
+            for(auto& t:touches.list)if(t.down&&t.key&&t.used&&t.head.x==x&&t.head.y==y)free=false;
+            if(free){touches.begin(code,true,{x,y,now});return;}
+        }
+    }
+    bool pointer(CCTouch* touch,int phase){
+        if(!accepts())return false;
+        sync();
+        auto pos=convertToNodeSpace(touch->getLocation());
+        int id=touch->getID();
+        auto now=nowSeconds();
+        if(!phase){
+            if((preview&&!inside(pos))||(!style.pointers&&!painting()))return false;
+            return touches.begin(id,false,{pos.x,pos.y,now})!=nullptr;
+        }
+        auto track=touches.find(id,false);if(!track)return false;
+        if(phase>=2)return touches.release(id,false,now,phase==3);
+        if(preview){
+            pos.x=std::clamp(pos.x,0.f,bounds.width);pos.y=std::clamp(pos.y,0.f,bounds.height);
+        }
+        auto old=track->head;
+        if(!touches.move(id,false,{pos.x,pos.y,now}))return false;
+        if(painting()&&inputfx::distance(old,track->head)>.3f){
+            if(count==int(strokes.size())){first=(first+1)%int(strokes.size());--count;}
+            strokes[(first+count++)%strokes.size()]={{old.x,old.y},pos,now};
+        }
+        return true;
+    }
+    void update(float)override{
+        if(!accepts()){if(drawn||touches.held||count||touches.presses)clear();return;}
+        if(!preview){
+            auto size=CCDirector::sharedDirector()->getWinSize();
+            if(size.width!=bounds.width||size.height!=bounds.height){bounds=size;clear();}
+        }
+        sync();
+        if(!drawn&&!touches.held&&!count&&touches.presses==0)return;
+        double now=nowSeconds();
+        bool visible=touches.prune(now,style,reduced);
+        if(!painting())count=0;
+        while(count&&now-strokes[first].time>=paintFade){first=(first+1)%int(strokes.size());--count;}
+        if(!visible&&!count&&!drawn)return;
+        canvas->clear();inkLayer->clear();
+        for(int i=0;i<count;++i){
+            auto& seg=strokes[(first+i)%strokes.size()];
+            touchart::lineTo(canvas,seg.from,seg.to,paintWidth,ink(paintColour,reduced?1:1-(now-seg.time)/paintFade));
+        }
+        for(int i=0;i<inputfx::slots;++i)paint(i,now);
+        drawn=visible||count;
+    }
+};

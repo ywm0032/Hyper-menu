@@ -71,9 +71,9 @@
         pages.release(-190,0,.3f,380,reduced);CHECK(pages.page==1);
         for(int i=0;i<100;++i)pages.advance(.01f);
         CHECK(pages.position==1&&!pages.moving);
-        pages.select(30,reduced);pages.advance(1);CHECK(pages.page==3&&pages.position==3);
-        pages.hold();pages.release(-120,0,.35f,380,reduced);CHECK(pages.page==3);
-        pages.hold();pages.release(120,1,.35f,380,reduced);CHECK(pages.page==2);
+        pages.select(30,reduced);pages.advance(1);CHECK(pages.page==hx::guideCount-1&&pages.position==hx::guideCount-1);
+        pages.hold();pages.release(-120,0,.35f,380,reduced);CHECK(pages.page==hx::guideCount-1);
+        pages.hold();pages.release(120,1,.35f,380,reduced);CHECK(pages.page==hx::guideCount-2);
         pages.select(0,reduced);pages.advance(1);CHECK(pages.position==0);
     }
 }

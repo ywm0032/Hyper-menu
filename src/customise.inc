@@ -15,7 +15,7 @@
         static const char* names[]={"Theme","Motion","H button","Controls","Profile"};
         static const char* icons[]={"hm-palette.png"_spr,"hm-gauge.png"_spr,"hm-move.png"_spr,"hm-settings.png"_spr,"hm-image.png"_spr};
         static const char* tips[]={"Choose a background and accent colour.","Tune opening and page transitions.",
-            "Drag H in each scene to set its position.","Set your keys, notifications and display.",
+            "Drag H once to position it across all pages.","Set your keys, notifications and display.",
             "Your name comes from Geometry Dash."};
         pageHeading("hm-settings.png"_spr,"Customise",tips[settingsTab]);
         if(settingsTab<4)command("hm-reset.png"_spr,"Reset tab",x+w-78,187,78,20,1765);

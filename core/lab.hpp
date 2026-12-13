@@ -31,6 +31,7 @@ struct Field {
 inline Field flagField(string key,string name,bool on=false){return {key,name,on?"1":"0","bool"};}
 inline Field tintField(string key="color",string name="Colour",string val="#A855F7"){return {key,name,val,"color"};}
 using Fields=std::vector<Field>;
+#include "touch_fields.inc"
 inline const string keyChoices="Off|A|B|C|D|E|F|G|H|I|J|K|L|M|N|O|P|Q|R|S|T|U|V|W|X|Y|Z|0|1|2|3|4|5|6|7|8|9";
 // Existing ids are also save keys. Append new IDs at the tail.
 enum Tool { Noclip, Speed, Restart, NoDeath, Freeze, TestBox, Mirror, Shake, Zoom, Rotation, Offset, Flash, Particles, Pulse, WavePulse, Transition, Background, Ground, Deco,
@@ -50,7 +51,7 @@ inline const std::array<ToolSpec,Tools> specs=[]{
     a[Noclip]={"Noclip","Count distinct contacts and continue the attempt.",{
         f("p1","Player 1",true),f("p2","Player 2",true),f("tint","Noclip tint",true),c("color","Tint HEX or RGB","#FF365E"),
         {"opacity","Opacity",.32,0,1,.05},{"duration","Duration (ms)",320,30,4000,25},f("fade","Fade out",true),
-        f("counter","Noclip deaths",true),f("accuracy","Noclip accuracy",true),{"limit","Deaths (0 unlimited)",0,0,999},{"minimum","Minimum %",0,0,100,.1},f("auto","Restart on limit",true)},true};
+        f("sound","Collision sound"),f("counter","Prevented deaths",true),f("accuracy","Noclip accuracy",true),{"limit","Deaths (0 unlimited)",0,0,999},{"minimum","Minimum %",0,0,100,.1},f("auto","Restart on limit",true)},true};
     a[Speed]={"Speedhack","Scale the game clock for the selected mode.",{
         {"factor","Multiplier",1,0.1,4,.05},{"step","Increment",.05,.01,1,.01},f("sync","Sync music",true),
         {"smooth","Transition (ms)",200,0,2000,50},f("range","Auto in range"),{"from","Start %",0,0,99.9,.1},{"to","End %",100,.1,100,.1},
@@ -179,7 +180,7 @@ inline const std::array<ToolSpec,Tools> specs=[]{
     a[HideScreen]={"Hide UI","Hide gameplay controls and the standard progress display.",{}};
     a[HidePauseScreen]={"Hide Pause Menu","Hide the pause controls. Keep H and use Back to resume.",{}};
     a[PauseScale]={"Zoom Pause Menu","Scale the pause controls around the screen centre.",{{"scale","Zoom",.9,.6,1.4,.05}}};
-    a[TouchDots]={"Show Touches","Highlight in-game touch points.",{c("color","Colour","#BA78FF"),{"size","Radius",8,2,24},{"alpha","Opacity",.65,.1,1,.05}}};
+    a[TouchDots]={"Show Touches","Visualise fingers, mouse clicks and keys. Press or drag in the preview.",allTouchFields()};
     a[PaintInput]={"Paint","Draw fading strokes as you play.",{c("color","Colour","#A459FF"),{"size","Width",3,1,12},{"fade","Fade (s)",1,.2,5,.1}}};
     a[InputMarks]={"Input Markers","Mark jump presses and releases at the player's position.",{
         c("down","Press","#BC81FF"),c("up","Release","#66EAB7"),{"size","Dot radius",2.5,.5,7,.25},

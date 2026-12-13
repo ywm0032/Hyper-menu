@@ -3,7 +3,18 @@
 #include <string_view>
 namespace hypermenu::hx {
 inline constexpr std::string_view greeting="Welcome to Hyper Menu";
-inline constexpr int guideCount=4;
+inline constexpr int guideCount=8;
+enum class WelcomeStage {Greeting,Warning,Confirm,Removed,Failed,Guide};
+struct WelcomeFlow {
+    WelcomeStage stage=WelcomeStage::Greeting;
+    bool accepted=false;
+    void reveal(){if(stage==WelcomeStage::Greeting)stage=WelcomeStage::Warning;}
+    void agree(){if(stage==WelcomeStage::Warning){accepted=true;stage=WelcomeStage::Guide;}}
+    void ask(){if(stage==WelcomeStage::Warning)stage=WelcomeStage::Confirm;}
+    void cancel(){if(stage==WelcomeStage::Confirm||stage==WelcomeStage::Failed)stage=WelcomeStage::Warning;}
+    void outcome(bool ok){if(stage==WelcomeStage::Confirm)stage=ok?WelcomeStage::Removed:WelcomeStage::Failed;}
+    bool reading()const{return stage==WelcomeStage::Guide&&accepted;}
+};
 inline float easeGuide(float t){
     t=std::clamp(t,0.f,1.f);return t*t*(3-2*t);
 }
@@ -47,8 +58,8 @@ struct GuidePages {
     }
     void release(float dx,float dy,float duration,float pitch,bool reduced){
         auto direction=swipeDirection(dx,dy,duration);
-        if(!direction||!(pitch>0)){select(page,reduced);return;}
-        int nearest=int(std::round(origin-dx/pitch));
+        if(!direction||!std::isfinite(dx+dy+pitch+duration)||!(pitch>0)){select(page,reduced);return;}
+        int nearest=int(std::round(std::clamp(origin-dx/pitch,0.f,float(guideCount-1))));
         int index=direction>0?std::max(nearest,int(std::floor(origin))+1):std::min(nearest,int(std::ceil(origin))-1);
         select(index,reduced);
     }

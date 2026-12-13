@@ -76,3 +76,14 @@ Use the following checks in the game on both targets.
 5. Play a level past four minutes with a trail enabled, switch size and enter dual mode. Check that the most recent player movement remains visible.
 6. In a separate local copy, preview a layout, change the selection and try Apply. Check undo and redo after a fresh preview. With auto backup enabled, playtest past the backup interval and confirm the snapshot waits for editing to resume.
 7. Repeat with the other mods normally installed. Record the game version, platform, steps and Geode crash log if a check fails.
+
+### Welcome, cosmetics and input regression checks
+
+Use a disposable local profile and test Android64 and Windows.
+
+1. Check a new install and an upgrade. Skip typing, press Back, cancel removal, agree and swipe all eight pages. Relaunch, replay in Profile and repeat with Reduced Motion. Check the confirmed uninstall path last on a spare installation. Restart GD afterwards and verify the saved projects remain.
+2. Try one earned and one locked item for each form, both colour channels, glow, a trail and a death effect. Save, restart, switch master overrides on and off, earn an item during the test and reset all. Check the original save, unlocks and balances.
+3. Move H, enter Search and Create, then the garage, pause, resume, restart and open the editor. Verify one H and the same relative centre. Change resolution and scale. Check the boundaries, lock, snap option and Reset position.
+4. Compare input actions with Show Touches off and on. Try rapid alternating taps, two moving fingers, two simultaneous holds, a mouse drag, held keys and focus loss. Check timer freeze on release, elapsed real time at different speeds and immediate clearing on pause, retry and quit.
+5. Test each shape, each timer, press/hold/release effects, Paint and the touch preset. Try a transparent PNG, a JPEG, static WebP, a truncated image and one wider than 1024 pixels. Monitor memory during repeated imports and long drags.
+6. On local test levels cover cube, ship, ball, UFO, wave, robot, spider and swing in normal, practice, platformer and dual. Compare saws, floor and ceiling spikes, moving and rotating objects, invisible hazards, custom hazards, lethal slopes and the level bounds. Test orbs, pads, portals, ordinary landings and triggers. Check single-player filters, dual counters, flash and sound. Check that assisted runs grant no records or rewards even after turning the switch off.

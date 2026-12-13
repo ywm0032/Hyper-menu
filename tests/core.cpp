@@ -11,6 +11,8 @@
 #include "telemetry.hpp"
 #include "inspector.hpp"
 #include "controls.hpp"
+#include "cosmetics.hpp"
+#include "touches.hpp"
 #include <vector>
 #undef hyper
 #include <limits>
@@ -276,5 +278,6 @@ int main(){
 #include "guides.inc"
 #include "workbench.inc"
 #include "stability.inc"
+#include "touches.inc"
  std::cout << "All core checks passed\n";
 }

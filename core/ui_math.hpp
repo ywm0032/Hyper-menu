@@ -14,6 +14,14 @@ inline UiPoint clampOrb(UiPoint p,float w,float h,float margin){
     auto axis=[margin](float v,float limit){float m=std::min(margin,std::max(0.f,limit*.5f));return std::clamp(std::isfinite(v)?v:limit*.5f,m,std::max(m,limit-m));};
     return {axis(p.x,w),axis(p.y,h)};
 }
+inline UiPoint orbFraction(UiPoint p,float w,float h){
+    if(!(w>0&&h>0)||!std::isfinite(w+h+p.x+p.y))return {.94f,.72f};
+    return {std::clamp(p.x/w,0.f,1.f),std::clamp(p.y/h,0.f,1.f)};
+}
+inline UiPoint orbPosition(UiPoint normal,float w,float h,float radius){
+    if(!std::isfinite(normal.x+normal.y)||normal.x<0||normal.x>1||normal.y<0||normal.y>1)normal={.94f,.72f};
+    return clampOrb({normal.x*w,normal.y*h},w,h,radius+3);
+}
 inline UiPoint finishOrb(UiPoint p,float w,float h,float margin,bool snap){
     p=clampOrb(p,w,h,margin);
     if(snap)p.x=p.x<w*.5f?std::min(margin,w*.5f):std::max(w*.5f,w-margin);

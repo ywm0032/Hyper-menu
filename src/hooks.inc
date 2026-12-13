@@ -24,6 +24,15 @@ void attachSession(PlayLayer* game){
         HyperOverlay::mount(game,game);HyperTouchFeedback::mount(game);
     }
 }
+// A lethal boundary may have no GameObject. Only treat objectless deaths
+// produced inside the running simulation as contacts. Manual restarts, scene
+// changes and GD's own system callbacks must keep their normal behaviour.
+thread_local PlayLayer* physicsOwner=nullptr;
+struct PhysicsScope {
+    PlayLayer* previous=physicsOwner;
+    explicit PhysicsScope(PlayLayer* game){physicsOwner=game;}
+    ~PhysicsScope(){physicsOwner=previous;}
+};
 class $modify(HyperPlay,PlayLayer){
 public:
     struct Fields {
@@ -46,6 +55,7 @@ public:
         if((prepared&&lab.owner==this)||(!prepared&&PlayLayer::get()==this))attachSession(this);
     }
     void resetLevel(){
+        HyperTouchFeedback::clearFor(this);
         if(lab.owner==this){
             sendClicks(this,0,false);
             if(lab.attached)lab.finish();
@@ -96,6 +106,7 @@ public:
         lab.fire("onCheckpoint");
     }
     void pauseGame(bool unfocused){
+        HyperTouchFeedback::clearFor(this);
         if(lab.owner==this){sendClicks(this,0,false);lab.clicks={};releaseSpeed();lab.confirm=-1;lab.fire("onPause");lab.remember();lab.lastClock=0;lab.dirty=true;}
         PlayLayer::pauseGame(unfocused);
         if(lab.owner==this&&m_isPaused)frameLimit(false);
@@ -122,7 +133,7 @@ public:
     }
     void destroyPlayer(PlayerObject* player,GameObject* object){
         // GD owns system callbacks. They are not playable contacts or HUD events.
-        if(!object||object==m_anticheatSpike){
+        if((object&&object==m_anticheatSpike)||(!object&&(physicsOwner!=this||m_isPaused||lab.restartFull||!enabled(hx::Noclip)))){
             PlayLayer::destroyPlayer(player,object);return;
         }
         if(!lab.owner&&m_player1&&PlayLayer::get()==this){m_fields->session=this;prepareSession(this);}
@@ -137,13 +148,17 @@ public:
         bool noclip=enabled(hx::Noclip)&&lab.cfg.canClip(player==m_player2,markedAttempt(this),run.clips,run.accuracy());
         auto& stats=lab.stats;auto before=stats.current.contacts;
         bool wasTouching=stats.touched;
-        stats.contact(object->m_objectID,gameMode(player),lab.previousProgress);
+        stats.contact(object?object->m_objectID:0,gameMode(player),lab.previousProgress,player==m_player2);
         lab.collision=player->getPosition();
         if(before!=stats.current.contacts){
             ++lab.modeDeaths[gameMode(player)][stats.bucket(lab.previousProgress)];
             if(noclip){++stats.current.clips;stats.current.lastClip=stats.current.time;lab.contactAt=nowSeconds();}
             lab.fire("onCollision");
-            if(noclip)lab.fire("onNoclipDeath");
+            if(noclip){
+                lab.fire("onNoclipDeath");
+                if(lab.opt(hx::Noclip).yes("sound"))
+                    if(auto audio=FMODAudioEngine::get())audio->playEffect("clickSound.ogg");
+            }
         }
         if(noclip&&markedAttempt(this))return;
         stats.touched=wasTouching||enabled(hx::AutoRestart);
@@ -225,7 +240,10 @@ class $modify(HyperScores,GameLevelManager){
     }
 #endif
     void updateUserScore(){
-        if(!markedAttempt(lab.owner))GameLevelManager::updateUserScore();
+        if(!markedAttempt(lab.owner)){
+            NormalOutfit normal(GameManager::sharedState());
+            GameLevelManager::updateUserScore();
+        }
     }
 };
 class $modify(HyperProgress,GJGameLevel){
@@ -304,6 +322,7 @@ class $modify(HyperClock,GJBaseGameLayer){
             // Input and physics must consume the same amount of simulation time.
             if(enabled(hx::RepeatInput)||lab.clicks[0].held||lab.clicks[1].held)
                 sendClicks(l,step,!lab.previewFinish&&!l->m_hasCompletedLevel);
+            PhysicsScope physics(l);
             GJBaseGameLayer::update(step);
         };
         int before=m_tickIndex;
@@ -381,6 +400,12 @@ class $modify(HyperKeys,CCKeyboardDispatcher){
         auto l=lab.owner;
         auto scene=CCDirector::sharedDirector()->getRunningScene();
         auto& speed=lab.opt(hx::Speed);
+#ifdef GEODE_IS_WINDOWS
+        if(scene&&!repeat&&!scene->getChildByID(GUIDE_ID)){
+            if(auto panel=static_cast<HyperPanel*>(scene->getChildByID(PANEL_ID)))panel->previewKey(int(code),down);
+            else if(l&&lab.on(hx::TouchDots))HyperTouchFeedback::key(l,int(code),down);
+        }
+#endif
         if(!down&&lab.speedHeld&&hx::matches(speed.get("key"),int(code))){releaseSpeed();return true;}
         if(scene&&scene->getChildByID(GUIDE_ID)&&down&&!repeat){
             if(int(code)==27)static_cast<WelcomeGuide*>(scene->getChildByID(GUIDE_ID))->keyBackClicked();

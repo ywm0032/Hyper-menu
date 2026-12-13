@@ -8,6 +8,7 @@ int gameMode(PlayerObject* p){
 const auto modeNames=hx::split("Cube|Ship|Ball|UFO|Wave|Robot|Spider|Swing");
 std::string toolKey(int i){return "lab-"+std::to_string(i)+"-";}
 bool quietMotion(){return flag("motion")||flag("lab-quiet");}
+unsigned touchRevision=1;
 struct Workspace {
     hx::Config cfg;
     hypermenu::AttemptSafety attempt;
@@ -92,6 +93,7 @@ struct Workspace {
     auto const& opt(int i)const{return cfg.opt[i];}
     bool on(int i)const{return cfg.active[i];}
     void persist(int i){
+        if(i==hx::TouchDots||i==hx::PaintInput||i==hx::Performance)++touchRevision;
         const auto prefix=toolKey(i);mod()->setSavedValue(prefix+"enabled",cfg.enabled[i]);
         mod()->setSavedValue(prefix+"paused",cfg.suspended[i]);
         for(auto const& f:hx::options(i))mod()->setSavedValue(prefix+f.key,f.read(opt(i)));

@@ -106,7 +106,7 @@ inline Fields menuFields(int tab){
 }
 inline Fields noclipFields(int tab){
     static constexpr std::array<View,3> groups={
-        "p1|p2|practice|mode|counter|accuracy","tint|color|opacity|duration|fade","limit|minimum|auto"
+        "p1|p2|practice|mode|counter|accuracy","tint|color|opacity|duration|fade","limit|minimum|auto|sound"
     };
     return fieldsFor(options(Noclip),groups[std::clamp(tab,0,2)]);
 }

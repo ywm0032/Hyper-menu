@@ -13,7 +13,32 @@ else()
     message(FATAL_ERROR "Set GEODE_SDK to the Geode 6.0.0 SDK directory")
   endif()
   add_subdirectory($ENV{GEODE_SDK} ${CMAKE_CURRENT_BINARY_DIR}/geode)
+  # Decode the same formats on Android and Windows, including lossless WebP.
+  # Restrict the dependencies to the two decoders used by the touch layer.
+  enable_language(C)
+  include(FetchContent)
+  function(hyper_image_dependencies)
+    set(BUILD_SHARED_LIBS OFF)
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+    foreach(option ANIM_UTILS CWEBP DWEBP GIF2WEBP IMG2WEBP VWEBP WEBPINFO LIBWEBPMUX WEBPMUX EXTRAS)
+      set(WEBP_BUILD_${option} OFF CACHE BOOL "" FORCE)
+    endforeach()
+    set(WEBP_USE_THREAD OFF CACHE BOOL "" FORCE)
+    set(WEBP_ENABLE_SIMD OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(hyperwebp
+      URL https://github.com/webmproject/libwebp/archive/4fa21912338357f89e4fd51cf2368325b59e9bd9.tar.gz
+      EXCLUDE_FROM_ALL)
+    FetchContent_Declare(hyperstb
+      URL https://github.com/nothings/stb/archive/21866938dc8288aec83f31bb02e655a0d3847cd7.tar.gz
+      SOURCE_SUBDIR headers_only)
+    FetchContent_MakeAvailable(hyperwebp hyperstb)
+    add_library(hyper_images STATIC src/touch_image.cpp)
+    target_include_directories(hyper_images PRIVATE core ${hyperstb_SOURCE_DIR} ${hyperwebp_SOURCE_DIR}/src)
+    target_link_libraries(hyper_images PRIVATE webpdecoder)
+  endfunction()
+  hyper_image_dependencies()
   add_library(${PROJECT_NAME} SHARED src/main.cpp)
+  target_link_libraries(${PROJECT_NAME} PRIVATE hyper_images)
   target_include_directories(${PROJECT_NAME} PRIVATE core)
   setup_geode_mod(${PROJECT_NAME} LINK_TYPE PRIVATE)
   if(ANDROID)

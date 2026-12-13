@@ -30,7 +30,7 @@ for name in list(required):
                 border.paste(0, (2, 2, w+2, h+2))
                 assert border.getbbox() is None, (name, code)
         required.update(pages)
-for name in ("Lucide-LICENSE.txt", "RobotoMono-OFL.txt", "Inter-OFL.txt"):
+for name in ("Lucide-LICENSE.txt", "RobotoMono-OFL.txt", "Inter-OFL.txt", "TouchImage-LICENSE.txt"):
     required.add(name)
     assert (out / name).stat().st_size > 500
 expected = {"resources/" + name for name in required}

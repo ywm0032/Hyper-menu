@@ -1,56 +1,35 @@
-// Observe touches without swallowing them. The gameplay dispatcher and
-// floating controls receive exactly the same touches with this layer installed.
+#include "touch_render.inc"
+// The observer is non-swallowing. Overlay nodes do not register delegates.
 class HyperTouchFeedback final:public CCLayer {
-    struct Stroke {CCPoint a,b;double time;};
-    CCDrawNode* drawing=nullptr;
-    std::map<CCTouch*,CCPoint> points;
-    std::deque<Stroke> strokes;
-    bool drawn=false;
-    bool accepting(){
-        return lab.owner==getParent()&&lab.owner&&!lab.owner->m_isPaused&&!lab.menuOpen&&
-               (lab.on(hx::TouchDots)||lab.on(hx::PaintInput));
-    }
+    static constexpr char id[]="ywm0032.hyper-menu/touch-feedback";
+    TouchCanvas* view=nullptr;
 public:
+    static HyperTouchFeedback* find(PlayLayer* game){
+        return game?static_cast<HyperTouchFeedback*>(game->getChildByID(id)):nullptr;
+    }
+    static void clearFor(PlayLayer* game){
+        if(auto layer=find(game))layer->view->clear();
+    }
+    static void key(PlayLayer* game,int code,bool down){
+        if(auto layer=find(game))layer->view->keyEvent(code,down);
+    }
     static void mount(PlayLayer* game){
+        if(!game||find(game))return;
         auto v=new HyperTouchFeedback;
         if(!v->init()){delete v;return;}
-        v->autorelease();v->setTouchEnabled(true);v->drawing=CCDrawNode::create();v->addChild(v->drawing);
-        game->addChild(v,96);v->scheduleUpdate();
+        v->autorelease();v->setID(id);
+        v->view=TouchCanvas::make(v,CCDirector::sharedDirector()->getWinSize(),false);
+        if(!v->view)return;
+        v->setTouchEnabled(true);game->addChild(v,96);
     }
     void registerWithTouchDispatcher()override{
-        CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this,-511,false);
+        CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this,-2100,false);
     }
-    bool ccTouchBegan(CCTouch* t,CCEvent*)override{
-        if(!accepting()||points.size()>=10)return false;
-        points[t]=convertToNodeSpace(t->getLocation());return true;
-    }
-    void ccTouchMoved(CCTouch* t,CCEvent*)override{
-        auto it=points.find(t);if(it==points.end())return;
-        auto pos=convertToNodeSpace(t->getLocation());
-        if(std::hypot(pos.x-it->second.x,pos.y-it->second.y)<.75f)return;
-        if(lab.on(hx::PaintInput)){
-            if(strokes.size()>=192)strokes.pop_front();
-            strokes.push_back({it->second,pos,nowSeconds()});
-        }
-        it->second=pos;
-    }
-    void ccTouchEnded(CCTouch* t,CCEvent*)override{points.erase(t);}
-    void ccTouchCancelled(CCTouch* t,CCEvent*)override{points.erase(t);}
-    void update(float)override{
-        if(points.empty()&&strokes.empty()&&!drawn)return;
-        drawing->clear();drawn=false;
-        if(!accepting()){points.clear();strokes.clear();return;}
-        auto now=nowSeconds();auto& a=lab.opt(hx::PaintInput);double fade=a.n("fade",1,.2,5);
-        while(!strokes.empty()&&now-strokes.front().time>=fade)strokes.pop_front();
-        if(lab.on(hx::PaintInput)){
-            auto width=float(a.n("size",3));auto c=a.color("color");
-            for(auto& line:strokes)drawing->drawSegment(line.a,line.b,width*.5f,ink(c,lab.reduced?1:1-(now-line.time)/fade));
-        }else strokes.clear();
-        auto& b=lab.opt(hx::TouchDots);
-        if(lab.on(hx::TouchDots))for(auto& entry:points)
-            drawing->drawDot(entry.second,float(b.n("size",8)),ink(b.color("color"),b.n("alpha",.65)));
-        drawn=!strokes.empty()||!points.empty();
-    }
+    bool ccTouchBegan(CCTouch* t,CCEvent*)override{return view->pointer(t,0);}
+    void ccTouchMoved(CCTouch* t,CCEvent*)override{view->pointer(t,1);}
+    void ccTouchEnded(CCTouch* t,CCEvent*)override{view->pointer(t,2);}
+    void ccTouchCancelled(CCTouch* t,CCEvent*)override{view->pointer(t,3);}
+    void onExit()override{view->clear();CCLayer::onExit();}
 };
 
 // Apply pause preferences once per change. Leave GD's own show-UI toggle

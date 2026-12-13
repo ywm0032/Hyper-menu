@@ -61,8 +61,15 @@ struct Attempt {
         peak=std::max(peak,cps());
     }
     double held()const{double h=0;for(auto start:holds)if(start>0)h=std::max(h,time+1-start);return h;}
-    bool hit(){
-        bool edge=time-lastHit>.08;
+    // Track both players independently. Adjacent simulation frames are the
+    // same sustained contact even when the device drops below 12 FPS.
+    std::array<double,2> contactUntil{-1,-1};
+    unsigned touchedPlayers=0;
+    bool hit(bool second=false){
+        unsigned who=second?1:0;
+        bool edge=time>contactUntil[who]+1e-6;
+        touchedPlayers|=1u<<who;
+        contactUntil[who]=time+.025;
         lastHit=time;if(edge)++contacts;return edge;
     }
     static constexpr size_t pathLimit=14400;
@@ -70,7 +77,12 @@ struct Attempt {
         if(!(delta>0)||!std::isfinite(time+delta))return;
         time+=delta;
         if(std::isfinite(pct))progress=std::max(progress,std::clamp(pct,0.,100.));
-        if(touched)contactTime+=delta;
+        if(touched){
+            contactTime+=delta;
+            for(unsigned i=0;i<2;++i)if(touchedPlayers&(1u<<i))
+                contactUntil[i]=std::max(contactUntil[i],time);
+        }
+        touchedPlayers=0;
         if(!std::isfinite(x)||!std::isfinite(y)||!std::isfinite(pct)||
            (!path.empty()&&time-path.back().t<1./60.-.0001))return;
         if(path.size()>=pathLimit){
@@ -103,8 +115,8 @@ struct Stats {
     double session=0,maximum=0,low=0,average=0,frame=0,ms=0,gap=0;
     bool touched=false,recorded=false;
     int bucket(double pct)const{return std::isfinite(pct)?std::min(19,int(std::clamp(pct,0.,100.)/5)):0;}
-    void contact(int id,int mode,double pct){
-        if(current.hit()){
+    void contact(int id,int mode,double pct,bool second=false){
+        if(current.hit(second)){
             collisionID=id;gap=current.lastInput<0?-1:(current.time-current.lastInput)*1000;
             ++deaths[bucket(pct)];++hits[mode];
         }
