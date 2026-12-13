@@ -31,6 +31,10 @@
 #include "controls.hpp"
 #include "colour_wheel.hpp"
 #include "overlays.hpp"
+#include "editor_model.hpp"
+#include "manual.hpp"
+#include <Geode/binding/UndoObject.hpp>
+#include <Geode/utils/general.hpp>
 #include "welcome.hpp"
 #include <ctime>
 #include <set>
@@ -77,6 +81,7 @@
 #include <string>
 #include <vector>
 using namespace geode::prelude;
+namespace wb=hypermenu::workbench;
 namespace {
 constexpr char HUD_ID[]="ywm0032.hyper-menu/attempt-hud";
 constexpr char ORB_ID[]="ywm0032.hyper-menu/orb";
@@ -417,7 +422,7 @@ class HyperPanel final:public CCLayer {
     void label(std::string const& value,float x,float y,float s=11,ccColor3B c=white,float max=0){text(canvas,localised(value),x,y,s,c,true,max,s>=13);}
     void heading(std::string const& value,float x,float y,float s=13,ccColor3B c=white,float max=0){text(canvas,localised(value),x,y,s,c,true,max,true);}
     void icon(int index,float x,float y,float size=17,bool selected=false){
-        static const std::array<char const*,9> files={"hm-home.png"_spr,"hm-bolt.png"_spr,"hm-bag.png"_spr,"hm-type.png"_spr,"hm-code.png"_spr,"hm-calendar.png"_spr,"hm-settings.png"_spr,"hm-gauge.png"_spr,"hm-layers.png"_spr};
+        static const std::array<char const*,11> files={"hm-home.png"_spr,"hm-bolt.png"_spr,"hm-bag.png"_spr,"hm-type.png"_spr,"hm-code.png"_spr,"hm-calendar.png"_spr,"hm-settings.png"_spr,"hm-gauge.png"_spr,"hm-layers.png"_spr,"hm-book.png"_spr,"hm-ruler.png"_spr};
         if(index<0||index>=static_cast<int>(files.size()))return;
         asset(canvas,files[index],x,y,size,size,selected?white:ccColor3B{238,236,244},255,3);
     }
@@ -435,13 +440,15 @@ class HyperPanel final:public CCLayer {
         if(!expanded)asset(canvas,"hm-move.png"_spr,fullWidth/2,top-11,16,16,muted);
 
         }
-        const float nx=fullWidth-31.5f, railTop=height-36.5f, rh=153.f;
+        const float nx=fullWidth-31.5f, railTop=height-36.5f, rh=194.f;
         roundedAsset(canvas,"hm-panel.png"_spr,nx,railTop-rh/2,26.5f,rh,9,white,0);
-        for(int i=0;i<7;++i){
-            const float cy=railTop-16.5f-i*20.25f;
+        static constexpr int entries[]={0,1,8,3,4,7,2,5,6};
+        for(int slot=0;slot<9;++slot){
+            const int i=entries[slot];
+            const float cy=railTop-13.f-slot*21.f;
             bool selected=page==i;
             if(selected)roundedAsset(canvas,"hm-accent.png"_spr,nx,cy,20,20,6,tint(accent()),1);
-            icon(i,nx,cy,selected?13:12,selected);
+            icon(i==7?9:i==8?10:i,nx,cy,selected?13:12,selected);
             actions.push_back({CCRect(nx-13,cy-10,26,20),100+i});
         }
         iconButton(expanded?"hm-compact.png"_spr:"hm-expand.png"_spr,fullWidth-60.5f,top-22,18,18,190,false,white,3);
@@ -752,6 +759,7 @@ class HyperPanel final:public CCLayer {
 #include "fields.inc"
 #include "colour.inc"
 #include "editor_tools.inc"
+#include "manual.inc"
 #include "theme.inc"
 #include "customise.inc"
 #include "decks.inc"
@@ -1009,6 +1017,8 @@ class HyperPanel final:public CCLayer {
             case 3:formatScreen();break;
             case 4:studioPage(height-3);break;
             case 5:changes(height-3);break;
+            case 7:manualPage();break;
+            case 8:editorTools();break;
             default:settings(height-3);
         }
         if(safetyPrompt.open())safetyDialog();
@@ -1051,6 +1061,8 @@ class HyperPanel final:public CCLayer {
         if(id==630||id==631){askSafety(id);return;}
         if(id==191){close();return;}
         if(id==712){findNext();return;}
+        if(page==8&&((id>=3000&&id<3100)||(id>=1150&&id<1180))){editorAction(id);render();return;}
+        if(page==7&&id>=3200&&id<3400){manualAction(id);render();return;}
         if(id==1660){
             kind=studio==1?hx::Event:studio==0?hx::Hud:hx::Label;
             page=3;classic=false;sourceOpen=false;previewOnly=false;drawer=false;fold=false;selectProject(0);
@@ -1070,7 +1082,7 @@ class HyperPanel final:public CCLayer {
         if(id>=1750&&id<1760){shortcutCommand(id);return;}
         if(id>=1700&&id<1800){deckAction(id,held);render();return;}
         if((id>=1100&&id<1500)||(id>=2000&&id<2600+hx::Tools)){if(toolAction(id,held))render();return;}
-        if(id>=100&&id<=106){settingsTab=0;searching=false;speedTab=0;fieldIndex=-1;tool=-1;propertyPage=0;group=0;starsOnly=false;toolPage=0;editSource=0;sourceOpen=false;classic=false;librarian=false;templateChoice=-1;previewOnly=false;drawer=false;fold=false;}
+        if(id>=100&&id<=108){editorChanged();settingsTab=0;searching=false;speedTab=0;fieldIndex=-1;tool=-1;propertyPage=0;group=0;starsOnly=false;toolPage=0;editSource=0;sourceOpen=false;classic=false;librarian=false;templateChoice=-1;previewOnly=false;drawer=false;fold=false;}
         if(id==170||id==171){
             rail.step(id==170?-1:1,reduced);layoutRail();return;
         }
@@ -1087,10 +1099,10 @@ class HyperPanel final:public CCLayer {
             updateCardControls(index);
             return;
         }
-        if((id>=100&&id<=106&&page!=id-100)||id==192||(id>=200&&id<204)||(id>=850&&id<853)||(id>=700&&id<704&&studio!=id-700))revealPage=true;
+        if((id>=100&&id<=108&&page!=id-100)||id==192||(id>=200&&id<204)||(id>=850&&id<853)||(id>=700&&id<704&&studio!=id-700))revealPage=true;
         if(id==190){expanded=!expanded;mod()->setSavedValue("fullscreen-dashboard",expanded);revealPage=true;}
         else if(id==192)detail=-1;
-        else if(id>=100&&id<=106){profileNotice.clear();pane=StudioPane::Editor;deleteSlot=-1;page=id-100;detail=-1;if(page==1)favourites=false;}
+        else if(id>=100&&id<=108){profileNotice.clear();pane=StudioPane::Editor;deleteSlot=-1;page=id-100;detail=-1;if(page==1)favourites=false;}
         else if(id==180){group=7;tool=-1;starsOnly=false;favourites=page==1?!favourites:true;page=1;detail=-1;}
         else if(id>=200&&id<204){detail=id-200;}
         else if(id>=300&&id<304)applyFeature(id-300);
@@ -1235,6 +1247,8 @@ public:
             tab=(tab+(dx<0?1:3))%4;propertyPage=0;revealPage=true;render();return;
         }
         if(!safetyPrompt.open()&&fieldIndex<0&&start.y<184&&std::abs(dx)>36&&std::abs(dx)>1.6f*std::abs(dy)){
+            if(page==7){manualAction(dx<0?3202:3201);render();return;}
+            if(page==8&&!layoutDraft.ready()){editSection((editorTab+(dx<0?1:7))%8);render();return;}
             if(page==6){settingsTab=(settingsTab+(dx<0?1:4))%5;revealPage=true;render();return;}
             if(page==1&&tool==hx::Noclip){propertyPage=(propertyPage+(dx<0?1:2))%3;revealPage=true;render();return;}
         }
@@ -1262,6 +1276,8 @@ public:
         if(page==3&&eventOrigin&&kind==hx::Event&&!sourceOpen&&!classic&&!librarian&&templateChoice<0){
             formatAction(1576);render();return;
         }
+        if(page==8&&layoutDraft.ready()){layoutDraft={};render();return;}
+        if(page==7&&manualBack()){render();return;}
         if(page==1&&tool>=0){tool=-1;render();return;}
         if(page==1&&(searching||group==9)){searching=false;group=0;render();return;}
         if(page==3&&(sourceOpen||classic||librarian||templateChoice>=0||drawer||previewOnly)){

@@ -13,6 +13,8 @@ std::string localised(std::string const& s){
         {"Visuals",{"Efectos","视觉"}},
         {"Analytics",{"Análisis","分析"}},
         {"Editor",{"Editor","编辑器"}},
+        {"Editor Tools",{"Herramientas","编辑工具"}},
+        {"Guide",{"Guía","指南"}},
         {"Safety",{"Seguridad","安全"}},
         {"Utilities",{"Utilidades","工具"}},
         {"Universal",{"General","通用"}},

@@ -5,6 +5,8 @@
 #include "colour_wheel.hpp"
 #include "overlays.hpp"
 #include "welcome.hpp"
+#include "editor_model.hpp"
+#include "manual.hpp"
 #include "workspace.hpp"
 #include "telemetry.hpp"
 #include "inspector.hpp"
@@ -272,5 +274,6 @@ int main(){
 #include "lab.inc"
 #include "interaction.inc"
 #include "guides.inc"
+#include "workbench.inc"
  std::cout << "All core checks passed\n";
 }

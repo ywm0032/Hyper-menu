@@ -113,12 +113,23 @@ struct Workspace {
                 cfg.opt[i].put(f.key,f.checked(v).empty()?f.initial:f.checked(v));
             }
         }
-        if(!mod()->hasSavedValue("paired-player-rects")){
-            if(cfg.opt[hx::Boxes].color("player")==0x69ff89){
-                cfg.opt[hx::Boxes].put("player","#FF384E");
-                mod()->setSavedValue(toolKey(hx::Boxes)+"player",std::string("#FF384E"));
-            }
-            mod()->setSavedValue("paired-player-rects",true);
+        if(!mod()->hasSavedValue("dense-paired-trails")){
+            // Only migrate values that still match a shipped default.
+            auto migrate=[&](int tool,std::string key,std::string prior){
+                auto& bag=cfg.opt[tool];
+                if(bag.get(key)!=prior)return;
+                for(auto const& f:hx::specs[tool].fields)if(f.key==key){
+                    bag.put(key,f.initial);mod()->setSavedValue(toolKey(tool)+key,f.initial);
+                }
+            };
+            if(!mod()->hasSavedValue("paired-player-rects"))migrate(hx::Boxes,"player","#69FF89");
+            migrate(hx::Boxes,"player","#FF384E");migrate(hx::Boxes,"inner","#3988FF");
+            migrate(hx::Boxes,"stroke","1");migrate(hx::Boxes,"fill","0.12");
+            migrate(hx::BoxTrail,"outer","#FF384E");migrate(hx::BoxTrail,"inner","#3988FF");
+            migrate(hx::BoxTrail,"stroke","0.8");migrate(hx::BoxTrail,"length","16");
+            migrate(hx::BoxTrail,"opacity","0.55");migrate(hx::BoxTrail,"spacing","17");
+            migrate(hx::BoxTrail,"fade","1");
+            mod()->setSavedValue("dense-paired-trails",true);
         }
         // Old builds had only custom hitboxes. Keep explicit style changes.
         auto renderer=toolKey(hx::Boxes)+"renderer";

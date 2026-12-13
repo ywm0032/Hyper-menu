@@ -32,7 +32,7 @@ void recordBoxes(PlayLayer* l){
             continue;
         }
         if(!player->m_isDead)
-            history.observe(playerSample(player,i),lab.opt(hx::BoxTrail).n("spacing",17,4,100)/1000);
+            history.observe(playerSample(player,i),lab.opt(hx::BoxTrail).n("spacing",4,4,100)/1000);
     }
 }
 void playerOverlays(CCDrawNode* d,PlayLayer* l){
@@ -64,22 +64,37 @@ void playerOverlays(CCDrawNode* d,PlayLayer* l){
         }
         auto const& history=lab.overlays.boxes[i];
         if(traces&&trail.yes(i?"p2":"p1",true)){
-            int length=int(trail.n("length",16,2,60)),count=std::min(length,int(history.size));
-            auto opacity=float(trail.n("opacity",.55)),width=float(trail.n("stroke",.8));
-            int red=trail.color("outer",0xff384e),blue=trail.color("inner",0x3988ff);
-            bool fade=trail.yes("fade",true)&&!lab.reduced,markers=trail.yes("inputs");
-            for(int j=count-1;j>=0;--j){
+            int length=int(trail.n("length",120,2,maxBoxSamples)),count=std::min(length,int(history.size));
+            auto opacity=float(trail.n("opacity",.9)),width=float(trail.n("stroke",.45));
+            int red=trail.color("outer",0xff0000),blue=trail.color("inner",0x0000ff);
+            bool fade=trail.yes("fade")&&!lab.reduced,markers=trail.yes("inputs");
+            float fill=float(trail.n("fill",0,0,.3));
+            // Keep the inner track continuous even where outer edges cross
+            // it on a jump. Avoid overdrawing identical stationary boxes.
+            for(int pass=0;pass<2;++pass)for(int j=count-1;j>=0;--j){
                 auto const& s=history.recent(j);
+                auto const& box=pass?s.inner:s.outer;
+                if(j>0){
+                    auto const& newer=history.recent(j-1);
+                    auto const& next=pass?newer.inner:newer.outer;
+                    if(box.x==next.x&&box.y==next.y&&box.w==next.w&&box.h==next.h&&
+                       (pass||!rotate||s.rotation==newer.rotation))continue;
+                }
                 float alpha=opacity*(fade?1-j/float(length):1);
-                pairedBoxes(d,s,scale,rotate?s.rotation:0,red,blue,.045f,width,alpha);
-                if(markers)d->drawDot({s.outer.x,s.outer.y},1.4f,
-                    ink(trail.color(s.state==2?"collision":s.state?"click":"release"),alpha));
+                plotBox(d,{box.x,box.y},box.w*scale,box.h*scale,!pass&&rotate?s.rotation:0,
+                        pass?blue:red,fill*alpha,width,alpha);
+            }
+            if(markers)for(int j=count-1;j>=0;--j){
+                auto const& s=history.recent(j);
+                if(j+1<count&&history.recent(j+1).state==s.state)continue;
+                d->drawDot({s.outer.x,s.outer.y},1.4f,ink(trail.color(s.state==2?"collision":s.state?"click":"release"),
+                    opacity*(fade?1-j/float(length):1)));
             }
         }
         if(live&&a.yes(i?"p2":"p1",true)){
             auto pair=p->m_isDead&&history.size?history.recent(0):playerSample(p,i);
-            pairedBoxes(d,pair,scale,rotate?pair.rotation:0,a.color("player",0xff384e),
-                        a.color("inner",0x3988ff),float(a.n("fill",.12)),float(a.n("stroke",1)),1);
+            pairedBoxes(d,pair,scale,rotate?pair.rotation:0,a.color("player",0xff0000),
+                        a.color("inner",0x0000ff),float(a.n("fill",0)),float(a.n("stroke",.65)),1);
         }
         if(show(InputMarks)){
             auto const& m=lab.opt(InputMarks);auto const& marks=lab.overlays.marks[i];

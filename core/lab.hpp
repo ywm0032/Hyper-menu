@@ -84,12 +84,12 @@ inline const std::array<ToolSpec,Tools> specs=[]{
     a[Profiler]={"Performance Profiler","Measure CPU time spent updating gameplay.",{}};
     a[Boxes]={"Show Hitboxes","Red outer and blue inner boxes. Choose Game or Custom for level objects.",{
         {"renderer","Renderer","Game","Game|Custom"},
-        c("player","Outer box","#FF384E"),c("inner","Inner box","#3988FF"),f("p1","Player 1",true),f("p2","Player 2",true),c("solid","Solid","#FFFFFF"),c("hazard","Hazard","#FF5365"),c("orb","Orb","#FFE478"),c("portal","Portal","#56CBFF"),
-        {"fill","Fill opacity",.12,0,1,.05},{"stroke","Outline",1,.2,4,.2},f("rotated","Rotate outlines"),f("near","Nearby only",true)},true};
+        c("player","Outer box","#FF0000"),c("inner","Inner box","#0000FF"),f("p1","Player 1",true),f("p2","Player 2",true),c("solid","Solid","#FFFFFF"),c("hazard","Hazard","#FF5365"),c("orb","Orb","#FFE478"),c("portal","Portal","#56CBFF"),
+        {"fill","Fill opacity",0,0,1,.05},{"stroke","Outline",.65,.15,4,.05},f("rotated","Rotate outlines"),f("near","Nearby only",true)},true};
     a[BoxTrail]={"Hitbox Trail","Track both box sizes for each player, including mini and dual changes.",{
-        {"length","Length",16,2,60},{"opacity","Opacity",.55,.05,1,.05},c("outer","Outer box","#FF384E"),c("inner","Inner box","#3988FF"),
-        {"stroke","Outline",.8,.2,4,.1},{"spacing","Interval (ms)",17,4,100,1},f("p1","Player 1",true),f("p2","Player 2",true),
-        f("inputs","Input colour dots"),c("click","Pressed","#52FFF3"),c("release","Released","#CE8CFF"),c("collision","Collision","#FF4157"),f("fade","Auto fade",true)}};
+        {"length","Samples",120,2,144},{"opacity","Opacity",.9,.05,1,.05},c("outer","Outer box","#FF0000"),c("inner","Inner box","#0000FF"),
+        {"stroke","Outline",.45,.15,4,.05},{"spacing","Interval (ms)",4,4,100,1},{"fill","Fill opacity",0,0,.3,.01},f("p1","Player 1",true),f("p2","Player 2",true),
+        f("inputs","Input colour dots"),c("click","Pressed","#52FFF3"),c("release","Released","#CE8CFF"),c("collision","Collision","#FF4157"),f("fade","Auto fade")}};
     a[WaveTrail]={"Custom Wave Trail","Set wave width and trace colours.",{{"thickness","Thickness",2,.3,8,.1},c("color","Primary","#9F3AF2"),c("second","Secondary","#E9B9FF"),f("rainbow","Rainbow"),{"speed","Cycle rate",1,.1,6,.1},f("solid","Solid trail",true)}};
     a[Trail]={"Player Trail","Draw a fading path behind the player.",{{"length","Length",25,2,90},c("color","Trail colour","#BC7DFF"),{"fade","Fade (s)",.6,.05,4,.05}}};
     a[DeathFX]={"Custom Death Effect","Animate a burst at the collision point.",{c("color","Particle colour","#B958FF"),{"amount","Particles",16,2,48},{"duration","Duration (ms)",400,100,2000,25}}};

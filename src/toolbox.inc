@@ -1,7 +1,4 @@
-    int bookmarkPage=0,backupSlot=0,safetyTab=0;
-    hx::Bag editorFields;
-    std::string editorResult;
-    std::deque<double> editorHeat;
+    int bookmarkPage=0,safetyTab=0;
     std::vector<int> groupedTools(){
         std::vector<int> out;
         for(int i=0;i<hx::Tools;++i){
@@ -175,7 +172,7 @@
         if(tool==hx::Speed){speedDeck();return;}
         if(tool>=0){advancedTool();return;}
         const float x=22,w=width-34;
-        static const auto groups=hx::split("Gameplay|Practice|Performance|Visuals|Analytics|Editor|Safety|Utilities|Universal|Shortcuts");
+        static const auto groups=hx::split("Gameplay|Practice|Performance|Visuals|Analytics|Editor Tools|Safety|Utilities|Universal|Shortcuts");
         heading("Cheats",x,199,12);
         label("Hold for settings",x+53,199,7.2f,muted,std::max(32.f,w-260));
         command("hm-gauge.png"_spr,"Speedhack",x+w-218,188,78,21,1742,true,7.1f);
@@ -191,7 +188,6 @@
             float bw=(w-12)/5;
             button(groups[i],x+(i%5)*(bw+3),163-(i/5)*20,bw,17,1120+i,group==i&&!starsOnly);
         }
-        if(group==5&&!starsOnly){editorTools(x,w);return;}
         if(group==6&&!starsOnly&&!searching){
             surface(x,46,w,91);
             preference("Safe Mode",x,123,w/2,630,flag("safe-mode"));
@@ -267,6 +263,7 @@
         else if(id>=2600&&id<2600+hx::Tools)toggleTool(id-2600);
         else if(id>=2000&&id<2000+hx::Tools&&(!held||tool>=0))toggleTool(id-2000);
         else if(id>=2000&&id<2400){tool=(id-2000)%200;if(tool>=hx::Tools){tool=-1;return false;}speedTab=0;propertyPage=0;showReport=tool>=hx::Collision&&tool<hx::Challenge;loadBookmark();revealPage=true;}
+        else if(id==1125){page=8;tool=-1;group=0;searching=starsOnly=false;editorChanged();revealPage=true;}
         else if(id>=1120&&id<1130){group=id-1120;gadgetPage=0;searching=false;starsOnly=false;toolPage=0;tool=-1;}
         else if(id==1100){tool=-1;propertyPage=0;revealPage=true;}
         else if(id>=1140&&id<=1142){safetyTab=id-1140;toolPage=0;}
@@ -280,7 +277,6 @@
             toast(lab.on(hx::Noclip)?"Noclip active in both modes":lab.cfg.reason(hx::Noclip),Notice::Info);
         }
         else if(id==1116){page=3;kind=0;selected=0;revealPage=true;}
-        else if(id>=1150&&id<1180)editorAction(id);
         else if(tool>=0){
             auto prefix=toolKey(tool);
             if(id==1101)toggle(prefix+"star");

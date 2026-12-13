@@ -8,6 +8,8 @@
     "settings": "settings",
     "gauge": "gauge",
     "layers": "layers",
+    "book": "book-open",
+    "ruler": "ruler",
     "expand": "maximize",
     "compact": "minimize",
     "close": "x",

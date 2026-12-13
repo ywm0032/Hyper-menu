@@ -47,7 +47,7 @@
         overlay.boxes[0].observe(sample,.01);
         sample.outer.x+=30;overlay.boxes[1].observe(sample,.01);
     }
-    CHECK(overlay.boxes[0].size==60&&overlay.boxes[0].recent(59).outer.x==180);
+    CHECK(overlay.boxes[0].size==hx::maxBoxSamples&&overlay.boxes[0].recent(143).outer.x==96);
     CHECK(overlay.boxes[1].recent(0).outer.x==269&&overlay.boxes[0].recent(0).outer.x==239);
     sample.time=3;sample.outer.x=1200;overlay.boxes[0].observe(sample,.01);CHECK(overlay.boxes[0].size==1);
     overlay.marks[0].push({30,40,.1,true});CHECK(overlay.marks[0].recent(0).down);

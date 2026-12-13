@@ -56,3 +56,9 @@ Run on Windows and Android64 with a disposable local level. Keep the development
 - On wide and narrow screens, compare a centred multiline label in the editor and in play. Try all 12 font samples, all nine anchors and a rotated and scaled image. Change an offset and reload the level. Check a grouped element and a scroll view.
 - Compare red outer and blue inner player boxes and trails in normal, mini and mixed dual sections. Check moving platforms, death-only, frame step, checkpoint restore, teleport and reset. Check a long level with both trails on. Compare live geometry with GD's native draw, including any overlap if GD's own player outlines are enabled.
 - Try press/release marks, horizontal and vertical guides, gravity-aware ground indicators and repeated progress milestones. Confirm that Player Guides triggers local-only protection.
+
+### Book, ruler and dense trails
+
+- Read and swipe on a phone, open Contents, search a setting, copy a code sample and check that bookmarks and reading position survive a restart. Compare with Reduced Motion on and off.
+- Test hitbox trails at 30, 60, 120 and 240 FPS. Compare the blue track through the red grid against a normal jump. Check dual mode, mini changes, teleports, stationary players, a reset and a paused frame. Verify that a custom profile retains non-default colours and settings.
+- On a disposable local level, make a twelve-block selection. Check all 22 filters with locked layers. Compare the preview, Apply, native Undo and Redo in a grid, arc, circle and mirrored staircase. Confirm group links, free ID, focus, analysis and backup restore. Check both single and multi-selection, and that an active playtest blocks edits.

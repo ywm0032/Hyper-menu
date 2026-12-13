@@ -1,4 +1,12 @@
 # Changelog
+
+## v1.00 — Guide, Editor Tools and hitbox trails
+
+- Added a searchable offline book with 15 chapters, saved reading position, bookmarks, tested examples and direct links to settings.
+- Added a dedicated ruler tab with 22 filters, a camera tour of matches, 24 previewable position changes, native undo and redo, group inspection, interactive density analysis, backups and playtest controls.
+- Updated the red and blue trails with dense rectangular outlines and separate passes for the outer and inner tracks. Settings retain custom values that differ from the previous defaults.
+- Kept v1.00 free and the Community Catalogue scheduled for v1.50.
+
 ## v1.00 — interface development
 - Replaced default GD popup with native custom drawn translucent panels and system sans-serif typography.
 - Added icon navigation, home carousels, favourites, native cheat details, label presets, catalogue and Studio shells.

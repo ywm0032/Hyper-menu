@@ -27,6 +27,7 @@
     std::string filter;
     hx::Item* selectedItem(){return lab.journal.project.find(selected);}
     hx::Bag* inspectBag(){
+        if(page==8)return &editorFields;
         if(page==6)return &lab.menu;
         if(page==1&&tool<0&&group==9)return &lab.shortcuts;
         if(page==1&&tool>=0&&tool<hx::Tools)return &lab.cfg.opt[tool];
@@ -34,6 +35,7 @@
         return selectedItem();
     }
     void changed(){
+        if(page==8){editorChanged();return;}
         if(page==6||(page==1&&tool<0&&group==9)){
             lab.preferences(true);
             if(page==6&&lab.menu.yes("blur")&&!softScene){

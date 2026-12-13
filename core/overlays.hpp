@@ -33,18 +33,41 @@ template<typename T,size_t N> struct History {
     }
     T const& recent(size_t i)const{return samples[(head+N-1-i)%N];}
 };
-struct BoxHistory:History<BoxSample,60>{
+inline constexpr int maxBoxSamples=144;
+struct BoxHistory:History<BoxSample,maxBoxSamples>{
     double next=0;
-    void reset(){clear();next=0;}
+    BoxSample previous{};
+    void reset(){clear();next=0;previous={};}
     void observe(BoxSample const& b,double dt){
         if(!b.outer.valid()||!b.inner.valid()||!std::isfinite(b.time))return;
+        dt=std::clamp(dt,.004,.1);
+        auto const& a=previous;
+        double elapsed=b.time-a.time;
         if(size){
-            auto const& last=recent(0);
-            if(b.time<last.time||std::hypot(b.outer.x-last.outer.x,b.outer.y-last.outer.y)>200)reset();
-            else if(b.time<=last.time||b.time+1e-7<next)return;
+            float distance=std::hypot(b.outer.x-a.outer.x,b.outer.y-a.outer.y);
+            if(elapsed<0||elapsed>.16||distance>std::min(200.,12+elapsed*1800))reset();
+            else if(!elapsed)return;
         }
-        push(b);
-        next=std::max(next+dt,b.time+dt*.5);
+        if(!size){
+            push(b);previous=b;next=b.time+dt;return;
+        }
+        // Keep the same spacing at 30, 60 and 240 Hz. Intermediate samples
+        // are visual only. Never blend across portals, stalls or size changes.
+        bool resized=std::abs(a.outer.w-b.outer.w)>.1f||std::abs(a.outer.h-b.outer.h)>.1f||
+                     std::abs(a.inner.w-b.inner.w)>.1f||std::abs(a.inner.h-b.inner.h)>.1f;
+        if(resized){push(b);next=b.time+dt;}
+        else for(int i=0;i<41&&next<=b.time+1e-7;++i,next+=dt){
+            float t=float(std::clamp((next-a.time)/elapsed,0.,1.));
+            auto mix=[&](RectSample const& p,RectSample const& q){
+                return RectSample{std::lerp(p.x,q.x,t),std::lerp(p.y,q.y,t),q.w,q.h};
+            };
+            BoxSample sample=b;sample.time=next;
+            sample.outer=mix(a.outer,b.outer);sample.inner=mix(a.inner,b.inner);
+            sample.rotation=a.rotation+std::remainder(b.rotation-a.rotation,6.28318531f)*t;
+            if(t<.5f)sample.state=a.state;
+            push(sample);
+        }
+        previous=b;
     }
 };
 struct InputMark {float x=0,y=0;double time=0;bool down=false;};

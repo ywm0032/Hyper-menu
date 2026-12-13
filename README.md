@@ -4,6 +4,12 @@ A free Geometry Dash mod for Geode 6.0.0 and GD 2.2091 on Android64 and Windows.
 
 The **Community Cheat and Extension Catalogue** is scheduled for **v1.50**. The v1.00 Catalogue tab shows the release plan and links to local creation in Hyper Studio. It cannot fetch or install community items.
 
+## Field guide and Editor Tools
+
+Tap the **book** on the sidebar for the offline guide. Contents opens 15 chapters. Search by tool, setting, variable or phrase. Swipe to read, bookmark a page, or copy an example. The caption above each example tells you where to paste it. The guide remembers the last page you read.
+
+In a local level editor, open H and tap the **ruler**. The old Editor Tools shortcut in Cheats opens the same workspace. Search, focus, measure and arrange selected objects. Check the preview before applying a layout. The two history arrows act on GD's undo and redo lists. Try **Versions** first to keep a local copy.
+
 ## First launch
 
 On a fresh profile, leave the main menu open for two seconds. The welcome animation types the greeting and your Geometry Dash name. Swipe the four pages or use the dots, Back and Next. Skip or Finish saves completion. Existing profiles can use **Settings → Profile → Replay guide**. Reduced Motion skips typing and slide animations.
@@ -27,7 +33,7 @@ Use **General → Event** on a label, HUD, image or component to create an event
 
 ## Hitboxes and practice tools
 
-Open **Cheats → Visuals**. Show Hitboxes draws the outer box in red and the inner box in blue. Hitbox Trail remembers both sizes per player. Hold a name to choose colours, player filters, history length, spacing or opacity. Input Markers, Player Guides and Ground Indicator also live under Visuals. Use **Practice → Progress Alerts** for timed milestone notices.
+Open **Cheats → Visuals**. Show Hitboxes draws the outer box in red and the inner box in blue. Hitbox Trail draws thin, square outlines at 4 ms intervals by default. Its 120 paired samples cover about 0.48 seconds for each player. It interpolates visual samples between frames without altering physics. Hold a name to choose colours, player filters, history length, spacing or opacity. Input Markers, Player Guides and Ground Indicator also live under Visuals. Use **Practice → Progress Alerts** for timed milestone notices.
 
 ## Controls and shortcuts
 
