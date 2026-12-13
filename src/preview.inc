@@ -206,5 +206,8 @@
     }
     void tickPreviews(float dt){
         if(lookInk&&std::isfinite(dt)&&dt>0&&(!reduced||effectAge<.8))drawLook(dt);
-        if(laneInk&&lane.running){lane.advance(dt,exercise.n("speed",1));drawLane();}
+        if(laneInk&&(lane.running||lane.since<1)){
+            lane.advance(dt,exercise.n("speed",1));
+            drawLane();
+        }
     }

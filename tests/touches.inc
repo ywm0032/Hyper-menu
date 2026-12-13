@@ -76,6 +76,8 @@
         bag.put("pressFx",effect);bag.put("holdFx",effect);bag.put("releaseFx",effect);
         input::Style fx(bag);
         auto t=events.begin(77,true,{5,10,6});
+        auto edge=input::pose(*t,fx,6.1599999999,false);
+        CHECK(edge.alpha>=0&&edge.alpha<=1&&edge.scale>0);
         for(int j=0;j<100;++j){
             auto sample=input::pose(*t,fx,6.+j*.01,false);
             CHECK(sample.alpha>=0&&sample.alpha<=1&&sample.scale>0);

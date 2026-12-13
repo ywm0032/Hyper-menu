@@ -12,7 +12,9 @@
             auto o=s.obstacle();
             CHECK(!s.running&&s.hits==0&&s.accuracy()==100);
             for(int i=0;i<100;++i)s.place(o.x+o.w/2,o.y+4);
-            CHECK(s.inside&&s.hits==1);
+            CHECK(s.inside&&s.hits==1&&s.since==0);
+            s.advance(.25,2.5);
+            CHECK(s.inside&&s.hits==1&&s.since==.25&&s.time==0);
             s.place(30,38);CHECK(!s.inside);
             s.place(o.x+o.w/2,o.y+4);CHECK(s.hits==2);
             s.reset(type);s.running=true;

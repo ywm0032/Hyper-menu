@@ -152,7 +152,9 @@ inline Pose pose(Track const& t,Style const& s,double now,bool reduced){
         std::clamp(float((now-t.ended)*s.rate/.32),0.f,1.f);
     if(!t.down&&(reduced||effect==Effect::None||u>=1)){p.alpha=0;return p;}
     if(reduced||effect==Effect::None||s.amount<=0)return p;
-    auto progress=t.down?std::sin(u*pi):u;
+    // A time just below the phase boundary can round to float(1).
+    // Keep sin(float(pi)) from pushing a fade above full opacity.
+    auto progress=t.down?std::max(0.f,std::sin(u*pi)):u;
     auto cycle=.5f-.5f*std::cos(2*pi*u);
     switch(effect){
         case Effect::Ripple:p.wave=u;break;

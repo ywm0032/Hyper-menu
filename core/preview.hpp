@@ -72,7 +72,7 @@ struct PracticeLane {
         }
     }
     void tick(){
-        time+=step;since+=step;
+        time+=step;
         travel+=float(94*step);
         if(travel>302){travel-=302;round=(round+1)%5;}
         if(!dragging){
@@ -88,7 +88,10 @@ struct PracticeLane {
         sense();if(inside)contact+=step;
     }
     void advance(double dt,double speed){
-        if(!running||!std::isfinite(dt+speed)||dt<=0)return;
+        if(!std::isfinite(dt+speed)||dt<=0)return;
+        // Visual feedback uses elapsed UI time even when the lane is paused.
+        since=std::min(10.,since+dt);
+        if(!running)return;
         remainder+=std::min(.1,dt)*std::clamp(speed,.25,2.5);
         while(remainder+1e-10>=step){remainder-=step;tick();}
     }
