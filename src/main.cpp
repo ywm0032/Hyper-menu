@@ -1373,7 +1373,7 @@ public:
             auto q=hypermenu::finishOrb({center.x,center.y},s.width,s.height,radius+3,flag("orb-snap"));
             bool snap=q.x!=center.x;
             if(snap&&!quietMotion()){
-                center={q.x,q.y};if(!tracking&&context!="editor")scheduleUpdate();tracking=true;
+                center=CCPoint(q.x,q.y);if(!tracking&&context!="editor")scheduleUpdate();tracking=true;
             }
             else place({q.x,q.y});
             savePosition();

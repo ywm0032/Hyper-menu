@@ -110,7 +110,7 @@ struct Workspace {
         auto renderer=toolKey(hx::Boxes)+"renderer";
         if(mod()->getSavedValue<std::string>(renderer,"").empty()){
             for(auto const& f:hx::specs[hx::Boxes].fields)
-                if(hx::boxAppearance(f.key)&&f.read(opt(hx::Boxes))!=f.initial)opt(hx::Boxes).put("renderer","Custom");
+                if(hx::boxAppearance(f.key)&&f.read(opt(hx::Boxes))!=f.initial)cfg.opt[hx::Boxes].put("renderer","Custom");
         }
         played=std::max(0.,mod()->getSavedValue<double>("play-seconds",0));
         auto source=mod()->getSavedValue<std::string>("format-project","");

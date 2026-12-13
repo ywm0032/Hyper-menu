@@ -60,7 +60,7 @@
         heading(editing.name,x+32,197,11,white,w-65);
         plainIcon("hm-close.png"_spr,x+w-16,197,12,1181,22);
         auto initial=hx::rgb(fieldDraft,0xffffff);
-        c.hsv.load(initial);c.origin={x+75,117};
+        c.hsv.load(initial);c.origin=CCPoint(x+75,117);
         c.left=rx+4;c.span=166;
         c.wheel=asset(canvas,"hm-wheel.png"_spr,c.origin.x,c.origin.y,116,116,white,255,2);
         c.cursor=asset(canvas,"hm-ring.png"_spr,0,0,12,12,white,255,4);
@@ -74,7 +74,7 @@
         c.knob=asset(canvas,"hm-ring.png"_spr,0,108,13,13,white,255,4);
         for(int i=0;i<8;++i){
             float px=rx+9+22*i;
-            c.presets[i]={px,81};dot(px,81,15,colour(hx::swatches[i]));
+            c.presets[i]=CCPoint(px,81);dot(px,81,15,colour(hx::swatches[i]));
             actions.push_back({CCRect(px-10.5f,70,21,22),1290+i});
         }
         c.ring=asset(canvas,"hm-ring.png"_spr,0,81,21,21,white,255,4);
