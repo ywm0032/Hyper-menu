@@ -25,7 +25,7 @@ On desktop, drag the separators to resize the list and inspector. On mobile, use
 
 | Manager | What works in this build |
 | --- | --- |
-| Labels | 30 starter labels, rename, duplicate, reorder, toggle, delete, appearance, conditions, refresh intervals, alignment, transforms and connections |
+| Labels | Custom label editor, 30 starter labels, rename, duplicate, reorder, toggle, delete, appearance, conditions, refresh intervals, alignment, transforms and connections |
 | HUDs | Multiple named interfaces, visibility conditions, linked events and animation, drag positioning, corner resize, nine anchors, grid snap and layer order |
 | Events | 22 trigger names, conditions, thresholds, delay, cooldown, repeat limit and up to three actions per event. Actions can show or hide items, change text, colour or opacity, play or stop motion, set or add variables, notify, play one of two bundled sounds or switch HUDs |
 | Animations | 16 effects, timing, four easing choices, start and end values, intensity, loop, repeats, reverse, one intermediate keyframe, timeline, play, pause and restart |
@@ -49,7 +49,7 @@ Progress: {progress:0.0}%    Accuracy: {noclip.accuracy:0.00}%
 {round(clicks / max(runTime, 1), 2)} CPS
 ```
 
-Expressions support comparisons, boolean logic, arithmetic, parentheses, round, floor, ceil, abs, min, max, sqrt, pow, sin, cos, log and clamp. Rich text supports bold, italic, underline, strike, size, font, colour, gradient text, opacity, outline, shadow, panels and an animation wrapper. Inter and Roboto Mono ship with the mod.
+Expressions support comparisons, boolean logic, arithmetic, parentheses, round, floor, ceil, abs, min, max, sqrt, pow, sin, cos, log and clamp. Rich text supports bold, italic, underline, strike, size, font, colour, gradient text, opacity, outline, shadow, panels and an animation wrapper. Inter and Roboto Mono ship with the mod. Choose GD Big, GD Chat or GD Gold to use GD's bitmap fonts. International text can fall back to the system font. Text has no background until you set BG opacity or use an explicit panel. Use **General → Event** to attach a new or existing event. A new event plays a connected animation on death, or turns the item purple if it has no animation. Change its trigger or action in the event inspector.
 
 Each workspace item starts with an item type and numeric ID. The following importable workspace connects a progress label to an attempt event and an animation.
 
@@ -115,6 +115,15 @@ Choose **Cheats → Speedhack**. A factor of 1× leaves gameplay speed unchanged
 | Analytics | Collision IDs, input gaps, 5% heatmap sections, practice suggestions, press and release timeline, run comparison, mode statistics, density estimates, personal records and consecutive challenges | Timing uses matching input order and the previous run. Paths retain up to 14,400 samples, inputs up to 4,096. Input delay is time until the next sampled update. Frame-perfect labels count short taps. Challenge history is a win count. Full session archives, exact timing-window inference and automatic training plans remain open. |
 | Editor | Object, trigger, group, colour, duplicate and layer search, selection, unused group scan, X or Y alignment, grid, zoom, focus, density, statistics, group connections and five rotating local backups, playtest wave and ghost paths, smoothing and UI visibility | Links are a snapshot of up to 256 connections to the selected target group. Tap Links to clear. Group scans cover membership and primary targets. Duplicate detection uses ID, position and rotation. Automatic backups run about every two minutes. Restore creates a new local level. Identically named local levels with the same ID share a backup key. |
 | Studio | Shared item records, no-code event links, variable and action editors, field suggestions, component shorthand, live previews and graph styles | Free-form logic wiring, full nested tag documents, multi-keyframe animation curves, arbitrary fonts, rounded image masks, other image formats, portable embedded images and comprehensive code completion remain open. |
+
+## Controls to try in-game
+
+- Drag H from anywhere inside its circle. The stored point is the centre of H. Turn off **Snap to edge** to leave it at the release point. Turn off **Smooth dragging** for direct movement.
+- Tap the star beside a tool to save it. Hold the name to open settings. Hold the switch to toggle once. A short tap dismisses a notice.
+- Drag on the colour wheel for hue and saturation. Adjust brightness or enter HEX or three comma-separated RGB values. The ring marks the current selection. Original restores the saved colour and Cancel discards the draft.
+- **Show Hitboxes** uses GD's debug renderer by default. Changing outline colours, thickness or filters switches to Custom, which draws up to 360 nearby active objects and both players. Custom outlines approximate shapes using bounding rectangles. Changing the renderer leaves actual collision sizes untouched.
+- **Solid Wave Trail → Trail size** adjusts the native width from 0.1× to 5×. Freeze pulse keeps that width steady as the path follows the player. Solid fill and pulse lock are independent.
+- **FPS Bypass** has separate menu and gameplay settings from 30 to 1,000 FPS. Pausing the game uses Menu FPS. Turning it off restores the previous interval. The FPS display and `{fps}` count render loops over elapsed time, independent of speed or physics ticks. A target cannot guarantee the same measured or displayed rate under VSync or device limits.
 
 ## Further work
 

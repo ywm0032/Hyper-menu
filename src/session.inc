@@ -43,11 +43,15 @@ struct Workspace {
     hx::Journal journal;
     hx::EventBus events;
     hx::Stats stats;
+    hx::FrameTarget cap;
+    hx::FrameMeter frames;
+    bool showFps=false;
+    double nextFrameCheck=0,nextFpsLabel=0,frameWarn=25;
     hx::Bag vars;
     PlayLayer* owner=nullptr;
     double elapsed=0,played=0,lastClock=0,speed=1,adaptiveTime=0,lastSample=-1;
     double attemptAt=0,contactAt=-10,deadAt=-10,cpTime=0,restartAt=-1,stepTime=0;
-    double nextReport=0,inputAt=-1,inputDelay=0,tickTime=0,interval=0;
+    double nextReport=0,inputAt=-1,inputDelay=0,tickTime=0;
     double updateCost=0,memory=0,peak=0,originalMusic=-1,lastPitch=1;
     double record=0,previousProgress=0,flashAt=-10;
     int ticks=0,tps=0,mode=0,frameSteps=0,selectedStart=-1;
@@ -57,7 +61,7 @@ struct Workspace {
     float lastSpeed=0;
     CCPoint checkpoint{},frozen{},collision{};
     std::string key,cheat,warning;
-    std::vector<std::pair<float,Ref<GameObject>>> nearby;
+    bool nativeBoxesVisible=false;
     std::map<int,std::string> checkpointNames;
     std::vector<std::string> cpHistory;
     std::array<std::array<int,20>,8> modeDeaths{};
@@ -94,13 +98,19 @@ struct Workspace {
     }
     void load(){
         if(loaded)return;
-        loaded=true;preferences(false);
+        loaded=true;preferences(false);showFps=flag("fps-display");
         for(int i=0;i<hx::Tools;++i){
             auto k=toolKey(i);cfg.enabled[i]=flag(k+"enabled");cfg.suspended[i]=mod()->getSavedValue<int>(k+"paused",-1);
             for(auto const& f:hx::options(i)){
                 auto v=mod()->getSavedValue<std::string>(k+f.key,f.initial);
                 cfg.opt[i].put(f.key,f.checked(v).empty()?f.initial:f.checked(v));
             }
+        }
+        // Old builds had only custom hitboxes. Keep explicit style changes.
+        auto renderer=toolKey(hx::Boxes)+"renderer";
+        if(mod()->getSavedValue<std::string>(renderer,"").empty()){
+            for(auto const& f:hx::specs[hx::Boxes].fields)
+                if(hx::boxAppearance(f.key)&&f.read(opt(hx::Boxes))!=f.initial)opt(hx::Boxes).put("renderer","Custom");
         }
         played=std::max(0.,mod()->getSavedValue<double>("play-seconds",0));
         auto source=mod()->getSavedValue<std::string>("format-project","");
@@ -169,7 +179,7 @@ struct Workspace {
         }
     }
     void open(PlayLayer* l){
-        load();owner=l;attempt={};attached=false;stats={};platformOverride=false;speedHeld=false;shortcutAction=confirm=-1;resetEvents();nearby.clear();selectedStart=-1;
+        load();owner=l;attempt={};attached=false;stats={};platformOverride=false;speedHeld=false;shortcutAction=confirm=-1;resetEvents();nativeBoxesVisible=false;selectedStart=-1;
         checkpointNames.clear();cpHistory.clear();modeDeaths={};
         auto level=l->m_level;
         key="session-"+std::to_string(level?int(level->m_levelID):0)+"-"+
@@ -212,10 +222,11 @@ double processMemory(){
 }
 void frameLimit(bool game){
     lab.load();auto d=CCDirector::sharedDirector();if(!d)return;
-    if(lab.cfg.enabled[hx::Fps]){
-        if(!lab.interval)lab.interval=std::max(.0005,d->getAnimationInterval());
-        d->setAnimationInterval(1./lab.opt(hx::Fps).n(game?"fps":"menu",60,30,1000));
-    }else if(lab.interval>0){d->setAnimationInterval(lab.interval);lab.interval=0;}
+    lab.frameWarn=lab.opt(hx::FrameTime).n("threshold",25);
+    const double fps=lab.cfg.enabled[hx::Fps]?lab.opt(hx::Fps).n(game?"fps":"menu",game?120:60,30,1000):0;
+    const double interval=lab.cap.select(d->getAnimationInterval(),fps);
+    if(interval>0&&!d->isPaused())d->setAnimationInterval(interval);
+    lab.nextFrameCheck=0;
 #ifdef GEODE_IS_WINDOWS
     using SetSwap=BOOL(WINAPI*)(int);
     using GetSwap=int(WINAPI*)();
@@ -254,7 +265,7 @@ void musicSettings(PlayLayer* l){
 void sampleVariables(PlayLayer* l,bool slow){
     auto& v=lab.vars;auto& s=lab.stats;auto& r=s.current;
     auto p=l?l->m_player1:nullptr;auto level=l?l->m_level:nullptr;
-    v.set("fps",s.frame>0?1000/s.frame:0);v.set("fps.average",s.average);v.set("fps.minimum",s.low);v.set("fps.maximum",s.maximum);
+    v.set("fps",lab.frames.rate);v.set("fps.average",s.average);v.set("fps.minimum",s.low);v.set("fps.maximum",s.maximum);
     v.set("fps.limit",1./std::max(.0001,CCDirector::sharedDirector()->getAnimationInterval()));
     v.set("frameTime",s.frame);v.set("frameSpikes",s.spikes);v.set("tps",lab.tps);v.set("inputDelay",lab.inputDelay);
     v.set("cps",r.cps());v.set("cps.maximum",r.peak);v.set("cps.average",r.clicks/std::max(1.,r.time));

@@ -41,3 +41,11 @@ Run on Windows and Android64 with a disposable local level. Keep the development
 - Open each safety warning from Safety and Utilities. Verify Keep on, Back and tapping outside cancel. Confirm both off, restart cleanly, then enable an assist. Expect Local only through the rest of the attempt. Verify no progress or rewards are credited.
 - Try Reset assists during a custom respawn wait. Verify a single restart and normal controls. Check the music volume and pitch after mode switches, practice exit and quit.
 - Test all five Settings tabs, swiping, per-tab defaults, avatar selection and preview controls. Confirm fullscreen glow is optional and absent in compact mode and around H. Test short and long notices with straight ends throughout the countdown.
+
+### Device checks for launcher, HUD and rendering
+
+- Drag H by an off-centre grip in Create, Search, pause and the editor. Reverse a flick and grab H while it snaps. Cancel a touch, re-enter the scene and check the saved position. Repeat with snap off and Reduced Motion on.
+- Hold a switch and release after one second. Check for a single state change. Hold the tool title to open settings. Star and unstar a disabled tool. Tap a toast over a button and verify the underlying action was not triggered.
+- Make a custom label with a name and format. Check all six fonts, no default backdrop and an explicit background. Create an event from the label and verify the action, edit link, undo, redo and save. Try black, white, RGB, HEX, ring selection and cancel in the colour picker.
+- Test native and custom hitboxes with moving hazards and dual players. Check death-only and frame stepping. Disable the overlay and check GD's own practice setting. Test solid and pulsing wave trails on a copy of the same path at 0.5×, 1× and 2× trail width.
+- With the bypass enabled, compare measured FPS against a separate render counter during play, pause, resume and scene changes. Check recovery from GD's 120 FPS reset and restoration on disable. Record VSync, device refresh rate and power mode.

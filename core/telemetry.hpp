@@ -3,6 +3,38 @@
 #include <numeric>
 
 namespace hypermenu::hx {
+// One sample per presented game loop, independent of physics substeps and
+// speed multipliers. Count complete intervals over a real-time window.
+struct FrameMeter {
+    double previous=-1,start=0,rate=0;
+    int count=0;
+    double sample(double now){
+        if(!std::isfinite(now))return 0;
+        if(previous<0||now<previous||now-previous>.5){
+            previous=start=now;rate=0;count=0;return 0;
+        }
+        const double dt=now-previous;if(dt<=0)return 0;
+        previous=now;++count;
+        const double elapsed=now-start;
+        if(elapsed>=.35||(rate==0&&elapsed>=.1)){
+            rate=count/elapsed;start=now;count=0;
+        }
+        return dt;
+    }
+};
+struct FrameTarget {
+    double saved=0,target=0;
+    double select(double current,double fps){
+        if(fps>0&&std::isfinite(fps)){
+            if(!saved)saved=std::isfinite(current)&&current>0?current:1./60;
+            return target=1./std::clamp(fps,30.,1000.);
+        }
+        double previous=saved;saved=target=0;return previous;
+    }
+    bool shouldRestore(double requested,bool paused)const{
+        return target>0&&!paused&&requested>0&&requested<.05&&std::abs(requested-target)>.0000001;
+    }
+};
 struct Sample {double t,x,y;float progress;int state;};
 struct Input {double t;bool down;int key;};
 struct Attempt {

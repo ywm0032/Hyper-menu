@@ -10,7 +10,9 @@
 #endif
             if(searching){
                 auto& spec=hx::specs[i];
-                if(hx::matchScore(spec.title,findTool)>=0)out.push_back(i);
+                if(hx::matchScore(spec.title,findTool)>=0||
+                   (i==hx::WaveStyle&&hx::matchScore("Wave Trail Size",findTool)>=0)||
+                   (i==hx::Fps&&hx::matchScore("FPS Limit",findTool)>=0))out.push_back(i);
                 else for(auto const& f:spec.fields)if(hx::matchScore(spec.title+" "+f.name,findTool)>=0){out.push_back(i);break;}
             }else if(starsOnly?flag(toolKey(i)+"star"):hx::category(i)==group)out.push_back(i);
         }
@@ -105,7 +107,8 @@
         iconButton("hm-back.png"_spr,x,186,22,22,1100);
         heading(spec.title,x+30,202,10.8f,white,w-135);
         label(spec.description,x+30,190,6.9f,muted,w-134);
-        plainIcon("hm-star.png"_spr,x+w-84,198,12,1101,20,flag(toolKey(tool)+"star")?ccColor3B{255,210,100}:muted);
+        bool saved=flag(toolKey(tool)+"star");
+        plainIcon(saved?"hm-star-fill.png"_spr:"hm-star.png"_spr,x+w-84,198,12,1101,20,saved?ccColor3B{255,208,74}:muted);
         switcher(x+w-32,191,2000+tool,lab.cfg.enabled[tool]);
         surface(x,48,w,131);
         std::string status=spec.assist?"Assisted runs stay local":a.yes("protect")?"Auto Safe trigger":"Standard";
@@ -154,7 +157,11 @@
                 int j=0;for(auto i=lab.cpHistory.rbegin();i!=lab.cpHistory.rend()&&j<2;++i,++j)label(*i,x+9,76-12*j,7,muted,w-18);
             }
             if(tool==hx::Challenge)label("Consecutive runs   "+std::to_string(lab.stats.successes)+"      Wins   "+std::to_string(mod()->getSavedValue<int>(lab.key+"wins",0)),x+10,83,8,purple,w-20);
-            if(!extra&&pages==1)label(lab.cfg.suspended[tool]>=0?"Suspended by a conflicting tool":lab.cfg.enabled[tool]&&!lab.cfg.active[tool]?"Waiting for the selected mode":"Tap a value to change it.",x+9,60,7.1f,muted,w-20);
+            if(tool==hx::Fps){
+                button(lab.showFps?"FPS display on":"FPS display off",x+8,80,104,21,1146,lab.showFps);
+                label("Measured   "+hx::decimal(lab.frames.rate,1)+" FPS",x+122,90,8,white,w-135);
+                label("Menu FPS also applies while paused. Resume to test Gameplay FPS.",x+9,60,7.1f,muted,w-18);
+            }else if(!extra&&pages==1)label(lab.cfg.suspended[tool]>=0?"Suspended by a conflicting tool":lab.cfg.enabled[tool]&&!lab.cfg.active[tool]?"Waiting for the selected mode":"Tap a value to change it.",x+9,60,7.1f,muted,w-20);
         }
         toolFooter(x,w);
     }
@@ -170,7 +177,7 @@
         const float x=22,w=width-34;
         static const auto groups=hx::split("Gameplay|Practice|Performance|Visuals|Analytics|Editor|Safety|Utilities|Universal|Shortcuts");
         heading("Cheats",x,199,12);
-        label("Tap or hold",x+53,199,7.2f,muted,std::max(32.f,w-260));
+        label("Hold for settings",x+53,199,7.2f,muted,std::max(32.f,w-260));
         command("hm-gauge.png"_spr,"Speedhack",x+w-218,188,78,21,1742,true,7.1f);
         iconButton("hm-search.png"_spr,x+w-135,188,21,21,1740,searching);
         iconButton("hm-star.png"_spr,x+w-109,188,21,21,1112,starsOnly);
@@ -230,16 +237,17 @@
             for(int i=0;i<8&&toolPage*8+i<int(ids.size());++i){
                 auto t=ids[toolPage*8+i];float cw=(w-5)/2,xx=x+i%2*(cw+5),yy=116-i/2*24;
                 bool on=lab.cfg.enabled[t],waiting=on&&!lab.on(t);
-                auto tile=control(xx,yy,cw,21,2000+t);
-                roundedAsset(tile,buttonTexture(on),0,0,cw,21,5,on?(waiting?ccColor3B{110,76,42}:tint(accent())):white);
-                asset(tile,hx::specs[t].assist?"hm-shield.png"_spr:flag(toolKey(t)+"star")?"hm-star-fill.png"_spr:"hm-bolt.png"_spr,11-cw/2,0,10,10,on?white:purple,255,3);
+                bool saved=flag(toolKey(t)+"star");
+                auto tile=control(xx+22,yy,cw-70,21,2000+t);
+                roundedAsset(tile,buttonTexture(on),0,0,cw-70,21,5,on?(waiting?ccColor3B{110,76,42}:tint(accent())):white);
                 auto title=hx::specs[t].title;
                 if(waiting)title+="   /   "+lab.cfg.reason(t);
-                caption(tile,nullptr,title,cw-40,21,7.6f);
-                asset(tile,"hm-settings.png"_spr,cw/2-11,0,10,10,white,255,3);
-                actions.push_back({CCRect(xx+cw-21,yy+.5f,20,20),2200+t});
+                caption(tile,hx::specs[t].assist?"hm-shield.png"_spr:nullptr,title,cw-70,21,7.5f);
+                plainIcon(saved?"hm-star-fill.png"_spr:"hm-star.png"_spr,xx+10,yy+10.5f,12,2400+t,20,saved?ccColor3B{255,208,74}:muted);
+                switcher(xx+cw-45,yy+4.5f,2600+t,on);
+                plainIcon("hm-settings.png"_spr,xx+cw-9,yy+10.5f,11,2200+t,18,white);
             }
-            if(ids.empty())label(searching?"No matching tools":"Hold a tool and tap its star to save it here.",x+9,97,8,muted,w-16);
+            if(ids.empty())label(searching?"No matching tools":"Tap a star beside a tool to save it here.",x+9,97,8,muted,w-16);
             pager(x+w-82,29,82,toolPage,pages,1114,1115);
         }
         auto prefs=safetySettings();
@@ -252,11 +260,17 @@
         else command("hm-type.png"_spr,"HUD labels",x+112,19,85,19,1116,false,7);
     }
     bool toolAction(int id,bool held){
-        if(id>=2000&&id<2000+hx::Tools&&!held)toggleTool(id-2000);
+        if(id>=2400&&id<2400+hx::Tools){
+            auto key=toolKey(id-2400)+"star";toggle(key);
+            toast(flag(key)?"Added to favourites":"Removed from favourites",Notice::Info);
+        }
+        else if(id>=2600&&id<2600+hx::Tools)toggleTool(id-2600);
+        else if(id>=2000&&id<2000+hx::Tools&&(!held||tool>=0))toggleTool(id-2000);
         else if(id>=2000&&id<2400){tool=(id-2000)%200;if(tool>=hx::Tools){tool=-1;return false;}speedTab=0;propertyPage=0;showReport=tool>=hx::Collision&&tool<hx::Challenge;loadBookmark();revealPage=true;}
         else if(id>=1120&&id<1130){group=id-1120;gadgetPage=0;searching=false;starsOnly=false;toolPage=0;tool=-1;}
         else if(id==1100){tool=-1;propertyPage=0;revealPage=true;}
         else if(id>=1140&&id<=1142){safetyTab=id-1140;toolPage=0;}
+        else if(id==1146&&tool==hx::Fps)applyFeature(2);
         else if(id>=1143&&id<=1145&&tool==hx::Noclip){propertyPage=id-1143;revealPage=true;}
         else if(id==1112){searching=false;starsOnly=!starsOnly;toolPage=0;}
         else if(id==1113){lab.resetAll();applySettings(lab.owner);toast("Gameplay tools reset",Notice::Warning);}

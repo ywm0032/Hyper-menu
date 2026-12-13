@@ -15,6 +15,12 @@ Tap the larger H orb on the main menu, Create, Search, level lists, level info, 
 
 All pages use translucent black panels, solid controls and padded high-resolution bitmap fonts. Lucide SVGs are rasterised at build time from lucide-static 0.468.0. The package includes the icon licence, Inter and Roboto Mono licences. International names use the system font with a solid colour fallback. The interface works offline.
 
+## Make a label
+
+Go to **Formatting → Labels → New label → Custom label**. Enter a name and a format such as `{level.name}  {progress:0.0}%  /  {fps:0} FPS`. Tap Apply. Under **Appearance → Font**, choose Inter, Inter Bold, Roboto Mono, GD Big, GD Chat or GD Gold. Labels start as plain text. Increase BG opacity to add a panel.
+
+Use **General → Event** on a label, HUD, image or component to create an event, select an existing one or edit the current link. Use **Back to item** to return. An event created this way stays available in Events.
+
 ## Controls and shortcuts
 
 Hold a button to lift it and release to settle it back. Page changes keep the background opaque. **Settings** opens five tabs. Swipe between Theme, Motion, H button, Controls and Profile. Preview a transition with Replay, adjust the H size and opacity, or set a notification duration and tap Test notice. Reset tab restores only that tab’s preferences. The gradient and local PNG themes are optional. Reduced Motion disables animated controls, page travel and snow.
@@ -25,7 +31,7 @@ Hold a button to lift it and release to settle it back. Page changes keep the ba
 
 Noclip defaults to normal and practice with automatic attempt protection. If an older setting says **Practice only**, tap **Noclip in both modes** at the bottom of Cheats. Open the gear beside Noclip for **Players**, **Tint** and **Limits**. Players shows the practice filter, gamemode and both player switches. Each dual player is checked against their own gamemode. An amber tile explains a waiting condition. See [the test checklist](docs/RELEASE.md) before testing protected attempts.
 
-Tap a tool to toggle it. Hold for 0.45 seconds or tap the gear to adjust settings, save a preset, restore defaults or add a favourite. Reset assists disables the new tools and restores their defaults. Your personal dashboard settings and Formatting project stay in place.
+Tap a tool name to toggle it. Hold the name for 0.45 seconds or tap its gear for settings and presets. Tapping or holding the switch toggles once. The separate star turns yellow when saved. Tap a notification to dismiss it. Reset assists disables the new tools and restores their defaults. Your personal dashboard settings and Formatting project stay in place.
 
 - **Safe Mode** marks all attempts. **Auto Safe Mode** defaults on for new installations and applies to gameplay assists and any selected triggers. Both switches require confirmation before turning off. Back or tapping outside cancels the change.
 - A green shield means a safety policy is active. **Local only** means the attempt still has a record guard, even when both policies are off. An assisted attempt stays local until a clean restart. The guard is independent of the visible badge. Built-in game checks remain intact.

@@ -73,7 +73,7 @@ inline const std::array<ToolSpec,Tools> specs=[]{
     a[Section]={"Section Practice","Mark a checkpoint at the start and repeat at the end.",{{"start","Start %",20,0,99,.5},{"end","End %",40,.5,100,.5},{"goal","Runs needed",3,1,100}},true};
     a[Ghost]={"Practice Ghost","Replay the best saved path in this level.",{c("color","Ghost colour","#67EDFF"),{"opacity","Opacity",.45,.05,1,.05},f("practice","Practice only",true)}};
     a[PauseDeath]={"Pause on Death","Hold the death frame before restarting.",{{"delay","Resume (s)",2,.2,15,.1},f("show","Show collider",true),f("trail","Movement trail",true),{"zoom","Zoom",1.2,1,2,.05}}};
-    a[Fps]={"FPS Limit","Request a frame interval from the game.",{{"fps","Gameplay FPS",120,30,1000,5},{"menu","Menu FPS",60,30,240,5}}};
+    a[Fps]={"FPS Bypass","Keep separate game and menu targets. VSync or your device may limit FPS.",{{"fps","Gameplay FPS",120,30,1000,1},{"menu","Menu FPS",60,30,1000,1}}};
     a[Performance]={"Performance Mode","Reduce selected rendering costs.",{f("particles","Fewer particles",true),f("deco","Less detail",true),f("effects","Reduce effects",true),f("menu","Simplify animations",true)}};
     a[Adaptive]={"Adaptive Performance","Trim effects on sustained low FPS.",{{"target","Target FPS",60,20,240,5},{"recovery","Recovery (s)",3,.5,60,.5}}};
     a[FrameTime]={"Frame Time Monitor","Plot frame times and count threshold spikes.",{{"threshold","Warning (ms)",25,4,300}}};
@@ -82,7 +82,8 @@ inline const std::array<ToolSpec,Tools> specs=[]{
     a[Detail]={"Low Detail Mode","Hide high-detail decorations.",{}};
     a[Memory]={"Memory Usage Monitor","Sample process memory once a second.",{}};
     a[Profiler]={"Performance Profiler","Measure CPU time spent updating gameplay.",{}};
-    a[Boxes]={"Show Hitboxes","Draw nearby player and object outlines.",{
+    a[Boxes]={"Show Hitboxes","Game outlines by default. Editing colours or sizing switches to Custom.",{
+        {"renderer","Renderer","Game","Game|Custom"},
         c("player","Player","#69FF89"),c("solid","Solid","#FFFFFF"),c("hazard","Hazard","#FF5365"),c("orb","Orb","#FFE478"),c("portal","Portal","#56CBFF"),
         {"fill","Fill opacity",.12,0,1,.05},{"stroke","Outline",1,.2,4,.2},f("rotated","Rotate outlines"),f("near","Nearby only",true)},true};
     a[BoxTrail]={"Hitbox Trail","Trace recent input and collision states.",{{"length","Length",16,2,60},{"opacity","Opacity",.5,.05,1,.05},c("click","Pressed","#52FFF3"),c("release","Released","#CE8CFF"),c("collision","Collision","#FF4157"),f("fade","Auto fade",true)}};
@@ -159,7 +160,7 @@ inline const std::array<ToolSpec,Tools> specs=[]{
     a[NeverTrail]={"Force Trail Off","Hide regular and ship streaks.",{}};
     a[GhostOn]={"Force Ghost Trail On","Draw fading copies of the player outline.",{c("color","Ghost colour","#B66CFF"),{"gap","Sample interval",4,1,10},{"copies","Copies",5,1,12},{"alpha","Opacity",.45,.1,.9,.05}}};
     a[GhostOff]={"Force Ghost Trail Off","Hide the built-in ghost trail.",{}};
-    a[WaveStyle]={"Wave Trail Size","Adjust the native wave thickness and fill.",{{"scale","Thickness",1.5,.1,5,.1},f("solid","Solid wave trail",true)}};
+    a[WaveStyle]={"Solid Wave Trail","Lock the trail width while the wave moves normally.",{{"scale","Trail size",1.5,.1,5,.1},f("solid","Solid fill",true),f("freeze","Freeze pulse",true)}};
     a[ShipTilt]={"Bugged Ship Rotation","Tilt the ship with vertical velocity.",{{"tilt","Tilt factor",5,-12,12,.5}}};
     a[HideFinish]={"Hide Percentage After Completion","Hide the standard percentage on completion.",{}};
     a[IconFX]={"Icon Effects","Tint primary and secondary icon colours just for play.",{c("primary","Primary","#AE5BFF"),c("second","Secondary","#E1BDFF"),f("cycle","Cycle colours"),{"rate","Cycle speed",2,.1,8,.1}}};
@@ -197,6 +198,19 @@ inline Fields options(int tool){
     if(!specs[tool].assist)out.push_back(flagField("protect","Auto Safe trigger"));
     return out;
 }
+inline bool boxAppearance(View key){
+    for(auto const& f:specs[Boxes].fields)if(f.key==key)return key!="renderer";
+    return false;
+}
+struct WaveAppearance {
+    float pulse,width;
+    bool solid;
+    WaveAppearance styled(Bag const& options,bool enabled,bool noPulse)const{
+        return {(noPulse||(enabled&&options.yes("freeze",true)))?1.f:pulse,
+                enabled?width*float(options.n("scale",1.5,.1,5)):width,
+                enabled?options.yes("solid",true):solid};
+    }
+};
 struct Config {
     std::array<Bag,Tools> opt;
     std::array<bool,Tools> enabled{};

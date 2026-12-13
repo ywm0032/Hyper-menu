@@ -10,6 +10,7 @@ struct Item : Bag {
     string title()const{return get("name",keyword[kind]+" "+std::to_string(id));}
     string type()const{return kind==Image?"Image":kind==Label?"Text":get("type","Panel");}
     bool drawable()const{return kind==Image||kind==Component||kind==Label;}
+    double defaultBackdrop()const{return type()=="Text"?0.:.86;}
     int link(View key)const{return int(n(key));}
 };
 inline string escape(View s){
@@ -66,6 +67,28 @@ struct Project {
         if(kind==Component){it.put("type","Progress bar");it.put("value","progress");}
         if(it.drawable())it.set("y",8+(list(kind).size()%9)*20);
         items.push_back(it);return it.id;
+    }
+    int addLabel(string name,string content,int hud=0){
+        if(clean(content).empty()||content.size()>4096)return 0;
+        int id=add(Label);if(!id)return 0;
+        auto label=find(id);
+        label->put("name",clean(name).empty()?"Label "+std::to_string(id):clean(name));
+        label->put("text",content);
+        if(auto h=find(hud);h&&h->kind==Hud)label->set("hud",hud);
+        return id;
+    }
+    int attachEvent(int origin){
+        auto item=find(origin);
+        if(!item||(!item->drawable()&&item->kind!=Hud))return 0;
+        int id=add(Event);if(!id)return 0;
+        // Adding the record may reallocate the project.
+        item=find(origin);
+        item->set("event",id);
+        auto e=find(id);e->put("name",item->title()+" event");
+        if(!item->link("animation")){
+            e->put("action","Colour");e->put("argument","#A855F7");
+        }
+        return id;
     }
     int copy(int id){
         auto old=find(id);if(!old||items.size()>=capacity||next>=999999)return 0;

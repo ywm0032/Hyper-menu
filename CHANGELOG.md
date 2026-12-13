@@ -102,3 +102,11 @@
 - Split Noclip controls into Players, Tint and Limits. Fixed player filtering in mixed-mode dual sections, invalid Auto Clicker ranges, input timing with fixed updates and interrupted respawns.
 - Added separate confirmations for turning off Safe Mode and Auto Safe Mode. Assisted attempts remain local and show a separate badge when both settings are off.
 - Reorganised Settings into five swipeable tabs with previews and per-tab defaults. Removed outer glow from the compact window and H button. Timed notices now have a straight, square-ended line and adjustable duration.
+
+### v1.00 · Touch controls, labels and rendering
+
+- Reworked H tracking, held switches, yellow favourite stars and tap dismissal of notices. The flat timer line follows the lower corner.
+- Added an HSV colour wheel with brightness, RGB and HEX input, selected swatches and a live preview.
+- Added custom label creation, clear default backdrops, native GD fonts and inline event linking for labels, images, HUDs and components.
+- Added native hitboxes and refreshed the custom dual-player overlay. Solid Wave Trail now applies width and pulse controls when the streak is drawn.
+- Reapply the selected FPS target across scene changes and report elapsed-time render FPS independently of gameplay speed.

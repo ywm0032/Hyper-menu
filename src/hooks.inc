@@ -7,7 +7,7 @@ void prepareSession(PlayLayer* game){
 void detachSession(PlayLayer* game){
     if(!game||game!=lab.owner)return;
     releaseSpeed();lab.shortcutAction=-1;lab.finish();lab.remember();
-    musicSettings(nullptr);lab.nearby.clear();lab.owner=nullptr;lab.attached=false;
+    musicSettings(nullptr);lab.owner=nullptr;lab.attached=false;
     lab.attempt={};lab.resolve(nullptr);frameLimit(false);
 }
 void attachSession(PlayLayer* game){
@@ -23,6 +23,9 @@ void attachSession(PlayLayer* game){
     }
 }
 class $modify(HyperPlay,PlayLayer){
+    bool shouldDrawDebugHitboxes(){
+        return (lab.owner==this&&nativeBoxes())||PlayLayer::shouldDrawDebugHitboxes();
+    }
     void setupHasCompleted(){
         // Bind the saved profile as soon as the player exists. Mount UI only
         // after GD has finished constructing the level and touch controls.
@@ -81,12 +84,13 @@ class $modify(HyperPlay,PlayLayer){
     void pauseGame(bool unfocused){
         if(lab.owner==this){sendClicks(this,0,false);lab.clicks={};releaseSpeed();lab.confirm=-1;lab.fire("onPause");lab.remember();lab.lastClock=0;lab.dirty=true;}
         PlayLayer::pauseGame(unfocused);
+        if(lab.owner==this&&m_isPaused)frameLimit(false);
     }
     void resume(){
         PlayLayer::resume();
         attachSession(this);
         if(lab.owner==this){
-            lab.resolve(this);updateProtection(this);lab.lastClock=0;lab.musicSync=true;
+            lab.resolve(this);updateProtection(this);frameLimit(true);lab.lastClock=0;lab.musicSync=true;
             lab.fire("onResume");lab.dirty=true;
         }
     }
@@ -259,9 +263,9 @@ class $modify(HyperClock,GJBaseGameLayer){
             return;
         }
         auto actual=lab.lastClock>0?std::clamp(now-lab.lastClock,.0001,.25):double(std::clamp(dt,.0001f,.25f));
-        lab.lastClock=now;lab.elapsed+=actual;lab.stats.tick(actual,lab.opt(hx::FrameTime).n("threshold",25));
+        lab.lastClock=now;lab.elapsed+=actual;
         if(lab.inputAt>0){lab.inputDelay=(now-lab.inputAt)*1000;lab.inputAt=-1;}
-        if(enabled(hx::Step)&&!l->m_player1->m_isDead&&lab.frameSteps<=0){readout(l,now);return;}
+        if(enabled(hx::Step)&&!l->m_player1->m_isDead&&lab.frameSteps<=0){worldFeatures(l,now);readout(l,now);return;}
         if(lab.deadAt>=0&&lab.stopping&&lab.restartAt>now){
             worldFeatures(l,now);readout(l,now);return;
         }
@@ -390,6 +394,24 @@ class $modify(HyperShaders,ShaderLayer){
         else ShaderLayer::visit();
     }
 };
+// HardStreak builds the mesh before visit(). Apply the style only during that
+// build, keeping the engine's original size, pulse and player state intact.
+class $modify(HyperWaveStroke,HardStreak){
+    void updateStroke(float dt){
+        auto layer=lab.owner;
+        bool style=enabled(hx::WaveStyle),noPulse=enabled(hx::WavePulse);
+        auto mine=[&](PlayerObject* p){return p&&p->m_isDart&&p->m_waveTrail==this;};
+        if(!layer||(!style&&!noPulse)||(!mine(layer->m_player1)&&
+            !(layer->m_gameState.m_isDualMode&&mine(layer->m_player2)))){
+            HardStreak::updateStroke(dt);return;
+        }
+        hx::WaveAppearance old{m_pulseSize,m_waveSize,m_isSolid};
+        auto next=old.styled(lab.opt(hx::WaveStyle),style,noPulse);
+        m_pulseSize=next.pulse;m_waveSize=next.width;m_isSolid=next.solid;
+        HardStreak::updateStroke(dt);
+        m_pulseSize=old.pulse;m_waveSize=old.width;m_isSolid=old.solid;
+    }
+};
 class $modify(HyperCircles,CCCircleWave){
     void draw(){if(!enabled(hx::Circles))CCCircleWave::draw();}
 };
@@ -405,4 +427,51 @@ class $modify(HyperResult,EndLevelLayer){
         text(m_mainLayer,"Hyper Menu    /    "+std::to_string(count)+" active tools",size.width/2,13,8,white,false,210,true);
     }
     void showLayer(bool instant){EndLevelLayer::showLayer(instant||enabled(hx::FastEnd));}
+};
+
+// Keep the selected foreground interval across GD settings and scene resets.
+// Pauses and low-frequency background intervals still belong to the engine.
+class $modify(HyperFrameInterval,CCDisplayLinkDirector){
+    void setAnimationInterval(double seconds){
+        CCDisplayLinkDirector::setAnimationInterval(lab.cap.shouldRestore(seconds,isPaused())?lab.cap.target:seconds);
+    }
+};
+void measuredFpsLabel(CCScene* scene){
+    if(!scene)return;
+    constexpr char id[]="ywm0032.hyper-menu/measured-fps";
+    auto old=scene->getChildByID(id);
+    if(!lab.showFps||lab.frames.rate<=0){
+        if(old)old->removeFromParent();
+        return;
+    }
+    auto value=hx::decimal(lab.frames.rate,1)+" FPS";
+    auto label=static_cast<CCLabelBMFont*>(old);
+    if(!label){
+        label=CCLabelBMFont::create(value.c_str(),"hm-ui-bold.fnt"_spr);
+        if(!label)return;
+        label->setID(id);label->setAnchorPoint({0,0});label->setPosition({6,5});
+        label->setScale(hypermenu::fontScale(9,label->getContentSize().height));
+        scene->addChild(label,9950);
+    }else label->setString(value.c_str());
+}
+class $modify(HyperFrames,CCDirector){
+    void drawScene(){
+        if(lab.loaded){
+            if(isPaused())lab.frames={};
+            else{
+                double now=nowSeconds();
+                double dt=lab.frames.sample(now);
+                if(dt&&lab.owner&&lab.attached&&!lab.owner->m_isPaused)lab.stats.tick(dt,lab.frameWarn);
+                if(now>=lab.nextFrameCheck){
+                    lab.nextFrameCheck=now+.25;
+                    if(lab.cap.shouldRestore(getAnimationInterval(),false))setAnimationInterval(lab.cap.target);
+                }
+                if(now>=lab.nextFpsLabel){
+                    measuredFpsLabel(getRunningScene());lab.nextFpsLabel=now+.2;
+                    lab.vars.set("fps",lab.frames.rate);
+                }
+            }
+        }
+        CCDirector::drawScene();
+    }
 };

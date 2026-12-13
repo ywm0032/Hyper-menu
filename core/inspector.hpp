@@ -12,6 +12,7 @@ inline Fields properties(Item const& t,int section){
     auto ref=[&](string key,string title,string type){out.emplace_back(key,title,"0","@"+type);};
     if(section==0){
         add({{"name","Name"}});toggle("enabled","Enabled",true);
+        if(t.drawable()||t.kind==Hud)ref("event","Event","event");
         if(t.kind==Component)add({{"type","Component","Progress bar",types}});
         if(t.drawable()){
             string type=t.type();
@@ -51,7 +52,7 @@ inline Fields properties(Item const& t,int section){
     }
     if(section==1&&t.drawable()){
         if(t.type()=="Text"||t.type()=="Button"){
-            add({{"font","Font","Inter","Inter|Roboto Mono"},{"size","Size",10,4,42}});
+            add({{"font","Font","Inter","Inter|Inter Bold|Roboto Mono|GD Big|GD Chat|GD Gold"},{"size","Size",10,4,42}});
             toggle("b","Bold");toggle("i","Italic");toggle("u","Underline");toggle("s","Strikethrough");
             color("color","Text colour");toggle("gradient","Gradient");color("endColor","End colour","#D8B4FE");
             toggle("outline","Outline");color("outline.color","Edge colour","#000000");
@@ -63,7 +64,7 @@ inline Fields properties(Item const& t,int section){
         if(t.type()=="Image"){toggle("lock","Lock ratio",true);add({{"crop","Crop edges",0,0,.45,.01}});}
         else if(t.type()!="Icon"){
             color("background","Background","#0C0912");
-            add({{"bgOpacity","BG opacity",t.type()=="Text"?.63:.86,0,1,.05},{"radius","Radius",5,0,30},{"padding","Padding",3,0,20}});
+            add({{"bgOpacity","BG opacity",t.defaultBackdrop(),0,1,.05},{"radius","Radius",5,0,30},{"padding","Padding",3,0,20}});
         }
     }
     if(section==2&&t.drawable()){

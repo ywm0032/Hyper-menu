@@ -154,10 +154,14 @@ public:
             if(!v.visible)continue;
             if(!v.node)v.embedded=hx::inlineAnimation(item);
             auto animation=doc.find(patch.animation?patch.animation:item.link("animation"));
-            if(!animation)if(auto h=doc.find(item.link("hud")))animation=doc.find(h->link("animation"));
+            bool waitForEvent=item.link("event")!=0;
+            if(!animation)if(auto h=doc.find(item.link("hud"))){
+                animation=doc.find(h->link("animation"));
+                if(animation&&h->link("event"))waitForEvent=true;
+            }
             if(!animation&&v.embedded)animation=&*v.embedded;
             hx::Pose pose;
-            if(animation&&animation->kind==hx::Animation&&animation->visible()&&!patch.stopped&&(!item.link("event")||patch.start>=0))
+            if(animation&&animation->kind==hx::Animation&&animation->visible()&&!patch.stopped&&(!waitForEvent||patch.start>=0))
                 pose=hx::pose(*animation,now-(patch.start>=0?patch.start:v.born),lab.reduced);
             auto phase=pose.type||pose.count||pose.tint>=0?int(pose.progress*30):0;
             due|=v.lastPhase!=phase;v.lastPhase=phase;

@@ -8,7 +8,9 @@
 #include <Geode/modify/GameObject.hpp>
 #include <Geode/modify/CCKeyboardDispatcher.hpp>
 #include <Geode/cocos/support/zip_support/ZipUtils.h>
-#include <Geode/binding/HardStreak.hpp>
+#include <Geode/modify/HardStreak.hpp>
+#include <Geode/modify/CCDirector.hpp>
+#include <Geode/modify/CCDisplayLinkDirector.hpp>
 #include <Geode/binding/CheckpointObject.hpp>
 #include <Geode/binding/PlayerCheckpoint.hpp>
 #include <Geode/binding/GhostTrailEffect.hpp>
@@ -27,6 +29,7 @@
 #include "telemetry.hpp"
 #include "inspector.hpp"
 #include "controls.hpp"
+#include "colour_wheel.hpp"
 #include <ctime>
 #include <set>
 #include <fstream>
@@ -287,7 +290,7 @@ struct TestResultScope {
 void applyFeature(int i){
     if(i<0||i>=static_cast<int>(hypermenu::nativeFeatures.size()))return;
     std::string key(hypermenu::nativeFeatures[i].id);toggle(key);
-    if(key=="fps-display")CCDirector::sharedDirector()->setDisplayStats(flag(key));
+    if(key=="fps-display"){lab.showFps=flag(key);lab.nextFpsLabel=0;}
     updateProtection(PlayLayer::get());
     refreshHUD(PlayLayer::get());
 }
@@ -333,6 +336,7 @@ class HyperPanel final:public CCLayer {
     std::vector<CCRect> editorInputs;TextInput* codeInput=nullptr;TextInput* searchInput=nullptr;TextInput* nameInput=nullptr;
     CCPoint start{};
     CCTouch* active=nullptr;
+    hypermenu::LongPress longPress;
     std::chrono::steady_clock::time_point pressed;
     int hit(CCPoint p)const{for(auto it=actions.rbegin();it!=actions.rend();++it)if(it->bounds.containsPoint(p))return it->id;return -1;}
     void box(float x,float y,float w,float h,ccColor4F color=tile,float radius=9){rect(draw,x,y,w,h,radius,color,line);}
@@ -737,6 +741,7 @@ class HyperPanel final:public CCLayer {
 #include "editor.inc"
 #include "studio_layout.inc"
 #include "fields.inc"
+#include "colour.inc"
 #include "editor_tools.inc"
 #include "theme.inc"
 #include "customise.inc"
@@ -946,6 +951,7 @@ class HyperPanel final:public CCLayer {
         if(searchInput)searchInput->unfocus();
         if(nameInput)nameInput->unfocus();
         codeInput=nullptr;searchInput=nullptr;nameInput=nullptr;resetEditorView();
+        picker={};
         if(canvas)canvas->removeFromParent();
 
         const auto s=CCDirector::sharedDirector()->getWinSize();
@@ -1053,7 +1059,7 @@ class HyperPanel final:public CCLayer {
         if(id==1706){pickAvatar(true);return;}
         if(id>=1750&&id<1760){shortcutCommand(id);return;}
         if(id>=1700&&id<1800){deckAction(id,held);render();return;}
-        if((id>=1100&&id<1500)||(id>=2000&&id<2400)){if(toolAction(id,held))render();return;}
+        if((id>=1100&&id<1500)||(id>=2000&&id<2600+hx::Tools)){if(toolAction(id,held))render();return;}
         if(id>=100&&id<=106){settingsTab=0;searching=false;speedTab=0;fieldIndex=-1;tool=-1;propertyPage=0;group=0;starsOnly=false;toolPage=0;editSource=0;sourceOpen=false;classic=false;librarian=false;templateChoice=-1;previewOnly=false;drawer=false;fold=false;}
         if(id==170||id==171){
             rail.step(id==170?-1:1,reduced);layoutRail();return;
@@ -1061,7 +1067,7 @@ class HyperPanel final:public CCLayer {
         if(id>=870&&id<874){
             rail.select(id-870,reduced);layoutRail();return;
         }
-        if(hasRail()&&((id>=400&&id<404)||(!held&&id>=300&&id<304))){
+        if(hasRail()&&((id>=400&&id<404)||(id>=300&&id<304))){
             const int index=rail.selected();
             if(id>=400)toggle("fav-"+featureKey(index));
             else applyFeature(index);
@@ -1077,7 +1083,7 @@ class HyperPanel final:public CCLayer {
         else if(id>=100&&id<=106){profileNotice.clear();pane=StudioPane::Editor;deleteSlot=-1;page=id-100;detail=-1;if(page==1)favourites=false;}
         else if(id==180){group=7;tool=-1;starsOnly=false;favourites=page==1?!favourites:true;page=1;detail=-1;}
         else if(id>=200&&id<204){detail=id-200;}
-        else if(id>=300&&id<304){if(held){detail=id-300;revealPage=true;}else applyFeature(id-300);}
+        else if(id>=300&&id<304)applyFeature(id-300);
         else if(id>=400&&id<404)toggle("fav-"+featureKey(id-400));
         else if(id==600||id==601){mod()->setSavedValue("native-label-format",std::string(id==600?"Retries: {resets}":"Session resets: {resets}"));refreshHUD(PlayLayer::get());}
         else if(id>=640&&id<644){
@@ -1101,7 +1107,7 @@ class HyperPanel final:public CCLayer {
         else if(id>=840&&id<844){lab.menu.set("accentOn",0);lab.preferences(true);mod()->setSavedValue("accent-index",id-840);}
         else if(id>=850&&id<853){page=4;detail=-1;studio=id-850;pane=StudioPane::Editor;studioNotice.clear();}
         else if(page==4&&((id>=700&&id<=768)||(id>=900&&id<908)||(id>=920&&id<928)))studioAction(id);
-        if(id>=300&&id<304&&!held)toast(std::string(hypermenu::nativeFeatures[id-300].name)+(flag(featureKey(id-300))?" enabled":" disabled"),flag(featureKey(id-300))?Notice::Success:Notice::Info);
+        if(id>=300&&id<304)toast(std::string(hypermenu::nativeFeatures[id-300].name)+(flag(featureKey(id-300))?" enabled":" disabled"),flag(featureKey(id-300))?Notice::Success:Notice::Info);
         if(page==4&&!studioNotice.empty()&&id>=710&&id<=744)toast(studioNotice,showProblems?Notice::Error:deleteSlot>=0?Notice::Warning:Notice::Info);
         render();
     }
@@ -1126,6 +1132,14 @@ public:
     void update(float dt)override{
         if(closing)return;
         lab.runEvents(nowSeconds());
+        if(active&&!railDragging&&!interrupted){
+            int id=longPress.take(nowSeconds());
+            if(id>=0){
+                liftControl(true);active=nullptr;
+                if(railGesture){railGesture=false;rail.resume(reduced);}
+                invoke(id,true);returnId=-1;return;
+            }
+        }
         if(rail.advance(dt))layoutRail();
         if(page==3)tickProject();
         if(codeInput&&page==3&&sourceOpen){
@@ -1142,8 +1156,11 @@ public:
         for(auto const& bounds:editorInputs)if(bounds.containsPoint(p))return false;
         active=touch;start=p;pressed=std::chrono::steady_clock::now();
         railDragging=false;interrupted=false;returnId=-1;
+        int id=hit(p);
+        bool pressable=(id>=2000&&id<2000+hx::Tools)||(id>=2600&&id<2600+hx::Tools)||(id>=300&&id<304);
+        longPress.begin(pressable?id:-1,nowSeconds());
         if(safetyPrompt.open()){railGesture=false;pressControl(p);return true;}
-        if(projectStart(p))return true;
+        if(colourStart(p)||projectStart(p))return true;
         pressControl(p);
         if(hit(p)==1184){sliderDrag=true;adjustSlider(p.x);return true;}
         windowGesture=!expanded&&hit(p)<0&&p.x>=0&&p.x<=fullWidth&&p.y>=height-31&&p.y<=height;
@@ -1164,6 +1181,11 @@ public:
     }
     void ccTouchMoved(CCTouch* touch,CCEvent*)override{
         if(active!=touch)return;
+        if(picker.drag){colourMove(canvas->convertToNodeSpace(touch->getLocation()));return;}
+        if(longPress.id>=0){
+            auto point=canvas->convertToNodeSpace(touch->getLocation());
+            longPress.move(hit(point),point.x-start.x,point.y-start.y);
+        }
         if(heldControl&&hit(canvas->convertToNodeSpace(touch->getLocation()))!=heldId)liftControl();
         if(dragging>=0||divider){moveProject(canvas->convertToNodeSpace(touch->getLocation()),false);return;}
         if(sliderDrag){adjustSlider(canvas->convertToNodeSpace(touch->getLocation()).x);return;}
@@ -1180,6 +1202,7 @@ public:
     }
     void ccTouchEnded(CCTouch* touch,CCEvent*)override{
         if(active!=touch)return;
+        if(picker.drag){picker.drag=0;active=nullptr;return;}
         ccTouchMoved(touch,nullptr);
         liftControl(true);
         active=nullptr;
@@ -1205,7 +1228,7 @@ public:
             if(page==6){settingsTab=(settingsTab+(dx<0?1:4))%5;revealPage=true;render();return;}
             if(page==1&&tool==hx::Noclip){propertyPage=(propertyPage+(dx<0?1:2))%3;revealPage=true;render();return;}
         }
-        if(std::abs(dx)>12||std::abs(dy)>12)return;
+        if(longPress.lost||std::abs(dx)>12||std::abs(dy)>12)return;
         const int id=hit(start);
         if(id!=hit(end))return;
         if(safetyPrompt.open()){invoke(id,false);returnId=-1;return;}
@@ -1214,7 +1237,7 @@ public:
     }
     void ccTouchCancelled(CCTouch* touch,CCEvent*)override{
         if(active!=touch)return;
-        active=nullptr;liftControl();
+        active=nullptr;picker.drag=0;liftControl();
         if(windowGesture)finishWindowDrag();
         sliderDrag=false;
         if(dragging>=0||divider){dragging=-1;divider=0;render();return;}
@@ -1225,6 +1248,9 @@ public:
         if(closing)return;
         if(safetyPrompt.open()){safetyPrompt.finish(false);render();return;}
         if(fieldIndex>=0){fieldIndex=-1;render();return;}
+        if(page==3&&eventOrigin&&kind==hx::Event&&!sourceOpen&&!classic&&!librarian&&templateChoice<0){
+            formatAction(1576);render();return;
+        }
         if(page==1&&tool>=0){tool=-1;render();return;}
         if(page==1&&(searching||group==9)){searching=false;group=0;render();return;}
         if(page==3&&(sourceOpen||classic||librarian||templateChoice>=0||drawer||previewOnly)){
@@ -1246,13 +1272,25 @@ class HyperOrb final:public CCLayer{
         auto s=CCDirector::sharedDirector()->getWinSize();
         auto q=hypermenu::clampOrb({p.x,p.y},s.width,s.height,radius+3);return CCPoint(q.x,q.y);
     }
+    CCPoint displayed{};
+    bool tracking=false,smooth=true,locked=false;
+    void displayAt(CCPoint p){
+        displayed=p;
+        art->setPosition(convertToNodeSpace(p));
+    }
     void place(CCPoint p,bool follow=false){
-        center=bounded(p);auto local=convertToNodeSpace(center);
-        if(follow&&!quietMotion()&&lab.menu.yes("follow",true)){
-            // Each movement replaces the previous target, with no queued motion.
-            art->stopActionByTag(405);
-            auto move=CCEaseSineOut::create(CCMoveTo::create(.06f,local));move->setTag(405);art->runAction(move);
-        }else{art->stopActionByTag(405);art->setPosition(local);}
+        center=bounded(p);
+        if(follow&&smooth){
+            if(!tracking&&context!="editor")scheduleUpdate();
+            tracking=true;
+        }else{
+            if(tracking)stopFollowing();
+            displayAt(center);
+        }
+    }
+    void stopFollowing(){
+        tracking=false;
+        if(context!="editor")unscheduleUpdate();
     }
     void hold(bool down){
         art->stopActionByTag(406);
@@ -1270,6 +1308,7 @@ class HyperOrb final:public CCLayer{
     }
     void restyle(){
         lastAccent=mod()->getSavedValue<int>("accent-index",0);
+        smooth=lab.menu.yes("follow",true)&&!quietMotion();locked=flag("orb-lock");
         art->removeAllChildrenWithCleanup(true);
         art->stopAllActions();art->setScale(1);
         radius=(flag("orb-small")?14.f:21.f)*float(lab.menu.n("orbScale",1,.65,1.6));
@@ -1288,7 +1327,13 @@ class HyperOrb final:public CCLayer{
     }
 public:
     void update(float dt)override{
-        if(dt>0)editorFPS=std::lerp(editorFPS,1./dt,.05);
+        if(tracking){
+            auto q=hypermenu::followOrb({displayed.x,displayed.y},{center.x,center.y},dt,active!=nullptr);
+            displayAt({q.x,q.y});
+            if(q.x==center.x&&q.y==center.y)stopFollowing();
+        }
+        if(context!="editor")return;
+        editorFPS=lab.frames.rate;
         editorPreview.update(LevelEditorLayer::get());
         if(nowSeconds()<nextBackup)return;
         nextBackup=nowSeconds()+120;
@@ -1303,27 +1348,38 @@ public:
         CCLayer::visit();
     }
     void onEnter()override{CCLayer::onEnter();restyle();restore();}
-    void onExit()override{if(active&&moved)savePosition();active=nullptr;art->stopAllActions();art->setScale(1);CCLayer::onExit();}
+    void onExit()override{if(active&&moved&&!locked)savePosition();active=nullptr;stopFollowing();art->stopAllActions();art->setScale(1);CCLayer::onExit();}
     void registerWithTouchDispatcher()override{CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this,-1000,true);}
     bool ccTouchBegan(CCTouch* t,CCEvent*)override{
         auto scene=CCDirector::sharedDirector()->getRunningScene();if(active||(scene&&scene->getChildByID(PANEL_ID))||!isVisible()||!art->isVisible())return false;
-        auto p=t->getLocation();if(std::hypot(p.x-center.x,p.y-center.y)>radius+5)return false;
-        active=t;start=p;original=center;moved=false;hold(true);return true;
+        auto p=t->getLocation();
+        auto shown=convertToWorldSpace(art->getPosition());
+        if(std::hypot(p.x-shown.x,p.y-shown.y)>radius+5)return false;
+        stopFollowing();center=displayed=original=shown;
+        active=t;start=p;moved=false;hold(true);return true;
     }
     void ccTouchMoved(CCTouch* t,CCEvent*)override{
         if(active!=t)return;auto p=t->getLocation();float dx=p.x-start.x,dy=p.y-start.y;
-        if(std::hypot(dx,dy)>4)moved=true;
-        if(moved&&!flag("orb-lock"))place({original.x+dx,original.y+dy},true);
+        if(!std::isfinite(dx)||!std::isfinite(dy))return;
+        if(std::hypot(dx,dy)>2.5f)moved=true;
+        if(moved&&!locked)place({original.x+dx,original.y+dy},true);
     }
     void ccTouchEnded(CCTouch* t,CCEvent*)override{
-        if(active!=t)return;ccTouchMoved(t,nullptr);active=nullptr;hold(false);
-        if(moved&&!flag("orb-lock")){
+        if(active!=t)return;
+        // The pointer-up location can be stale or zero on Android.
+        active=nullptr;hold(false);
+        if(moved&&!locked){
             auto s=CCDirector::sharedDirector()->getWinSize();
             auto q=hypermenu::finishOrb({center.x,center.y},s.width,s.height,radius+3,flag("orb-snap"));
-            place(CCPoint(q.x,q.y),true);savePosition();
+            bool snap=q.x!=center.x;
+            if(snap&&!quietMotion()){
+                center={q.x,q.y};if(!tracking&&context!="editor")scheduleUpdate();tracking=true;
+            }
+            else place({q.x,q.y});
+            savePosition();
         }else if(!moved)openHyper(center);
     }
-    void ccTouchCancelled(CCTouch* t,CCEvent*)override{if(active==t){if(moved&&!flag("orb-lock"))savePosition();active=nullptr;hold(false);}}
+    void ccTouchCancelled(CCTouch* t,CCEvent*)override{if(active==t){if(moved&&!locked){place(center);savePosition();}active=nullptr;hold(false);}}
 };
 void addOrb(CCNode* layer,std::string const& context){
     if(!layer||layer->getChildByID(ORB_ID))return;

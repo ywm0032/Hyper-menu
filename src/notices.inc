@@ -1,15 +1,51 @@
 enum class Notice { Success, Info, Warning, Error };
 // Scene ownership prevents a stale timer touching the next scene. Only the newest
 // status is shown, so rapid toggles don't build a queue across the screen.
-class StatusToast final:public CCNodeRGBA {
-    CCLayerColor* timeBar=nullptr;
-    float age=0,life=2.6f,base=0;
+class StatusToast final:public CCLayerRGBA {
+    CCDrawNode* timeBar=nullptr;
+    ccColor4F lineColor{};
+    float age=0,life=2.6f,base=0,half=0;
+    CCTouch* finger=nullptr;
+    CCPoint down{};
     bool reduced=false;
+    bool contains(CCPoint p)const{
+        float dx=std::max(0.f,std::abs(p.x)-half+8),dy=std::max(0.f,std::abs(p.y)-8);
+        return dx*dx+dy*dy<=64;
+    }
+    void progress(float part){
+        timeBar->clear();
+        if(part<=0)return;
+        // The left edge meets the actual corner. Clip only the moving edge at the right.
+        constexpr float bottom=.30f,top=1.58f;
+        float lo=half-hypermenu::cornerInset(8,bottom),hi=half-hypermenu::cornerInset(8,top);
+        float end=std::lerp(-hi,hi,part);
+        if(end<=-lo){
+            float t=(end+hi)/(hi-lo);
+            CCPoint tail[]={{-hi,top-16},{end,std::lerp(top,bottom,t)-16},{end,top-16}};
+            timeBar->drawPolygon(tail,3,lineColor,0,{0,0,0,0});return;
+        }
+        CCPoint strip[]={{-lo,bottom-16},{std::min(end,lo),bottom-16},{end,top-16},{-hi,top-16}};
+        timeBar->drawPolygon(strip,4,lineColor,0,{0,0,0,0});
+    }
 public:
+    void registerWithTouchDispatcher()override{
+        CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this,-3100,true);
+    }
+    bool ccTouchBegan(CCTouch* t,CCEvent*)override{
+        auto pos=t->getLocation();
+        if(finger||!contains(convertToNodeSpace(pos)))return false;
+        down=pos;finger=t;return true;
+    }
+    void ccTouchEnded(CCTouch* t,CCEvent*)override{
+        if(finger!=t)return;
+        finger=nullptr;auto p=t->getLocation();
+        if(std::hypot(p.x-down.x,p.y-down.y)<10&&contains(convertToNodeSpace(p)))removeFromParent();
+    }
+    void ccTouchCancelled(CCTouch* t,CCEvent*)override{if(finger==t)finger=nullptr;}
     void update(float dt)override{
         age+=std::max(dt,0.f);
         if(age>=life){removeFromParent();return;}
-        if(timeBar)timeBar->setScaleX(hypermenu::toastRemaining(age,life));
+        progress(hypermenu::toastRemaining(age,life));
         if(reduced)return;
         auto a=std::min({1.f,age/.23f,(life-age)/.19f});
         float t=1-(1-a)*(1-a)*(1-a);
@@ -23,6 +59,7 @@ public:
         auto n=new StatusToast;
         if(!n->init()){delete n;return;}
         n->autorelease();n->setID(id);n->setCascadeOpacityEnabled(true);
+        n->setContentSize({0,0});n->setAnchorPoint({0,0});n->setTouchEnabled(true);
         n->life=std::clamp(duration,1.f,8.f);n->reduced=flag("motion")||flag("lab-quiet");
         const auto size=CCDirector::sharedDirector()->getWinSize();
         const float w=std::min(size.width-24,std::clamp(38.f+5.35f*value.size(),103.f,242.f));
@@ -35,12 +72,9 @@ public:
         roundedAsset(n,"hm-accent.png"_spr,0,0,w,32,8,surfaces[i],1);
         asset(n,icons[i],-w/2+15,1,15,15,accents[i],255,2);
         text(n,value,-w/2+27,1,10.1f,accents[i],true,w-37,true);
-        // A solid rectangle stays square at both ends, even on the last frame.
-        auto c=accents[i];
-        if(auto line=CCLayerColor::create({c.r,c.g,c.b,245},w-16.f,1.25f)){
-            line->setAnchorPoint({0,0});line->ignoreAnchorPointForPosition(false);
-            line->setPosition({8-w/2,-16});n->addChild(line,3);n->timeBar=line;
-        }
+        n->timeBar=CCDrawNode::create();n->addChild(n->timeBar,3);
+        auto c=accents[i];n->half=w*.5f;n->lineColor=rgba(c.r/255.f,c.g/255.f,c.b/255.f,.96f);
+        n->progress(1);
         if(!n->reduced)n->setOpacity(0);
         scene->addChild(n,30000);n->scheduleUpdate();
     }

@@ -27,5 +27,5 @@ inline std::string formatLabel(std::string_view pattern, LabelValues values) {
 }
 inline double effectivePracticeSpeed(Preferences const& p,bool practice,bool enabled) {return practice && enabled && std::isfinite(p.speed) ? std::clamp(p.speed,0.1,5.0) : 1.0;}
 struct Feature {std::string_view id,name,description;};
-inline constexpr std::array<Feature,4> nativeFeatures{{{"hud","Attempt HUD","Show locally observed retry count"},{"compact","Compact HUD","Reduce label size"},{"fps-display","FPS display","Toggle Cocos diagnostic FPS display"},{"motion","Reduced motion","Skip popup, page and swipe animations"}}};
+inline constexpr std::array<Feature,4> nativeFeatures{{{"hud","Attempt HUD","Show locally observed retry count"},{"compact","Compact HUD","Reduce label size"},{"fps-display","FPS display","Show measured frames per second"},{"motion","Reduced motion","Skip popup, page and swipe animations"}}};
 }

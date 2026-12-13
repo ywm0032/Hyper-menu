@@ -18,6 +18,32 @@ inline UiPoint finishOrb(UiPoint p,float w,float h,float margin,bool snap){
     if(snap)p.x=p.x<w*.5f?std::min(margin,w*.5f):std::max(w*.5f,w-margin);
     return p;
 }
+// A single target survives a stream of move events. Limit lag even after a fast flick.
+inline UiPoint followOrb(UiPoint shown,UiPoint target,double dt,bool dragging){
+    float dx=target.x-shown.x,dy=target.y-shown.y;
+    auto distance=std::hypot(dx,dy);
+    if(!std::isfinite(distance)||distance<.045f)return target;
+    float remainder=float(std::exp(-std::max(0.,dt)*(dragging?165.:33.)));
+    if(dragging)remainder=std::min(remainder,2.f/distance);
+    if(distance*remainder<.045f)return target;
+    return {target.x-dx*remainder,target.y-dy*remainder};
+}
+inline float cornerInset(float radius,float y){
+    return radius-std::sqrt(std::max(0.f,y*(2*radius-y)));
+}
+struct LongPress {
+    int id=-1;
+    double at=0;
+    bool lost=false;
+    void begin(int target,double now){id=target;at=now;lost=false;}
+    void move(int target,float dx,float dy){
+        if(id>=0&&(target!=id||std::hypot(dx,dy)>10))lost=true;
+    }
+    int take(double now){
+        if(lost||id<0||now-at<.45)return -1;
+        int target=id;id=-1;return target;
+    }
+};
 inline float panelScale(float screenW,float screenH,float w,float h,bool expanded){
     return std::min(screenW/w,screenH/h)*(expanded?.965f:.80f);
 }

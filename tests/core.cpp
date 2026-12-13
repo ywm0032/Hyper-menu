@@ -2,6 +2,7 @@
 #define hyper __int64
 #include "runtime.hpp"
 #include "ui_math.hpp"
+#include "colour_wheel.hpp"
 #include "workspace.hpp"
 #include "telemetry.hpp"
 #include "inspector.hpp"
@@ -267,5 +268,6 @@ int main(){
  CHECK(hypermenu::toastRemaining(5,3)==0);
  CHECK(hypermenu::toastRemaining(1,0)==0);
 #include "lab.inc"
+#include "interaction.inc"
  std::cout << "All core checks passed\n";
 }

@@ -17,6 +17,7 @@
         return files[std::clamp(i,0,7)];
     }
     void selectProject(int id){
+        eventOrigin=0;
         auto& doc=lab.journal.project;
         auto p=doc.find(id);selected=p?id:0;if(p)kind=p->kind;
         fieldIndex=-1;propertyPage=0;confirmDelete=-1;tab=0;filter.clear();
@@ -88,7 +89,9 @@
         propertyPage=std::clamp(propertyPage,0,pages-1);
         for(int i=0;i<per;++i)fieldCell(x+5,(full?131:145)-i*19,w-10,17,propertyPage*per+i,true);
         if(pages>1)pager(x+w/2-32,41,64,propertyPage,pages,1545,1546);
-        if(kind==hx::Label||kind==hx::Component){
+        if(kind==hx::Event&&lab.journal.project.find(eventOrigin))
+            command("hm-back.png"_spr,"Back to item",x+5,18,w-10,15,1576,true);
+        else if(kind==hx::Label||kind==hx::Component){
             button("Import",x+5,18,(w-13)/2,16,1573);
             button("Export",x+(w+3)/2,18,(w-13)/2,16,1574);
         }
@@ -106,6 +109,7 @@
         templatePage=std::clamp(templatePage,0,pages-1);
         surface(x,15,w,193);
         heading(label?"New label":"New component",x+12,192,11);
+        if(label)command("hm-edit.png"_spr,"Custom label",x+w-134,181,104,21,1575,true);
         plainIcon("hm-close.png"_spr,x+w-14,192,11,1560,20);
         for(int i=0;i<12&&templatePage*12+i<count;++i){
             float bw=(w-29)/3,xx=x+10+(bw+4)*(i%3),yy=147-(i/3)*29;
@@ -508,6 +512,14 @@
             lab.journal.step(id==1509);lab.save();selectProject(selected);
         }else if(id==1510||id==1528){chooseFile(id==1528);return false;}
         else if(id==1573){chooseFile(false,true);return false;}
+        else if(id==1575&&templateChoice==hx::Label){
+            editing=hx::Field{"newFormat","Custom label"};fieldDraft.clear();newLabelName.clear();
+            fieldIndex=0;suggestionPage=0;choices.clear();suggestions=hx::variables;
+            for(auto const& item:doc.items)if(item.kind==hx::Variable&&item.visible())suggestions.push_back(item.title());
+            revealPage=true;
+        }else if(id==1576&&eventOrigin){
+            selectProject(eventOrigin);drawer=fold=mobileStudio();revealPage=true;
+        }
         else if(id==1574&&p){
             auto name="hyper-"+hx::keyword[kind]+"-"+std::to_string(selected)+".hui";
             auto source=doc.bundle(selected);

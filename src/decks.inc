@@ -37,7 +37,8 @@
         iconButton("hm-back.png"_spr,x,186,22,22,1100);
         heading("Speedhack",x+29,201,11.5f,white,w-156);
         label("Assisted runs stay local",x+29,189,7.1f,purple,w-164);
-        plainIcon("hm-star.png"_spr,x+w-111,197,11,1101,20,flag(toolKey(hx::Speed)+"star")?ccColor3B{255,210,100}:muted);
+        bool starred=flag(toolKey(hx::Speed)+"star");
+        plainIcon(starred?"hm-star-fill.png"_spr:"hm-star.png"_spr,x+w-111,197,11,1101,20,starred?ccColor3B{255,208,74}:muted);
         command("hm-type.png"_spr,"Keys",x+w-94,187,52,20,1712,speedTab==2);
         switcher(x+w-30,191,2000+hx::Speed,lab.cfg.enabled[hx::Speed]);
         surface(x,45,split,132);surface(rx,45,rw,132);

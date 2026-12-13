@@ -40,8 +40,10 @@
                 for(int i=0;i<4;++i){
                     float at=rx+rw-106+i*27;
                     dot(at,67,17,colors[i]);
-                    if(!lab.menu.yes("accentOn")&&mod()->getSavedValue<int>("accent-index",0)==i)
+                    if(!lab.menu.yes("accentOn")&&mod()->getSavedValue<int>("accent-index",0)==i){
+                        asset(canvas,"hm-ring.png"_spr,at,67,23,23,white,255,4);
                         glyph("hm-check.png"_spr,at,67,10);
+                    }
                     actions.push_back({CCRect(at-12,55,24,24),840+i});
                 }
             }

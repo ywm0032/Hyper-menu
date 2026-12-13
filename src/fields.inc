@@ -6,7 +6,8 @@
     CCNode* sliderKnob=nullptr;
     CCNode* sliderPreview=nullptr;
     float sliderLeft=0,sliderSpan=0;
-    std::string fieldDraft;
+    std::string fieldDraft,newLabelName;
+    int eventOrigin=0;
     std::vector<std::pair<std::string,std::string>> choices;
     std::vector<std::string> suggestions;
     int tool=-1,group=0,toolPage=0;
@@ -86,14 +87,22 @@
             text(item,v,start+pad,0,dense?6.5f:7.2f,white,true,w-pad-5,true);
         }
     }
+    void applyField(hx::Bag& bag,hx::Field const& field,std::string const& value){
+        bag.put(field.key,value);
+        if(page==1&&tool==hx::Boxes&&hx::boxAppearance(field.key))bag.put("renderer","Custom");
+    }
     void fieldSelect(int index){
         if(index<0||index>=int(fields.size()))return;
         auto bag=inspectBag();if(!bag)return;
         auto f=fields[index];auto v=f.read(*bag);
-        if(f.options=="bool"){bag->set(f.key,v!="1");changed();return;}
+        if(f.options=="bool"){applyField(*bag,f,v!="1"?"1":"0");changed();return;}
         choices.clear();
         if(f.options.starts_with("@")){
             choices.emplace_back("0","None");
+            if(f.options=="@event"){
+                choices.emplace_back("+event","New event");
+                if(lab.journal.project.find(int(bag->n(f.key))))choices.emplace_back("editEvent","Edit linked");
+            }
             for(auto& it:lab.journal.project.items)if(it.id!=selected&&
                (f.options=="@any"?(it.drawable()||it.kind==hx::Hud):hx::keyword[it.kind]==f.options.substr(1)))
                 choices.emplace_back(std::to_string(it.id),it.title());
@@ -116,9 +125,17 @@
         sliderKnob->setPositionX(sliderLeft+float((val-editing.lo)/(editing.hi-editing.lo))*sliderSpan);
     }
     void fieldEditor(){
+        if(choosingColour()){colourDialog();return;}
         const float x=23,w=width-x-12;
         surface(x,18,w,191);
-        heading(editing.name,x+13,192,11,white,w-45);
+        bool creating=editing.key=="newFormat";
+        heading(editing.name,x+13,192,11,white,creating?w*.34f:w-45);
+        if(creating){
+            float left=x+w*.38f;
+            plate(left,182,w*.62f-30,20);
+            searchInput=inputAt(left+2,183,w*.62f-34,18,"Label name",newLabelName);
+            if(searchInput)searchInput->setCallback([this](std::string const& s){newLabelName=s;});
+        }
         plainIcon("hm-close.png"_spr,x+w-14,192,11,1181,20);
         if(!choices.empty()){
             int count=(int(choices.size())+11)/12;
@@ -136,11 +153,11 @@
             auto names=hx::split(hx::anchors);float cell=(w-32)/3;
             for(int i=0;i<9;++i)button(names[i],x+12+(cell+4)*(i%3),139-34*(i/3),cell,28,1210+i,fieldDraft==std::to_string(i));
         }else{
-            bool multi=editing.key=="text"||editing.key=="condition"||editing.key=="value"||editing.key.starts_with("argument");
+            bool multi=creating||editing.key=="text"||editing.key=="condition"||editing.key=="value"||editing.key.starts_with("argument");
             const float bottom=multi?114:148;
             plate(x+12,bottom,w-24,177-bottom);
             editorPitch=10;
-            nameInput=inputAt(x+14,bottom+1,w-28,175-bottom,"Enter a value",fieldDraft,multi);
+            nameInput=inputAt(x+14,bottom+1,w-28,175-bottom,creating?"Your format, e.g. FPS: {fps:0}":"Enter a value",fieldDraft,multi);
             if(nameInput){
                 nameInput->setMaxCharCount(multi?1024:48);
                 nameInput->setCallback([this](std::string const& s){fieldDraft=s;updateFieldPreview();});
@@ -156,12 +173,6 @@
                 actions.push_back({CCRect(sliderLeft-6,105,sliderSpan+12,24),1184});
                 label(hx::decimal(editing.lo),sliderLeft,97,7,muted);
                 label(hx::decimal(editing.hi),sliderLeft+sliderSpan-10,97,7,muted);
-            }else if(editing.options=="color"){
-                label("HEX or RGB     #A855F7    /    168,85,247",x+15,134,7,muted,w-33);
-                int i=0;for(int c:{0xa855f7,0x53c5ff,0x42edb1,0xffd469,0xff5c83,0xffffff,0x19171f,0x000000}){
-                    float cx=x+26+i*(w-52)/7;dot(cx,107,16,colour(c));
-                    actions.push_back({CCRect(cx-10,96,20,22),1290+i++});
-                }
             }else if(multi){
                 pager(x+11,97,68,suggestionPage,int((suggestions.size()+2)/3),1185,1186);
                 float tw=(w-98)/3;
@@ -180,10 +191,13 @@
         sliderPreview->removeAllChildrenWithCleanup(true);
         auto vars=lab.vars;lab.events.resolve(lab.journal.project,vars);
         std::string result=fieldDraft,error;
-        if(editing.options=="color"){
-            int c=hx::rgb(fieldDraft);if(c<0)error="Invalid colour";
-            else {asset(sliderPreview,"hm-dot.png"_spr,45,69,12,12,colour(c));result="       "+hx::hex(c);}
-        }else if(editing.key=="text"||editing.key.starts_with("argument")){
+        if(editing.key=="text"||editing.key=="newFormat"){
+            hx::Bag style;if(editing.key=="text"&&selectedItem())style=*selectedItem();
+            auto value=hx::format(fieldDraft,vars,style);
+            auto preview=CCNodeRGBA::create();preview->setPosition({36,55});sliderPreview->addChild(preview);
+            richText(preview,value,width-64,29,{});
+            return;
+        }else if(editing.key.starts_with("argument")){
             auto fmt=hx::format(fieldDraft,vars);result=fmt.plain;error=fmt.error;
         }else if((editing.key=="value"||editing.key=="condition")&&!fieldDraft.empty()){
             hx::Expression e(vars,fieldDraft);result=e.evaluate();error=e.error;
@@ -198,7 +212,16 @@
         if(!choices.empty()&&id>=1220&&id<1232){
             size_t i=size_t(suggestionPage*12+id-1220);auto bag=inspectBag();
             if(!bag||i>=choices.size())return false;
-            auto value=choices[i].first;bag->put(editing.key,value);
+            auto value=choices[i].first;
+            if(editing.options=="@event"&&(value=="+event"||value=="editEvent")){
+                int origin=selected;
+                int dest=value=="+event"?lab.journal.project.attachEvent(origin):int(bag->n("event"));
+                if(!dest){toast("Cannot create event",Notice::Warning);return false;}
+                if(value=="+event")changed();
+                selectProject(dest);eventOrigin=origin;
+                drawer=fold=mobileStudio();revealPage=true;return true;
+            }
+            applyField(*bag,editing,value);
             if(editing.key=="variable"&&kind==hx::Label&&page==3&&value!="0"){
                 auto token="{"+choices[i].second+"}";auto source=bag->get("text");
                 if(source.find(token)==source.npos)bag->put("text",source+" "+token);
@@ -212,8 +235,20 @@
             }
             fieldIndex=-1;changed();return true;
         }
+        if(id==1180&&editing.key=="newFormat"){
+            auto& doc=lab.journal.project;
+            auto vars=lab.vars;lab.events.resolve(doc,vars);
+            auto preview=hx::format(fieldDraft,vars);
+            if(hx::clean(fieldDraft).empty()){toast("Enter some label text",Notice::Warning);return false;}
+            if(!preview.error.empty()){toast(preview.error,Notice::Error);return false;}
+            auto prior=selectedItem();int hud=prior?(prior->kind==hx::Hud?prior->id:prior->link("hud")):0;
+            int label=doc.addLabel(newLabelName,fieldDraft,hud);
+            if(!label){toast("Cannot add label",Notice::Warning);return false;}
+            selectProject(label);templateChoice=-1;drawer=fold=mobileStudio();changed();
+            toast("Label created");return true;
+        }
         if(id==1180){
-            auto value=editing.checked(fieldDraft);auto bag=inspectBag();
+            auto value=editing.checked(choosingColour()?hx::clean(fieldDraft):fieldDraft);auto bag=inspectBag();
             if(!bag)return true;
             if(value.empty()&&(editing.options=="number"||editing.options=="color"||editing.key=="name")){
                 toast("Check the value",Notice::Error);return false;
@@ -222,7 +257,7 @@
                 (editing.key=="from"&&hx::number(value)>=bag->n("to",100)))){toast("End must follow start",Notice::Warning);return false;}
             if((tool==hx::Section||tool==hx::RepeatInput)&&page==1&&((editing.key=="end"&&hx::number(value)<=bag->n("start"))||
                 (editing.key=="start"&&hx::number(value)>=bag->n("end",100)))){toast("End must follow start",Notice::Warning);return false;}
-            bag->put(editing.key,value);
+            applyField(*bag,editing,value);
             if(page==6&&editing.key=="accent")lab.menu.set("accentOn",1);
             changed();fieldIndex=-1;return true;
         }
@@ -235,16 +270,17 @@
         if(id==1185||id==1186){suggestionPage=std::clamp(suggestionPage+(id==1185?-1:1),0,choices.empty()?int((suggestions.size()-1)/3):int((choices.size()-1)/12));return true;}
         if(id>=1187&&id<=1189&&nameInput){
             auto v=suggestions.at(suggestionPage*3+id-1187);
-            bool braces=editing.key=="text"||editing.key.starts_with("argument");
+            bool braces=editing.key=="text"||editing.key=="newFormat"||editing.key.starts_with("argument");
             auto pos=std::clamp(nameInput->getCursorPos(),0,int(hypermenu::studio::codepoints(fieldDraft)));
             size_t i=0;
             while(i<fieldDraft.size()&&pos>0){++i;while(i<fieldDraft.size()&&(fieldDraft[i]&0xc0)==0x80)++i;--pos;}
             fieldDraft.insert(i,braces?"{"+v+"}":v);nameInput->setString(fieldDraft);updateFieldPreview();
         }
         if(id>=1210&&id<=1218&&editing.options=="anchor"){fieldDraft=std::to_string(id-1210);return true;}
-        if(id>=1290&&id<=1297&&nameInput){
-            static constexpr int colours[]={0xa855f7,0x53c5ff,0x42edb1,0xffd469,0xff5c83,0xffffff,0x19171f,0x000000};
-            fieldDraft=hx::hex(colours[id-1290]);nameInput->setString(fieldDraft);updateFieldPreview();
+        if(id>=1290&&id<=1298&&choosingColour()){
+            auto bag=inspectBag();
+            auto col=id==1298&&bag?hx::rgb(editing.read(*bag),0xffffff):hx::swatches[std::min(7,id-1290)];
+            picker.hsv.load(col);paintChoice(true);
         }
         return false;
     }

@@ -35,7 +35,7 @@ void platformControls(PlayLayer* l){
 }
 void applySettings(PlayLayer* l){
     lab.resolve(l);updateProtection(l);lab.musicSync=true;
-    frameLimit(l!=nullptr);musicSettings(l);
+    frameLimit(l&&!l->m_isPaused);musicSettings(l);
     if(!l||!l->m_player1)return;
     if(!lab.on(hx::RepeatInput))sendClicks(l,0,false);
     if(!lab.on(hx::Platformer)&&lab.platformOverride)platformControls(l);
@@ -73,12 +73,40 @@ CCDrawNode* canvasFor(CCNode* parent,const char* key,int z){
     d->clear();return d;
 }
 void plotBox(CCDrawNode* d,CCPoint p,float w,float h,float angle,int color,float opacity,float stroke){
-    if(!std::isfinite(w)||!std::isfinite(h)||!std::isfinite(angle)||w<.1f||h<.1f||w>5000||h>5000)return;
+    if(!std::isfinite(p.x)||!std::isfinite(p.y)||!std::isfinite(w)||!std::isfinite(h)||!std::isfinite(angle)||w<.1f||h<.1f||w>5000||h>5000)return;
     float c=std::cos(angle),s=std::sin(angle);
     CCPoint q[4];int i=0;
     for(auto v:{CCPoint(-w/2,-h/2),CCPoint(w/2,-h/2),CCPoint(w/2,h/2),CCPoint(-w/2,h/2)})
         q[i++]=CCPoint(p.x+v.x*c-v.y*s,p.y+v.x*s+v.y*c);
     d->drawPolygon(q,4,ink(color,opacity),stroke*.5f,ink(color));
+}
+bool wantsBoxes(){
+    return enabled(hx::Boxes)||(lab.deadAt>=0&&enabled(hx::DeathBoxes));
+}
+bool nativeBoxes(){
+    return wantsBoxes()&&!enabled(hx::TestBox)&&lab.opt(hx::Boxes).get("renderer","Game")=="Game";
+}
+bool syncDebugDraw(PlayLayer* l){
+    const bool show=nativeBoxes();
+    if(show!=lab.nativeBoxesVisible){
+        lab.nativeBoxesVisible=show;
+        // Restore GD's own practice/debug preference on the same frame that
+        // our overlay is switched off. No account settings are written.
+        l->updateDebugDrawSettings();
+        if(!show&&!l->m_isDebugDrawEnabled){
+            if(l->m_debugDrawNode)l->m_debugDrawNode->clear();
+            if(l->m_debugDrawNode2)l->m_debugDrawNode2->clear();
+        }
+    }
+    if(!show||!l->m_debugDrawNode)return false;
+    if(!l->m_isDebugDrawEnabled||!l->m_debugDrawNode->isVisible()||enabled(hx::Step)||lab.deadAt>=0){
+        const bool wasEnabled=l->m_isDebugDrawEnabled;
+        l->m_isDebugDrawEnabled=true;
+        l->updateDebugDraw();
+        l->m_isDebugDrawEnabled=wasEnabled;
+        l->m_debugDrawNode->setVisible(true);
+    }
+    return true;
 }
 void worldFeatures(PlayLayer* l,double now){
     using namespace hx;
@@ -87,7 +115,7 @@ void worldFeatures(PlayLayer* l,double now){
     auto& r=lab.stats.current;auto point=p->getPosition();
     bool pause=enabled(PauseDeath)&&lab.deadAt>=0;
     bool wave=enabled(WaveTrail)&&p->m_isDart;
-    bool boxes=enabled(Boxes)||enabled(TestBox)||(lab.deadAt>=0&&enabled(hx::DeathBoxes));
+    bool boxes=!syncDebugDraw(l)&&(wantsBoxes()||enabled(TestBox));
     bool guides=enabled(hx::GravityGuide)||enabled(hx::PathGuide)||enabled(hx::Coins)||enabled(hx::GhostOn)||enabled(hx::AlwaysTrail);
     bool death=enabled(DeathFX)&&lab.deadAt>=0;
     if(!guides&&!boxes&&!pause&&!enabled(BoxTrail)&&!enabled(Trail)&&!wave&&!enabled(Ghost)&&!death){
@@ -140,31 +168,46 @@ void worldFeatures(PlayLayer* l,double now){
     }
     if(boxes){
         auto& a=lab.opt(Boxes);auto& b=lab.opt(TestBox);
-        float size=30*p->m_vehicleSize*float(enabled(TestBox)?b.n("player",1):1);
-        float stroke=float(a.n("stroke",1)),fill=float(a.n("fill",.12));
-        bool rotate=a.yes("rotated");
-        plotBox(d,point,size,size,rotate?-p->getRotation()*.017453f:0,a.color("player",0x69ff89),fill,stroke);
-        if(lab.nearby.empty()&&l->m_objects){
-            for(auto obj:CCArrayExt<GameObject>(l->m_objects)){
-                if(!obj||obj->m_isDecoration||obj->m_isTrigger||!std::isfinite(obj->getPositionX()))continue;
-                lab.nearby.emplace_back(obj->getPositionX(),obj);
-            }
-            std::sort(lab.nearby.begin(),lab.nearby.end(),[](auto& x,auto& y){return x.first<y.first;});
-        }
-        float range=a.yes("near",true)?180.f:700.f;
-        int count=0;
-        auto first=std::lower_bound(lab.nearby.begin(),lab.nearby.end(),point.x-range,[](auto& x,float y){return x.first<y;});
-        for(auto it=first;it!=lab.nearby.end()&&it->first<=point.x+range&&count<180;++it){
-            auto obj=it->second.data();auto pos=obj->getPosition();
-            if(std::abs(pos.y-point.y)>range||obj->m_isDisabled||!obj->isVisible())continue;
+        const bool test=enabled(TestBox),rotate=a.yes("rotated");
+        const float stroke=float(a.n("stroke",1)),fill=float(a.n("fill",.12));
+        const float playerScale=float(test?b.n("player",1):1),objectScale=float(test?b.n("object",1):1);
+        auto centre=[](CCRect const& box){
+            return CCPoint(box.origin.x+box.size.width*.5f,box.origin.y+box.size.height*.5f);
+        };
+        auto outlinePlayer=[&](PlayerObject* player){
+            auto bounds=player->getObjectRect();
+            bool valid=bounds.size.width>0&&bounds.size.height>0;
+            auto at=valid?centre(bounds):player->getPosition();
+            float w=valid?bounds.size.width:30*player->m_vehicleSize;
+            float h=valid?bounds.size.height:30*player->m_vehicleSize;
+            plotBox(d,at,w*playerScale,h*playerScale,rotate?-player->getRotation()*.017453f:0,
+                a.color("player",0x69ff89),fill,stroke);
+        };
+        outlinePlayer(p);
+        auto other=l->m_gameState.m_isDualMode?l->m_player2:nullptr;
+        if(other)outlinePlayer(other);
+        // Read live active objects. The positions in a start-of-level index
+        // become stale as soon as a moving object or a teleport is involved.
+        const float range=a.yes("near",true)?180.f:700.f;
+        const float size=30*p->m_vehicleSize*playerScale;
+        auto nearPlayer=[&](CCPoint pos,CCPoint player){
+            return std::abs(pos.x-player.x)<=range&&std::abs(pos.y-player.y)<=range;
+        };
+        auto count=std::min(int(l->m_activeObjects.size()),std::max(0,l->m_activeObjectsCount));
+        int drawn=0;
+        for(int i=0;i<count&&drawn<360;++i){
+            auto obj=l->m_activeObjects[i];
+            if(!obj||obj==l->m_anticheatSpike||obj==p||obj==other||obj->m_isDecoration||obj->m_isTrigger||obj->m_isDisabled)continue;
+            auto pos=obj->getPosition();
+            if(!nearPlayer(pos,point)&&!(other&&nearPlayer(pos,other->getPosition())))continue;
             auto kind=int(obj->m_objectType);
             int c=kind==2||obj->m_slopeIsHazard?a.color("hazard"):kind==0||kind==25||kind==21?a.color("solid"):
                 (kind>=11&&kind<=13)||kind==29||kind==32||(kind>=35&&kind<=38)?a.color("orb"):a.color("portal");
             auto bounds=obj->getObjectRect();
-            float scale=float(enabled(TestBox)?b.n("object",1):1);
-            float w=scale*bounds.size.width,h=scale*bounds.size.height;
-            if(enabled(TestBox)&&b.yes("test",true)&&std::abs(pos.x-point.x)<(w+size)/2&&std::abs(pos.y-point.y)<(h+size)/2)c=0xffb133;
-            plotBox(d,pos,w,h,rotate?-obj->getRotation()*.017453f:0,c,fill,stroke);++count;
+            pos=centre(bounds);
+            float w=objectScale*bounds.size.width,h=objectScale*bounds.size.height;
+            if(test&&b.yes("test",true)&&std::abs(pos.x-point.x)<(w+size)/2&&std::abs(pos.y-point.y)<(h+size)/2)c=0xffb133;
+            plotBox(d,pos,w,h,rotate?-obj->getRotation()*.017453f:0,c,fill,stroke);++drawn;
         }
     }
     if(enabled(Trail)||wave||enabled(BoxTrail)||(pause&&lab.opt(PauseDeath).yes("trail",true))){
@@ -334,8 +377,6 @@ struct RenderState {
     std::vector<std::pair<CCSprite*,ccColor3B>> tints;
     PlayLayer* l;
     unsigned char alpha=255,alpha2=255;bool changed=false;
-    struct WaveState {HardStreak* node;float pulse,width;bool solid;};
-    std::vector<WaveState> waves;
     std::vector<std::pair<CCMotionStreak*,ccBlendFunc>> blends;
     std::vector<std::pair<PlayerObject*,float>> angles;
     void show(CCNode* n){if(n&&!n->isVisible()){hidden.emplace_back(n,false);n->setVisible(true);}}
@@ -414,14 +455,6 @@ struct RenderState {
                 blends.emplace_back(streak,streak->getBlendFunc());
                 streak->setBlendFunc({GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA});
             }
-            auto wave=player->m_waveTrail;
-            if(wave&&(enabled(WavePulse)||enabled(hx::WaveStyle))){
-                waves.push_back({wave,wave->m_pulseSize,wave->m_waveSize,wave->m_isSolid});
-                if(enabled(WavePulse))wave->m_pulseSize=1;
-                if(enabled(hx::WaveStyle)){
-                    auto& a=lab.opt(hx::WaveStyle);wave->m_waveSize*=float(a.n("scale",1.5));wave->m_isSolid=a.yes("solid",true);
-                }
-            }
             if(all&&player->m_particleSystems)for(auto n:CCArrayExt<CCNode>(player->m_particleSystems))hide(n);
             if(suppress("land")){hide(player->m_playerGroundParticles);hide(player->m_vehicleGroundParticles);}
             if(suppress("move"))hide(player->m_trailingParticles);
@@ -439,7 +472,6 @@ struct RenderState {
         for(auto& pair:hidden)pair.first->setVisible(pair.second);
         for(auto& pair:tints)pair.first->setColor(pair.second);
         if(changed){l->m_player1->setOpacity(alpha);if(l->m_player2)l->m_player2->setOpacity(alpha2);}
-        for(auto& w:waves){w.node->m_pulseSize=w.pulse;w.node->m_waveSize=w.width;w.node->m_isSolid=w.solid;}
         for(auto& pair:blends)pair.first->setBlendFunc(pair.second);
         for(auto& pair:angles)pair.first->setRotation(pair.second);
         if(zoomLayer){zoomLayer->setScaleX(zoomX);zoomLayer->setScaleY(zoomY);zoomLayer->setPosition(savedOrigin);}
@@ -473,7 +505,7 @@ void afterPhysics(PlayLayer* l,double dt,double now){
         if(drop==lab.budget)lab.adaptiveTime=0;
         else if((lab.adaptiveTime+=dt)>=(drop?.6:cfg.n("recovery",3))){lab.budget=drop;lab.adaptiveTime=0;}
     }else lab.budget=false;
-    bool low=s.average<lab.opt(Adaptive).n("target",60)*.9;
+    bool low=s.average>0&&s.average<lab.opt(Adaptive).n("target",60)*.9;
     if(!lab.slow&&low)lab.fire("onFPSDrop");
     lab.slow=low;
     if(enabled(Memory)&&now-lab.lastSample>=1){lab.memory=processMemory();lab.peak=std::max(lab.peak,lab.memory);lab.lastSample=now;}

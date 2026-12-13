@@ -23,6 +23,14 @@ void chart(CCDrawNode* d,std::deque<double> const& samples,float x,float y,float
         prev=CCPoint(ax,ay);++i;
     }
 }
+char const* labelFont(hx::Bag const& style){
+    auto face=style.get("font");
+    if(face=="GD Big"||face=="GD"||face=="bigFont"||face=="bigFont.fnt")return "bigFont.fnt";
+    if(face=="GD Chat"||face=="chatFont"||face=="chatFont.fnt")return "chatFont.fnt";
+    if(face=="GD Gold"||face=="goldFont"||face=="goldFont.fnt")return "goldFont.fnt";
+    if(face=="Roboto Mono")return "studio-mono.fnt"_spr;
+    return face=="Inter Bold"||style.yes("b")?"hm-ui-bold.fnt"_spr:"hm-ui-regular.fnt"_spr;
+}
 void richText(CCNode* parent,hx::Rich const& rich,float w,float h,hx::Pose const& pose){
     if(!rich.error.empty()){text(parent,rich.error,3,h/2,7,{255,144,150},true,w-6);return;}
     auto body=CCNodeRGBA::create();body->setCascadeOpacityEnabled(true);parent->addChild(body,1);
@@ -46,7 +54,7 @@ void richText(CCNode* parent,hx::Rich const& rich,float w,float h,hx::Pose const
             auto end=content.find('\n',start);auto v=content.substr(start,end-start);
             if(!v.empty()){
                 int col=pose.tint>=0?pose.tint:a.color("color");
-                const char* face=a.get("font")=="Roboto Mono"?"studio-mono.fnt"_spr:a.yes("b")?"hm-ui-bold.fnt"_spr:"hm-ui-regular.fnt"_spr;
+                const char* face=labelFont(a);
                 bool ascii=std::all_of(v.begin(),v.end(),[](unsigned char c){return c>=32&&c<=126;});
                 float y=-dy-size*.56f;float lineW=0;
                 if(ascii){
@@ -91,8 +99,8 @@ void paintWidget(CCNode* root,hx::Item const& it,hx::Bag const& vars,hx::Pose co
     auto t=it.type();auto d=CCDrawNode::create();root->addChild(d,0);
     int c=pose.tint<0?it.color("color",t=="Text"?0xffffff:0xa855f7):pose.tint;
     float radius=float(it.n("radius",5,0,30));
-    auto bg=ink(it.color("background",0x0c0912),it.n("bgOpacity",t=="Text"?.63:.86,0,1));
-    if(t!="Image"&&t!="Icon"&&t!="Divider"&&t!="Spacer")rect(d,0,0,w,h,radius,bg);
+    auto bg=ink(it.color("background",0x0c0912),it.n("bgOpacity",it.defaultBackdrop(),0,1));
+    if(bg.a>0&&t!="Image"&&t!="Icon"&&t!="Divider"&&t!="Spacer")rect(d,0,0,w,h,radius,bg);
     if(t=="Text"||t=="Button"){
         auto copy=it;
         if(auto ref=lab.journal.project.find(it.link("label"));ref&&ref->kind==hx::Label)copy.put("text",ref->get("text"));
