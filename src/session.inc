@@ -12,7 +12,7 @@ unsigned touchRevision=1;
 struct Workspace {
     hx::Config cfg;
     hypermenu::AttemptSafety attempt;
-    bool attached=false;
+    bool attached=false,demonTrial=false;
     int secondMode=-1;
     hx::Bag menu,shortcuts;
     hx::FixedClock clock;
@@ -215,7 +215,7 @@ struct Workspace {
     }
     void forget(PlayLayer* l){
         if(owner!=l)return;
-        owner=nullptr;attached=false;speedHeld=false;budget=false;
+        owner=nullptr;attached=false;demonTrial=false;speedHeld=false;budget=false;
         shortcutAction=confirm=-1;attempt={};clicks={};clock={};
         stopping=restartFull=previewFinish=platformOverride=false;
         restartAt=-1;deadAt=-10;inputAt=-1;frameSteps=0;

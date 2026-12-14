@@ -39,14 +39,46 @@
         outlineDraft.drag(outlineSpoke,x,y);fieldDraft=outlineDraft.encode();drawOutline();
         return true;
     }
+    void simpleTouches(float x,float w){
+        fields=hx::simpleTouchFields;
+        float pw=w*.53f,rx=x+pw+7,rw=w-pw-7;
+        surface(x,21,pw,157);
+        glyph("hm-activity.png"_spr,x+14,164,12,purple);
+        heading("Live preview",x+25,164,9.5f,white,pw-32);
+        auto clip=RailViewport::create(CCRect(0,0,pw-6,112));
+        if(clip){
+            clip->setPosition({x+3,40});canvas->addChild(clip,6);
+            touchPreview=TouchCanvas::make(clip,{pw-6,112},true);
+        }
+        text(canvas,"Hold or drag here",x+pw/2,32,8.4f,muted,false,pw-12);
+        auto const& a=lab.opt(tool);
+        surface(rx,54,rw,124);
+        auto swatch=control(rx+6,137,rw-12,33,1200);
+        roundedAsset(swatch,buttonTexture(false),0,0,rw-12,33,6,white);
+        text(swatch,"Circle colour",12-rw/2,0,9.3f,white,true,rw-88,true);
+        asset(swatch,"hm-dot.png"_spr,rw/2-20,0,15,15,colour(a.color("color",0xba78ff)),255,3);
+        text(swatch,fields[0].read(a),rw/2-53,0,8.2f,muted,false,43);
+        for(int i=1;i<=2;++i){
+            auto& f=fields[i];
+            float y=154-35*i;
+            label(f.name,rx+12,y,9.3f,white,rw-60);
+            actions.push_back({CCRect(rx+4,y-15,rw-8,30),1200+i});
+            switcher(rx+rw-39,y-6,1200+i,a.yes(f.key));
+        }
+        separator(rx+10,102,rw-20);
+        text(canvas,"The ring fills in 3 seconds.",rx+rw/2,34,8.4f,purple,false,rw-5,true);
+    }
     void touchDeck(){
         const float x=22,w=width-34;
+        const bool advanced=lab.opt(tool).yes("advancedTouch");
         iconButton("hm-back.png"_spr,x,186,22,22,1100);
-        heading("Show Touches",x+29,201,11,white,w-128);
-        label("Press, hold or drag inside the preview.",x+29,189,7.2f,muted,w-130);
+        heading("Show Touches",x+29,201,11,white,w-190);
+        label(advanced?"Advanced style":"One circle per touch",x+29,189,7.8f,muted,w-190);
+        button(advanced?"Simple circle":"Advanced",x+w-155,186,78,22,3531);
         bool saved=flag(toolKey(tool)+"star");
         plainIcon(saved?"hm-star-fill.png"_spr:"hm-star.png"_spr,x+w-61,197,12,1101,21,saved?ccColor3B{255,208,74}:muted);
         switcher(x+w-32,191,2000+tool,lab.cfg.enabled[tool]);
+        if(!advanced){simpleTouches(x,w);return;}
         float nav=std::clamp(w*.215f,78.f,113.f);
         float px=x+nav+5,pw=std::min(220.f,w*.32f);
         float rx=px+pw+5,rw=x+w-rx;

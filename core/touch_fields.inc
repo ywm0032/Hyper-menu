@@ -40,8 +40,13 @@ inline const std::array<Fields,7> touchTabs={{
         flagField("state","Input state"),flagField("simultaneous","Active inputs")
     }
 }};
+// Both editors use the same colour, trail and timer keys. Switching views
+// does not overwrite the user's custom images, outlines or effects.
+inline const Fields simpleTouchFields={
+    tintField("color","Circle colour","#BA78FF"),flagField("trail","Show trail"),flagField("timer","Hold timer")
+};
 inline Fields allTouchFields(){
-    Fields out;
+    Fields out{flagField("advancedTouch","Advanced style")};
     for(auto const& tab:touchTabs)out.insert(out.end(),tab.begin(),tab.end());
     return out;
 }

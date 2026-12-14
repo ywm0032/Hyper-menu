@@ -182,7 +182,7 @@ inline const std::array<ToolSpec,Tools> specs=[]{
     a[HideScreen]={"Hide UI","Hide gameplay controls and the standard progress display.",{}};
     a[HidePauseScreen]={"Hide Pause Menu","Hide the pause controls. Keep H and use Back to resume.",{}};
     a[PauseScale]={"Zoom Pause Menu","Scale the pause controls around the screen centre.",{{"scale","Zoom",.9,.6,1.4,.05}}};
-    a[TouchDots]={"Show Touches","Visualise fingers, mouse clicks and keys. Press or drag in the preview.",allTouchFields()};
+    a[TouchDots]={"Show Touches","Show taps as circles. The outer ring fills in three seconds.",allTouchFields()};
     a[PaintInput]={"Paint","Draw fading strokes as you play.",{c("color","Colour","#A459FF"),{"size","Width",3,1,12},{"fade","Fade (s)",1,.2,5,.1}}};
     a[InputMarks]={"Input Markers","Mark jump presses and releases at the player's position.",{
         c("down","Press","#BC81FF"),c("up","Release","#66EAB7"),{"size","Dot radius",2.5,.5,7,.25},

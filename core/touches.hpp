@@ -17,13 +17,14 @@ inline std::string presetPrefix(std::string prefix,int bank){
 }
 constexpr int capacity=128;
 constexpr float pi=3.14159265f;
+inline constexpr double ringSeconds=3.;
 enum class Phase {Press,Hold,Release};
 enum class Effect {None,Ripple,Pulse,Expand,Shrink,Fade,Bounce};
 enum class Shape {Circle,Ring,Rounded,Square,Triangle,Diamond,Hexagon,Star,Crosshair,Image,Custom};
 struct Style {
     Shape shape=Shape::Circle;
     TouchOutline custom;
-    bool separate,shadow,stateColours,pointers,keys,timer,trail,taper,dots,rainbow,tint;
+    bool simple,separate,shadow,stateColours,pointers,keys,timer,trail,taper,dots,rainbow,tint;
     int fill,outline,pressed,holding,released,trailColour,timerColour,imageColour;
     int timerStyle,side;
     float size,alpha,stroke,glow,imageScale,imageAngle,fontSize,interval;
@@ -31,6 +32,21 @@ struct Style {
     Effect press,hold,release;
     unsigned info=0;
     explicit Style(Bag const& bag){
+        simple=!bag.yes("advancedTouch");
+        if(simple){
+            // Only the three simple controls affect this view. Leave even an
+            // imported image or a colourful advanced preset intact underneath.
+            fill=outline=pressed=holding=released=trailColour=imageColour=bag.color("color",0xba78ff);
+            timer=bag.yes("timer");trail=bag.yes("trail");
+            pointers=keys=taper=true;
+            separate=shadow=stateColours=dots=rainbow=tint=false;
+            press=hold=release=Effect::None;
+            size=8;alpha=.86f;stroke=glow=trailGlow=amount=imageAngle=0;
+            imageScale=rate=1;interval=float(ringSeconds);
+            timerColour=0xffffff;fontSize=10;timerStyle=1;side=0;
+            trailWidth=4;length=92;life=.38f;trailAlpha=.72f;smooth=.5f;fadeTime=.24f;
+            return;
+        }
         // Parse once per settings revision. The frame loop only reads numbers.
         Bag a;
         for(auto const& f:specs[TouchDots].fields)a.put(f.key,f.restored(f.read(bag)));
@@ -70,6 +86,9 @@ struct Track {
     std::array<Point,capacity> points{};
     int count=0,next=0;
     double duration(double now)const{return std::max(0.,(down?now:ended)-began);}
+    float ring(double now)const{
+        return down&&std::isfinite(now)?float(std::min(1.,duration(now)/ringSeconds)):0.f;
+    }
     int millis(double now)const{return int(std::min(2147483647.,duration(now)*1000+.5));}
     Point at(int i)const{return points[(next-1-i+capacity)%capacity];}
     void push(Point p){points[next]=p;next=(next+1)%capacity;count=std::min(capacity,count+1);}

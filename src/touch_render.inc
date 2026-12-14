@@ -160,7 +160,7 @@ class TouchCanvas final:public CCNodeRGBA {
         }
         revision=touchRevision;
         auto const& a=lab.opt(hx::TouchDots);
-        style=inputfx::Style(a);face=labelFont(a);
+        style=inputfx::Style(a);face=style.simple?"studio-mono.fnt"_spr:labelFont(a);
         reduced=quietMotion();
         auto const& paint=lab.opt(hx::PaintInput);
         paintFade=paint.n("fade",1,.2,5);paintWidth=float(paint.n("size",3));paintColour=paint.color("color");
@@ -183,6 +183,19 @@ class TouchCanvas final:public CCNodeRGBA {
     void annotate(View& v,inputfx::Track const& t,double now,inputfx::Pose pose,float radius){
         float x=t.head.x,y=t.head.y;
         int ms=t.millis(now);char buf[96];
+        if(style.simple){
+            if(!t.down)return;
+            // The ring always tracks elapsed wall time, independent of the
+            // optional clock, motion preferences and gameplay time scale.
+            touchart::arc(inkLayer,{x,y},radius+3.5f,1.65f,t.ring(now),ink(style.fill));
+            if(style.timer){
+                std::snprintf(buf,sizeof(buf),"%d.%02d s",ms/1000,(ms/10)%100);
+                float gap=radius+14;
+                float yy=y+gap+6<=bounds.height?y+gap:y-gap;
+                caption(v,0,buf,x,yy,style.fontSize,style.timerColour,1);
+            }
+            return;
+        }
         if(style.timer){
             auto size=style.fontSize;
             float gap=radius+size*.85f+3;
@@ -279,7 +292,7 @@ public:
         self->preview=preview;self->bounds=size;
         if(example){
             self->fixedStyle=true;self->style=inputfx::Style(*example);
-            self->face=labelFont(*example);self->reduced=quietMotion();
+            self->face=self->style.simple?"studio-mono.fnt"_spr:labelFont(*example);self->reduced=quietMotion();
         }
         self->canvas=CCDrawNode::create();self->inkLayer=CCDrawNode::create();
         if(!self->canvas||!self->inkLayer)return nullptr;

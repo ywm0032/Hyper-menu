@@ -33,11 +33,18 @@ Go to **Formatting → Labels → New label → Custom label**. Enter a name and
 
 Use **General → Event** on a label, HUD, image or component to create an event, select an existing one or edit the current link. Use **Back to item** to return. An event created this way stays available in Events.
 
+## Utilities and local unlocks
+
+Open **Cheats → Utilities**. **Unlock Demons** makes Clubstep, Theory of Everything 2 and Deadlocked playable from the main carousel. If you still need coins, the run stays local through retries and until you exit, even if the switch changes. The option leaves the coin balance alone.
+
+**Unlock All Icons** covers all nine forms. **More unlocks** adds individual switches for each form, ship fires, death effects, trails and colours. **All cosmetics** shares the garage settings with Cheats → Cosmetics. **Unlock all** also includes the main Demons. **Reset All** in this panel turns off both groups.
+
 ## Local previews
 
 - **Cheats → Cosmetics → Preview Studio** lets you choose a frame for each of nine forms, change the colours and preview trails and death effects.
 - **Cheats → Practice → Collision Sandbox** opens a menu-only lane. Play, pause, step, jump or drag the probe through the five obstacle types. The local counters show contacts and time spent clear.
-- Hold **Cheats → Universal → Show Touches** to customise input markers. In **Shapes & images → Draw shape**, drag the twelve handles and choose Apply. Each preset stores the outline, colours, timer, trail and any imported image.
+- Hold **Cheats → Universal → Show Touches** or tap its gear. Choose a circle colour, an optional trail and a hold timer. The ring fills clockwise over three seconds and stays full. The timer continues until release.
+- **Advanced** keeps your effects, shapes and four preset slots. In **Shapes & images → Draw shape**, drag the twelve handles and choose Apply. Each preset stores the outline, colours, timer, trail and any imported image.
 
 ## Hitboxes and practice tools
 

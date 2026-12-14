@@ -149,7 +149,7 @@ The editor preview uses the same aspect ratio as the running game. The nine anch
 - Gameplay still needs exact collision resizing, full portal-aware StartPos, automatic coin collection, one-attempt completion conversion and the pause icon kit. Force Platformer changes input and mode flags in practice. It cannot rebuild a level for a different game mode.
 - The custom ghost trail draws fading outlines. The ship and robot filters target particle emitters. Orb suppression covers activation circles. High-quality circle geometry, currency-layer hiding and independent per-effect coverage are incomplete.
 - The engine TPS override, click-between-frames integration, game-wide transition and list themes, automatic song downloads and chest changes remain open. The menu language choices translate common captions. Descriptions, messages, project content and parts of the inspector remain in their original language.
-- Editor zoom accepts a wider input range. Engine limits can still apply. The editor does not change upload verification, copying restrictions, original credits, ratings or legitimate completion data. Unlocks, account or reward changes, removing saved completions, global input filter changes and game limit bypasses are absent.
+- Editor zoom accepts a wider input range. Engine limits can still apply. The editor does not change upload verification, copying restrictions, original credits, ratings or legitimate completion data. Utilities can temporarily open the three coin-gated main Demons and garage cosmetics. These choices leave the account’s earned unlocks unchanged.
 - See the Studio and Formatting limits above. The community catalogue stays reserved for v1.50.
 
 ## Protection and testing status

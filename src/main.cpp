@@ -61,6 +61,8 @@
 #include <Geode/modify/GJGarageLayer.hpp>
 #include <Geode/modify/LevelListLayer.hpp>
 #include <Geode/modify/LevelSelectLayer.hpp>
+#include <Geode/modify/LevelPage.hpp>
+#include <Geode/binding/BoomScrollLayer.hpp>
 #include <Geode/modify/LevelInfoLayer.hpp>
 #include <Geode/modify/EditLevelLayer.hpp>
 #include <Geode/modify/LevelBrowserLayer.hpp>
@@ -314,12 +316,13 @@ bool markedAttempt(PlayLayer* layer);
 #include "notices.inc"
 #include "session.inc"
 #include "cosmetics.inc"
+#include "demons.inc"
 bool markedAttempt(PlayLayer* layer){
     return layer&&layer==lab.owner&&lab.attempt.local;
 }
 void updateProtection(PlayLayer* layer,bool restart=false,bool force=false){
     if(!layer||lab.owner!=layer)return;
-    lab.attempt.refresh(safetySettings(),lab.cfg.protect,force||lab.cfg.assisted,restart);
+    lab.attempt.refresh(safetySettings(),lab.cfg.protect,force||lab.cfg.assisted||lab.demonTrial,restart);
     auto marker=layer->getChildByID(SAFE_ID);
     bool safe=lab.attempt.safe;
     constexpr int badgeTag=0x48590000;
@@ -1081,7 +1084,7 @@ class HyperPanel final:public CCLayer {
             case 1:
                 if(group==11&&tool<0)previewStudio();
                 else if(group==12&&tool<0)sandboxPage();
-                else if(group==10&&tool<0&&!starsOnly&&!searching)cosmeticGrid();
+                else if((group==10||group==13)&&tool<0&&!starsOnly&&!searching)cosmeticGrid();
                 else if(group==9&&tool<0&&!starsOnly)shortcutsPage();
                 else if(group==7&&tool<0&&!starsOnly&&!searching){
                     tools(height-3);
@@ -1135,6 +1138,11 @@ class HyperPanel final:public CCLayer {
         if(id==191){close();return;}
         if(id==303)++touchRevision;
         if(page==1&&id>=3540&&id<=3555){previewAction(id);return;}
+        if(page==1&&tool==hx::TouchDots&&id==3531){
+            auto& a=lab.cfg.opt[tool];
+            a.set("advancedTouch",!a.yes("advancedTouch"));
+            touchTab=propertyPage=0;changed();revealPage=true;render();return;
+        }
         if(page==1&&tool==hx::TouchDots&&id==3530){
             mod()->setSavedValue("touch-bank",TouchStorage::selected()%inputfx::presetCount+1);
             render();return;
@@ -1145,13 +1153,8 @@ class HyperPanel final:public CCLayer {
             else{touchTab=id-3520;propertyPage=0;revealPage=true;}
             render();return;
         }
-        if(page==1&&id>=3500&&id<=3515){
-            if(id==3500){group=10;starsOnly=searching=false;toolPage=0;revealPage=true;}
-            else if(group==10){
-                changeCosmetics(id-3501);
-                if(id==3515)toast("Original cosmetics restored",Notice::Success);
-            }
-            render();return;
+        if(page==1&&((id>=3500&&id<=3501+Cosmetics::Count)||(id>=3560&&id<=3562))){
+            unlockAction(id);render();return;
         }
         if(id==712){findNext();return;}
         if(page==8&&((id>=3000&&id<3100)||(id>=1150&&id<1180))){editorAction(id);render();return;}
@@ -1373,7 +1376,9 @@ public:
             if(page==7){manualAction(dx<0?3202:3201);render();return;}
             if(page==8&&!layoutDraft.ready()){editSection((editorTab+(dx<0?1:7))%8);render();return;}
             if(page==6){settingsTab=(settingsTab+(dx<0?1:4))%5;revealPage=true;render();return;}
-            if(page==1&&tool==hx::TouchDots){touchTab=(touchTab+(dx<0?1:6))%7;propertyPage=0;revealPage=true;render();return;}
+            if(page==1&&tool==hx::TouchDots&&lab.opt(tool).yes("advancedTouch")){
+                touchTab=(touchTab+(dx<0?1:6))%7;propertyPage=0;revealPage=true;render();return;
+            }
             if(page==1&&tool==hx::Noclip){propertyPage=(propertyPage+(dx<0?1:2))%3;revealPage=true;render();return;}
         }
         if(longPress.lost||std::abs(dx)>12||std::abs(dy)>12)return;
@@ -1408,7 +1413,8 @@ public:
         if(page==1&&tool>=0){tool=-1;render();return;}
         if(page==1&&group==11){previewAction(3541);return;}
         if(page==1&&group==12){previewAction(3551);return;}
-        if(page==1&&(searching||group==9||group==10)){searching=false;group=0;render();return;}
+        if(page==1&&group==13){group=7;revealPage=true;render();return;}
+        if(page==1&&(searching||group==7||group==9||group==10)){searching=false;group=0;render();return;}
         if(page==3&&(sourceOpen||classic||librarian||templateChoice>=0||drawer||previewOnly)){
             sourceOpen=false;classic=false;librarian=false;templateChoice=-1;drawer=false;previewOnly=false;render();return;
         }
@@ -1602,6 +1608,28 @@ class $modify(HyperLevelInfoLayer,LevelInfoLayer){
 };
 class $modify(HyperLevelSelectLayer,LevelSelectLayer){
     bool init(int page){if(!LevelSelectLayer::init(page))return false;addOrb(this,"browse");return true;}
+};
+class $modify(HyperMainDemonPage,LevelPage){
+    bool init(GJGameLevel* level){
+        MainDemonScope scope(level);
+        return LevelPage::init(level);
+    }
+    void updateDynamicPage(GJGameLevel* level){
+        MainDemonScope scope(level);
+        LevelPage::updateDynamicPage(level);
+    }
+    void onPlay(CCObject* sender){
+        MainDemonScope scope(m_level);
+        LevelPage::onPlay(sender);
+    }
+    void playStep2(){
+        MainDemonScope scope(m_level);
+        LevelPage::playStep2();
+    }
+    void playStep3(){
+        MainDemonScope scope(m_level);
+        LevelPage::playStep3();
+    }
 };
 class $modify(HyperLevelListLayer,LevelListLayer){
     bool init(GJLevelList* list){if(!LevelListLayer::init(list))return false;addOrb(this,"browse");return true;}

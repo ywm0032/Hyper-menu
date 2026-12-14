@@ -2,6 +2,7 @@
 // the same scene must never add a second touch delegate or reset its attempt.
 void prepareSession(PlayLayer* game){
     if(!game||game==lab.owner||!game->m_player1)return;
+    lab.demonTrial=bindDemonTrial(game);
     lab.open(game);lab.restart(game);updateProtection(game,true);
 }
 void detachSession(PlayLayer* game){

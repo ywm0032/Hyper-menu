@@ -175,26 +175,60 @@
     void cosmeticGrid(){
         loadCosmetics();
         const float x=22,w=width-34;
-        iconButton("hm-back.png"_spr,x,186,22,22,1120);
-        heading("Cosmetics",x+29,200,11.5f);
-        label("Local garage choices",x+29,188,7,muted,w-216);
-        command("hm-eye.png"_spr,"Preview Studio",x+w-181,186,96,22,3540,true);
-        command("hm-reset.png"_spr,"Reset All",x+w-80,186,80,22,3515);
+        bool utilities=group==13;
+        iconButton("hm-back.png"_spr,x,186,22,22,utilities?1127:1120);
+        heading(utilities?"Unlocks":"Cosmetics",x+29,200,11.5f);
+        label(utilities?"Local to this device":"Local garage choices",x+29,188,7.4f,muted,w-216);
+        if(utilities)command("hm-check.png"_spr,"Unlock all",x+w-181,186,96,22,3562,true);
+        else command("hm-eye.png"_spr,"Preview Studio",x+w-181,186,96,22,3540,true);
+        command("hm-reset.png"_spr,"Reset All",x+w-80,186,80,22,3501+Cosmetics::Count);
         auto pick=[&](int i,float xx,float y,float size){
             bool direct=cosmetics.direct(i);
-            bool inherited=cosmetics.includes(i)&&!direct;
-            if(inherited){
+            auto title=utilities&&i==Cosmetics::Everything?"All cosmetics":Cosmetics::names[i];
+            if(cosmetics.includes(i)&&!direct){
                 roundedAsset(canvas,buttonTexture(false),xx+size/2,y+13,size,26,5,white);
-                text(canvas,Cosmetics::names[i],xx+size/2,y+13,7.6f,purple,false,size-10,true);
-            }else button(Cosmetics::names[i],xx,y,size,26,3501+i,direct);
+                text(canvas,title,xx+size/2,y+13,8.2f,purple,false,size-10,true);
+            }else button(title,xx,y,size,26,3501+i,direct);
         };
-        pick(Cosmetics::Everything,x,150,(w-5)/2);
-        pick(Cosmetics::Icons,x+(w+5)/2,150,(w-5)/2);
-        float col=(w-10)/3;
-        for(int i=0;i<12;++i)pick(i,x+i%3*(col+5),119-i/3*30,col);
-        label(cosmetics.bits&((1u<<Cosmetics::Icons)|(1u<<Cosmetics::Everything))?
+        const int columns=utilities?4:3;
+        const float col=(w-5*(columns-1))/columns;
+        if(utilities)button("Unlock Demons",x,150,col,26,3560,flag(DEMON_OPTION));
+        pick(Cosmetics::Everything,x+(columns-3)*(col+5),150,col);
+        pick(Cosmetics::Icons,x+(columns-2)*(col+5),150,col);
+        pick(Cosmetics::Fire,x+(columns-1)*(col+5),150,col);
+        for(int i=0;i<12;++i)pick(i,x+i%columns*(col+5),119-i/columns*30,col);
+        if(utilities){
+            glyph("hm-shield.png"_spr,x+7,43,11,purple);
+            label("Clubstep, Theory of Everything 2 and Deadlocked",x+17,43,8.4f,white,w-18);
+            label("Runs opened early stay local. Earned levels play normally.",x+17,30,7.7f,muted,w-18);
+        }
+        label(cosmetics.direct(Cosmetics::Icons)||cosmetics.direct(Cosmetics::Everything)?
             "Purple text follows a master switch. Turn it off to edit those choices.":
-            "Choose a style in the garage. Turning it off restores your earned selection.",x+2,18,7.3f,muted,w-4);
+            "Choose a style in the garage. Turning it off restores your earned selection.",x+2,utilities?16:18,7.3f,muted,w-4);
+    }
+    void unlockAction(int id){
+        loadCosmetics();
+        if(id==3500||id==3561){
+            group=id==3500?10:13;starsOnly=searching=false;toolPage=0;revealPage=true;
+        }else if(id==3560){
+            bool enable=!flag(DEMON_OPTION);
+            setDemonAccess(enable);
+            toast(enable?"Main Demons enabled for local play":"Main Demon access restored",Notice::Info);
+        }else if(id==3562&&group==13){
+            if(!cosmetics.direct(Cosmetics::Everything))changeCosmetics(Cosmetics::Everything);
+            setDemonAccess(true);
+            toast("All local unlocks enabled",Notice::Success);
+        }else if(id==3501+Cosmetics::Count){
+            changeCosmetics(Cosmetics::Count);
+            if(group==13)setDemonAccess(false);
+            toast(group==13?"Local unlocks reset":"Original cosmetics restored",Notice::Success);
+        }else if(id>=3501&&id<3501+Cosmetics::Count){
+            int item=id-3501;
+            if(group==7&&cosmetics.direct(Cosmetics::Everything)){
+                group=13;revealPage=true;
+                toast("Turn off All cosmetics to adjust individual icons",Notice::Info);
+            }else changeCosmetics(item);
+        }
     }
     void toolGrid(){
         if(tool==hx::Speed){speedDeck();return;}
@@ -295,7 +329,7 @@
         else if(id>=2000&&id<2000+hx::Tools&&(!held||tool>=0))toggleTool(id-2000);
         else if(id>=2000&&id<2400){tool=(id-2000)%200;if(tool>=hx::Tools){tool=-1;return false;}speedTab=0;propertyPage=0;showReport=tool>=hx::Collision&&tool<hx::Challenge;loadBookmark();revealPage=true;}
         else if(id==1125){page=8;tool=-1;group=0;searching=starsOnly=false;editorChanged();revealPage=true;}
-        else if(id>=1120&&id<1130){group=id-1120;gadgetPage=0;searching=false;starsOnly=false;toolPage=0;tool=-1;}
+        else if(id>=1120&&id<1130){group=id-1120;gadgetPage=0;searching=false;starsOnly=false;toolPage=0;tool=-1;if(group==7)favourites=false;}
         else if(id==1100){tool=-1;propertyPage=0;revealPage=true;}
         else if(id>=1140&&id<=1142){safetyTab=id-1140;toolPage=0;}
         else if(id==1146&&tool==hx::Fps)applyFeature(2);
@@ -326,7 +360,11 @@
                 }
                 for(auto const& f:hx::options(tool)){
                     if(id==1105)mod()->setSavedValue(prefix+"preset-"+f.key,f.read(a));
-                    else a.put(f.key,id==1104?f.initial:f.restored(mod()->getSavedValue<std::string>(prefix+"preset-"+f.key,f.initial)));
+                    else{
+                        // Presets from before the simple circle used the full editor.
+                        auto fallback=tool==hx::TouchDots&&f.key=="advancedTouch"?std::string("1"):f.initial;
+                        a.put(f.key,id==1104?f.initial:f.restored(mod()->getSavedValue<std::string>(prefix+"preset-"+f.key,fallback)));
+                    }
                 }
                 if(id==1105)mod()->setSavedValue(prefix+"preset",true);else changed();
                 toast(id==1104?"Defaults restored":id==1105?"Preset saved":"Preset loaded");

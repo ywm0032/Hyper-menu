@@ -35,35 +35,40 @@
         const auto state=safetySettings();
         const bool latched=markedAttempt(PlayLayer::get());
         const auto protectedNow=state.requested()||lab.cfg.protect||latched;
-        pageHeading("hm-bolt.png"_spr,"Cheats","Tap a utility for details or use its switch.");
+        pageHeading("hm-bolt.png"_spr,"Utilities","Unlocks apply locally on this device.");
         command("hm-star.png"_spr,favourites?"Show all":"Favourites",left+w-77,188,77,18,180,favourites);
+        loadCosmetics();
+        float third=(w-10)/3;
+        button("Unlock Demons",left,157,third,22,3560,flag(DEMON_OPTION));
+        button("Unlock All Icons",left+third+5,157,third,22,3501+Cosmetics::Icons,cosmetics.includes(Cosmetics::Icons));
+        command("hm-layers.png"_spr,"More unlocks",left+2*(third+5),157,third,22,3561,false,9.4f);
         static const std::array<char const*,4> icons={"hm-type.png"_spr,"hm-layers.png"_spr,"hm-gauge.png"_spr,"hm-settings.png"_spr};
         static constexpr std::array<char const*,4> desc={"Show local retries","Use smaller HUD labels","Show frame statistics","Skip menu animations"};
         int shown=0;
         for(int i=0;i<4;++i){
             if(favourites&&!favourite(i))continue;
-            const float x=left+(shown%2)*(card+6),y=133.f-(shown/2)*50.f;
+            const float x=left+(shown%2)*(card+6),y=118.f-(shown/2)*38.f;
             ++shown;
             const bool enabled=flag(featureKey(i)),linked=(state.triggers&(1u<<i))!=0;
-            surface(x,y,card,44);
-            actions.push_back({CCRect(x,y,card,44),200+i});
-            roundedAsset(canvas,"hm-accent.png"_spr,x+17,y+29,19,19,6,tint(accent()));
-            glyph(icons[i],x+17,y+29,12);
-            heading(std::string(hypermenu::nativeFeatures[i].name),x+32,y+33,9.4f,white,card-60);
-            label(desc[i],x+32,y+22,6.9f,muted,card-60);
-            star(canvas,x+card-12,y+32,4.3f,favourite(i));
-            actions.push_back({CCRect(x+card-23,y+21,22,22),400+i});
+            surface(x,y,card,34);
+            actions.push_back({CCRect(x,y,card,34),200+i});
+            roundedAsset(canvas,"hm-accent.png"_spr,x+16,y+23,16,16,5,tint(accent()));
+            glyph(icons[i],x+16,y+23,11);
+            heading(std::string(hypermenu::nativeFeatures[i].name),x+30,y+27,9.1f,white,card-60);
+            label(desc[i],x+30,y+17.5f,6.9f,muted,card-68);
+            star(canvas,x+card-12,y+25,4.3f,favourite(i));
+            actions.push_back({CCRect(x+card-23,y+18,22,16),400+i});
             const ccColor3B col=linked?purple:muted;
-            glyph("hm-shield.png"_spr,x+12,y+9,9,col);
-            label(linked?"Auto trigger on":"Auto trigger off",x+20,y+9,6.5f,col,card-64);
-            actions.push_back({CCRect(x+3,y+1,card-44,16),640+i});
-            switcher(x+card-32,y+4,300+i,enabled);
+            glyph("hm-shield.png"_spr,x+12,y+7,8,col);
+            label(linked?"Auto trigger on":"Auto trigger off",x+20,y+7,6.5f,col,card-64);
+            actions.push_back({CCRect(x+3,y,card-44,13),640+i});
+            switcher(x+card-32,y+1.5f,300+i,enabled);
         }
         if(!shown){
-            surface(left,83,w,94);
-            glyph("hm-star.png"_spr,left+w/2,145,16,purple);
-            text(canvas,"Star a utility to keep it here",left+w/2,122,10,white,false,w-26,true);
-            text(canvas,"Choose Show all to return to the full list.",left+w/2,108,7.5f,muted,false,w-26);
+            surface(left,80,w,72);
+            glyph("hm-star.png"_spr,left+w/2,137,14,purple);
+            text(canvas,"Star a utility to keep it here",left+w/2,116,10,white,false,w-26,true);
+            text(canvas,"Choose Show all to return to the full list.",left+w/2,100,7.5f,muted,false,w-26);
         }
         surface(left,19,w,57);
         const float half=w/2;
@@ -78,13 +83,14 @@
         separator(left+9,39,w-18);
         dot(left+12,29,3.5f,protectedNow?ccColor3B{105,227,153}:muted);
         std::string status="Normal progress";
-        if(state.manual)status="Manual protection on";
+        if(lab.demonTrial)status="Local Demon run";
+        else if(state.manual)status="Manual protection on";
         else if(state.requested()||(state.automatic&&lab.cfg.protect))status="Auto protection on";
         else if(lab.cfg.assisted)status="Local only";
         else if(latched)status="Protected until restart";
         else if(state.automatic)status=state.triggers?"Auto ready":"Choose a trigger";
         label(status,left+19,29,7.1f,protectedNow?ccColor3B{155,239,190}:white,half-20);
-        label("Protection lasts until the next attempt.",left+half+6,29,6.7f,muted,half-15);
+        label(lab.demonTrial?"Local until you leave the level.":"Protection lasts until the next attempt.",left+half+6,29,6.7f,muted,half-15);
     }
     void catalogue(float){
         const float x=22.5f,w=width-x-12,c=x+w/2;

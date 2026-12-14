@@ -26,7 +26,23 @@
             CHECK(cosmetic.includes(j)==(i==j||i==C::Everything||(i==C::Icons&&j<C::Colours)));
         cosmetic.toggle(i);CHECK(!cosmetic.bits);
     }
-    CHECK(C::icon(100)==-1&&C::icon(99)==C::Trails&&C::icon(98)==C::Death);
+    CHECK(C::icon(100)==-1&&C::icon(99)==C::Trails&&C::icon(98)==C::Death&&C::icon(101)==C::Fire);
+    // Existing saves use 12 and 13 for the two master switches.
+    CHECK(C::Icons==12&&C::Everything==13&&C::Fire==14);
+    cosmetic.toggle(C::Ship);cosmetic.toggle(C::Icons);cosmetic.toggle(C::Everything);
+    CHECK(cosmetic.includes(C::Fire)&&cosmetic.includes(C::Colours));
+    cosmetic.toggle(C::Everything);CHECK(!cosmetic.includes(C::Fire)&&cosmetic.includes(C::Cube));
+    cosmetic.toggle(C::Icons);CHECK(!cosmetic.includes(C::Cube)&&cosmetic.includes(C::Ship));
+    for(int id=0;id<=26;++id){
+        int cost=id==14?10:id==18?20:id==20?30:0;
+        CHECK(hx::DemonAccess::cost(id)==cost);
+        for(bool main:{true,false})for(bool enabled:{true,false})for(bool owned:{true,false})
+            for(int n=-1;n<=32;++n){
+                auto expected=main&&enabled&&!owned&&n>=0&&n<cost;
+                CHECK(hx::DemonAccess::needsPreview(id,main,enabled,n,cost,owned)==expected);
+                CHECK(hx::DemonAccess::needsPreview(id,main,enabled,n,0,owned)==expected);
+            }
+    }
     hx::LocalSelection selection;
     selection.change(5,42,true);selection.change(42,57,true);
     CHECK(selection.normal(57,false)==5&&selection.normal(57,true)==57);
@@ -51,7 +67,36 @@
     for(auto const& group:hx::touchTabs)for(auto const& f:group){
         CHECK(keys.insert(f.key).second&&f.restored(f.initial)==f.initial);
     }
-    CHECK(keys.size()+1==hx::options(hx::TouchDots).size());
+    CHECK(keys.size()+2==hx::options(hx::TouchDots).size());
+    CHECK(hx::simpleTouchFields.size()==3);
+    for(auto& f:hx::simpleTouchFields)CHECK(keys.contains(f.key));
+    hx::Bag quick;
+    quick.put("color","#12AB56");quick.put("shape","Custom image");quick.set("separate",1);
+    quick.put("holdFx","Pulse");quick.set("interval",.25);quick.set("stateColours",1);
+    for(int timer:{0,1})for(int trail:{0,1}){
+        quick.set("timer",timer);quick.set("trail",trail);
+        input::Style s(quick);
+        CHECK(s.simple&&s.timer==timer&&s.trail==trail&&s.shape==input::Shape::Circle);
+        CHECK(!s.separate&&!s.stateColours&&!s.shadow&&!s.glow&&!s.stroke&&!s.info&&s.trailColour==0x12ab56);
+        input::Tracks taps;
+        auto one=taps.begin(1,false,{15,23,100.}),two=taps.begin(2,false,{20,12,101.5});
+        CHECK(one&&two&&one->ring(100)==0&&one->ring(101.5)==.5f&&two->ring(101.5)==0);
+        CHECK(one->ring(103)==1&&two->ring(103)==.5f&&one->ring(180)==1&&one->millis(180)==80000);
+        for(bool reduced:{false,true})for(int hz:{30,60,90,120,240}){
+            for(int i=0;i<=4*hz;++i){
+                double now=100.+double(i)/hz;
+                auto p=input::pose(*one,s,now,reduced);
+                CHECK(p.colour==0x12ab56&&p.scale==1&&p.wave==0&&p.alpha==1);
+                CHECK(std::abs(one->ring(now)-std::min(1.,double(i)/(hz*3)))<1e-6);
+            }
+        }
+        taps.move(1,false,{22,18,104.});
+        CHECK(taps.release(1,false,104.)&&one->ring(104.)==0&&two->ring(104.)>0);
+        CHECK(input::pose(*one,s,104.,false).alpha==0);
+        CHECK(taps.release(2,false,104.,true)&&!taps.prune(105.,s,false));
+        CHECK(taps.begin(1,false,{23,25,106.})->ring(106.)==0);
+    }
+    quick.set("advancedTouch",1);CHECK(input::Style(quick).shape==input::Shape::Image);
     input::TouchOutline outline;
     for(int i=0;i<outline.count;++i){
         auto p=outline.point(i);CHECK(outline.nearest(p.x,p.y)==i);
@@ -63,12 +108,12 @@
     auto shapeField=hx::touchTabs[2].back();
     CHECK(shapeField.restored("0bad")==input::TouchOutline::initial);
     CHECK(input::TouchOutline("000000000000").encode()==input::TouchOutline::initial);
-    hx::Bag shapeBag;shapeBag.put("shape","Custom shape");
+    hx::Bag shapeBag;shapeBag.set("advancedTouch",1);shapeBag.put("shape","Custom shape");
     shapeBag.put(shapeField.key,shapeField.restored(outline.encode()));
     input::Style shaped(shapeBag);
     CHECK(shaped.shape==input::Shape::Custom&&shaped.custom.encode()=="999999999999");
     shapeBag.put("shape","Custom image");CHECK(input::Style(shapeBag).shape==input::Shape::Image);
-    hx::Bag bag;bag.set("trail",1);bag.set("length",55);
+    hx::Bag bag;bag.set("advancedTouch",1);bag.set("trail",1);bag.set("length",55);
     input::Style style(bag);
     CHECK(style.shape==input::Shape::Circle&&style.trail);
     input::Tracks events;

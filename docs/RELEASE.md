@@ -89,6 +89,12 @@ Use a disposable local profile and test Android64 and Windows.
 5. Test each shape, each timer, press/hold/release effects, Paint and all four touch presets. Save a different image in each slot, then apply Defaults, relaunch and reload each slot. Try a transparent PNG, a JPEG, static WebP, a truncated image and one wider than 1024 pixels. Monitor memory during repeated imports and long drags.
 6. On local test levels cover cube, ship, ball, UFO, wave, robot, spider and swing in normal, practice, platformer and dual. Compare saws, floor and ceiling spikes, moving and rotating objects, invisible hazards, custom hazards, lethal slopes and the level bounds. Test orbs, pads, portals, ordinary landings and triggers. Check single-player filters, dual counters, flash and sound. Check that assisted runs grant no records or rewards even after turning the switch off.
 
+### Utilities and simple touch controls
+
+- Enable Unlock Demons while viewing each locked main Demon. Test after swiping and after reopening the carousel. Check below and at the 10, 20 and 30 coin thresholds. Verify local runs stay protected through pause, a toggle change and retries. Confirm an earned Demon and an unrelated level have normal progress.
+- Compare the Utilities and Cosmetics switches. Try Ship Fire, both master switches, saving with a temporary item and Reset All. Check the garage, score submissions and the saved outfit.
+- Test all four combinations of trail and timer. Check that a single tap draws one disk, with a half ring at 1.5 seconds and a full ring after 3 seconds. At 5 seconds the timer should still advance. Check two fingers, a drag, cancellation and a new tap. Return to Advanced and check old presets.
+
 ### Local playgrounds and HyperFormat
 
 - Inside Cosmetics open Preview Studio. Cycle all nine player forms and the first and last frames. Test colour, scale, trails, bursts and Reduced Motion. Confirm nothing changes in the real garage. Reopen the preview to verify its saved choices.

@@ -13,17 +13,17 @@ struct GarageScope {
     GarageScope(){loadCosmetics();++garageDepth;}
     ~GarageScope(){--garageDepth;}
 };
-using Outfit=std::array<int,14>;
-std::array<hx::LocalSelection,14> fitted;
-constexpr std::array<IconType,11> outfitTypes={IconType::Cube,IconType::Ship,IconType::Ball,IconType::Ufo,IconType::Wave,
-    IconType::Robot,IconType::Spider,IconType::Swing,IconType::Jetpack,IconType::Special,IconType::DeathEffect};
+using Outfit=std::array<int,15>;
+std::array<hx::LocalSelection,15> fitted;
+constexpr std::array<IconType,12> outfitTypes={IconType::Cube,IconType::Ship,IconType::Ball,IconType::Ufo,IconType::Wave,
+    IconType::Robot,IconType::Spider,IconType::Swing,IconType::Jetpack,IconType::Special,IconType::DeathEffect,IconType::ShipFire};
 int cosmeticSlot(size_t i){
     return i<outfitTypes.size()?Cosmetics::icon(int(outfitTypes[i])):Cosmetics::Colours;
 }
 auto outfitFields(GameManager* gm){
-    return std::array<geode::SeedValueRSV*,14>{&gm->m_playerFrame,&gm->m_playerShip,&gm->m_playerBall,&gm->m_playerBird,
+    return std::array<geode::SeedValueRSV*,15>{&gm->m_playerFrame,&gm->m_playerShip,&gm->m_playerBall,&gm->m_playerBird,
         &gm->m_playerDart,&gm->m_playerRobot,&gm->m_playerSpider,&gm->m_playerSwing,&gm->m_playerJetpack,&gm->m_playerStreak,
-        &gm->m_playerDeathEffect,&gm->m_playerColor,&gm->m_playerColor2,&gm->m_playerGlowColor};
+        &gm->m_playerDeathEffect,&gm->m_playerShipFire,&gm->m_playerColor,&gm->m_playerColor2,&gm->m_playerGlowColor};
 }
 Outfit outfit(GameManager* gm){
     Outfit current{};
@@ -32,7 +32,7 @@ Outfit outfit(GameManager* gm){
 }
 bool ownsCosmetic(GameManager* gm,size_t i,int id){
     if(i<outfitTypes.size())return id<=0||gm->isIconUnlocked(id,outfitTypes[i]);
-    return id<0||gm->isColorUnlocked(id,i==12?UnlockType::Col2:UnlockType::Col1);
+    return id<0||gm->isColorUnlocked(id,i==outfitTypes.size()+1?UnlockType::Col2:UnlockType::Col1);
 }
 struct FitSelection {
     GameManager* gm=GameManager::sharedState();

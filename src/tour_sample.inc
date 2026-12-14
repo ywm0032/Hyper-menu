@@ -139,8 +139,7 @@ public:
                     // Keep the clip with the card. Its renderer is discarded
                     // when the card leaves the screen.
                     addChild(clip,5);
-                    hx::Bag options;options.put("shape","Ring");options.put("font","Roboto Mono");
-                    options.set("trail",1);options.set("timer",1);options.put("side","Above");
+                    hx::Bag options;options.set("trail",1);options.set("timer",1);
                     pad=TouchCanvas::make(clip,{w,h},true,&options);
                     if(!pad)clip->removeFromParent();
                 }

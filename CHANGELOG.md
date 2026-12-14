@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.00 — Utilities and touch controls
+
+- Added local access to the three main Demons and shared garage controls in Utilities. Added ship fires to cosmetic choices.
+- Made Show Touches start with one circle per finger. Added an independent three-second hold ring, an optional trail and a timer. Advanced retains the previous editor and presets.
+
 ## v1.00 — Interactive welcome tour
 
 - Added a split-logo entrance, a progress bar and eight hands-on cards after the AI disclosure. An interrupted first tour remembers its place.
