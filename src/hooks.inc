@@ -500,7 +500,7 @@ void measuredFpsLabel(CCScene* scene){
     auto value=hx::decimal(lab.frames.rate,1)+" FPS";
     auto label=static_cast<CCLabelBMFont*>(old);
     if(!label){
-        label=CCLabelBMFont::create(value.c_str(),"hm-ui-bold.fnt"_spr);
+        label=menuFont(value.c_str(),"hm-ui-bold.fnt"_spr);
         if(!label)return;
         label->setID(id);label->setAnchorPoint({0,0});label->setPosition({6,5});
         label->setScale(hypermenu::fontScale(9,label->getContentSize().height));

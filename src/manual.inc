@@ -121,7 +121,7 @@
             rect(draw,tx-2,46,tw+4,h,5,rgba(.05f,.032f,.081f,.96f));
             label(a->destination(),tx+4,46+h-7,7.2f,purple,tw-8);
             for(int i=0;i<int(code.size());++i){
-                auto bm=CCLabelBMFont::create(code[i].c_str(),"studio-mono.fnt"_spr);
+                auto bm=menuFont(code[i].c_str(),"studio-mono.fnt"_spr);
                 if(!bm)continue;
                 auto size=bm->getContentSize();
                 bm->setScale(std::min(hypermenu::fontScale(8.4f,size.height),(tw-9)/std::max(1.f,size.width)));

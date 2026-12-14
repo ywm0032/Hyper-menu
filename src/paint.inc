@@ -79,8 +79,8 @@ void richText(CCNode* parent,hx::Rich const& rich,float w,float h,hx::Pose const
                 float y=-dy-size*.56f;float lineW=0;
                 if(ascii){
                     auto glyphs=[&](float x,float yy,int c,int z,int alpha){
-                        auto bm=CCLabelBMFont::create(v.c_str(),face);
-                        if(!bm)bm=CCLabelBMFont::create(v.c_str(),"hm-ui-regular.fnt"_spr);
+                        auto bm=menuFont(v.c_str(),face);
+                        if(!bm)bm=menuFont(v.c_str(),"hm-ui-regular.fnt"_spr);
                         if(!bm)return;
                         bm->setAnchorPoint({0,.5f});bm->setScale(hypermenu::fontScale(size,bm->getContentSize().height));
                         bm->setPosition({dx+x,y+yy});bm->setColor(colour(c));bm->setOpacity(GLubyte(a.n("opacity",1,0,1)*alpha));

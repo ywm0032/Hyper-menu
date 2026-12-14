@@ -22,7 +22,7 @@
         heading("Draw a touch shape",x+8,198,13,white,w-16);
         label("Drag the dots to reshape the outline. Apply uses this shape for Show Touches.",x+8,181,8,muted,w-16);
         surface(x+4,48,w-8,122);
-        outlineCentre={x+w/2,109};
+        outlineCentre=CCPoint(x+w/2,109);
         outlineInk=CCDrawNode::create();
         if(outlineInk){outlineInk->setPosition(outlineCentre);canvas->addChild(outlineInk,4);drawOutline();}
         command("hm-check.png"_spr,"Apply",x+4,20,80,22,1180,true);

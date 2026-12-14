@@ -8,7 +8,8 @@ out = root / "resources"
 out.mkdir(exist_ok=True)
 
 
-def bake(name, family, source, pixels, weight, columns):
+def bake(name, family, source, pixels, weight, density=1):
+    pixels *= density
     font = ImageFont.truetype(str(root / "tools" / "assets" / source), pixels)
     if source in ("Inter.ttf", "RobotoMono.ttf"):
         axes = font.get_variation_axes()
@@ -16,14 +17,14 @@ def bake(name, family, source, pixels, weight, columns):
             weight if "Weight" in str(axis["name"]) else axis["default"] for axis in axes
         ])
     ascent, descent = font.getmetrics()
-    # Keep a transparent margin on every glyph to prevent linear filtering
-    # from sampling adjacent letters at non-integer viewport scales.
-    cell_w, cell_h, margin = 1024 // columns, 512 // 6, 3
-    atlas = Image.new("RGBA", (1024, 512))
+    # Leave a full gutter on every side, including at the smaller mip levels.
+    columns = 14
+    atlas = Image.new("RGBA", (1024 * density, 512 * density))
+    cell_w, cell_h, margin = atlas.width // columns, atlas.height // 7, 7 * density
     draw = ImageDraw.Draw(atlas)
     rows = [
         f'info face="{family}" size={pixels} bold={int(weight >= 600)} italic=0 charset="" unicode=1 stretchH=100 smooth=1 aa=1 padding=0,0,0,0 spacing=0,0',
-        f'common lineHeight={ascent + descent} base={ascent} scaleW=1024 scaleH=512 pages=1 packed=0',
+        f'common lineHeight={ascent + descent} base={ascent} scaleW={atlas.width} scaleH={atlas.height} pages=1 packed=0',
         f'page id=0 file="{name}.png"', 'chars count=95'
     ]
     for i, code in enumerate(range(32, 127)):
@@ -31,7 +32,7 @@ def bake(name, family, source, pixels, weight, columns):
         l, t, r, b = font.getbbox(c, anchor="ls")
         w, h = r - l, b - t
         x, y = i % columns * cell_w + margin, i // columns * cell_h + margin
-        assert w + 2 * margin <= cell_w and h + 2 * margin <= cell_h and y + h < 512
+        assert w + 2 * margin <= cell_w and h + 2 * margin <= cell_h and y + h < atlas.height
         if w and h:
             draw.text((x-l, y-t), c, font=font, anchor="ls", fill="white")
             # Preserve advances and baselines. Cocos uses each glyph's rectangle
@@ -45,9 +46,10 @@ def bake(name, family, source, pixels, weight, columns):
     (out / f"{name}.fnt").write_text("\n".join(rows)+"\n", encoding="utf-8")
 
 
-bake("studio-mono", "Hyper Studio Mono", "RobotoMono.ttf", 42, 400, 16)
-bake("hm-ui-regular", "Inter", "Inter.ttf", 48, 400, 16)
-bake("hm-ui-bold", "Inter", "Inter.ttf", 48, 700, 16)
-bake("hm-light", "Inter Light", "Inter.ttf", 48, 300, 16)
-bake("hm-black", "Inter Black", "Inter.ttf", 48, 900, 16)
-bake("hm-mono-bold", "Roboto Mono Bold", "RobotoMono.ttf", 42, 700, 16)
+bake("studio-mono", "Hyper Studio Mono", "RobotoMono.ttf", 42, 400)
+bake("hm-ui-regular", "Inter", "Inter.ttf", 48, 400)
+bake("hm-ui-bold", "Inter", "Inter.ttf", 48, 700)
+bake("hm-ui-display", "Inter Display", "Inter.ttf", 48, 700, density=2)
+bake("hm-light", "Inter Light", "Inter.ttf", 48, 300)
+bake("hm-black", "Inter Black", "Inter.ttf", 48, 900)
+bake("hm-mono-bold", "Roboto Mono Bold", "RobotoMono.ttf", 42, 700)

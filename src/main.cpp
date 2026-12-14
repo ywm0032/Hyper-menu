@@ -227,10 +227,25 @@ CCPoint glyphCentre(CCLabelBMFont* label,float* visibleWidth){
     if(visibleWidth)*visibleWidth=(right-left)*label->getScaleX();
     return {(left+right)*.5f/size.width,(bottom+top)*.5f/size.height};
 }
+CCLabelBMFont* menuFont(char const* value,char const* face){
+    auto label=CCLabelBMFont::create(value,face);
+    // Only our own power-of-two atlases have the gutters for downsampling.
+    // Texture cache ownership also handles scene changes and context reloads.
+    std::string_view path(face);
+    if(label&&(path.find("hm-")!=path.npos||path.ends_with("studio-mono.fnt"))){
+        if(auto texture=label->getTexture();texture&&!texture->hasMipmaps()){
+            texture->generateMipmap();
+            ccTexParams filter{GL_LINEAR_MIPMAP_LINEAR,GL_LINEAR,GL_CLAMP_TO_EDGE,GL_CLAMP_TO_EDGE};
+            texture->setTexParameters(&filter);
+        }
+    }
+    return label;
+}
 CCNode* text(CCNode* parent,std::string const& value,float x,float y,float size,ccColor3B color=white,bool left=true,float maxWidth=0,bool strong=false,float* visibleWidth=nullptr){
     const bool ascii=std::all_of(value.begin(),value.end(),[](unsigned char c){return c>=32&&c<=126;});
     if(ascii){
-        auto label=CCLabelBMFont::create(value.c_str(),strong?"hm-ui-bold.fnt"_spr:"hm-ui-regular.fnt"_spr);
+        auto face=strong?(size>=12?"hm-ui-display.fnt"_spr:"hm-ui-bold.fnt"_spr):"hm-ui-regular.fnt"_spr;
+        auto label=menuFont(value.c_str(),face);
         if(label){
             // BMFont metrics are expressed in device-dependent Cocos points.
             // Normalize against the actual line height rather than atlas pixels.
@@ -240,12 +255,21 @@ CCNode* text(CCNode* parent,std::string const& value,float x,float y,float size,
             label->setPosition({x,y});label->setColor(color);parent->addChild(label,2);return label;
         }
     }
-    // Keep international account names readable via the system font.
+    // Give the system font enough pixels for international names even on a
+    // low content-scale setting. Limit extra resolution for long strings.
     if(!hypermenu::hx::validText(value))return nullptr;
-    auto label=CCLabelTTF::create(value.c_str(),FONT,size);
+    const float density=std::max(1.f,CCDirector::sharedDirector()->getContentScaleFactor());
+    const float estimate=size*float(hypermenu::studio::codepoints(value));
+    const float raster=std::clamp(std::min(4.f,1900.f/std::max(1.f,estimate))/density,1.f,4.f);
+    auto label=CCLabelTTF::create(value.c_str(),FONT,size*raster);
     if(!label)return nullptr;
+    if(auto texture=label->getTexture())texture->setAntiAliasTexParameters();
     label->setAnchorPoint({left?0.f:.5f,.5f});label->setPosition({x,y});label->setColor(color);
-    if(maxWidth>0&&label->getContentSize().width>maxWidth)label->setScale(maxWidth/label->getContentSize().width);
+    const float width=label->getContentSize().width;
+    float scale=1.f/raster;
+    if(maxWidth>0&&width*scale>maxWidth)scale=maxWidth/width;
+    label->setScale(scale);
+    if(visibleWidth)*visibleWidth=width*scale;
     parent->addChild(label,2);return label;
 }
 hypermenu::LabelValues liveValues(){return {static_cast<std::uint64_t>(totalAttempts()),static_cast<std::uint64_t>(retries()),static_cast<std::uint64_t>(std::max(0,GameStatsManager::sharedState()?GameStatsManager::sharedState()->getStat("4"):0))};}
@@ -488,9 +512,9 @@ class HyperPanel final:public CCLayer {
     }
     void welcomeName(std::string const& name,float x,float y,float maxWidth){
         const std::string prefix="Welcome back,";
-        auto first=CCLabelBMFont::create(prefix.c_str(),"hm-ui-bold.fnt"_spr);
+        auto first=menuFont(prefix.c_str(),"hm-ui-display.fnt"_spr);
         const bool ascii=std::all_of(name.begin(),name.end(),[](unsigned char c){return c>=32&&c<=126;});
-        auto user=ascii?CCLabelBMFont::create(name.c_str(),"hm-ui-bold.fnt"_spr):nullptr;
+        auto user=ascii?menuFont(name.c_str(),"hm-ui-display.fnt"_spr):nullptr;
         if(!first||!user){
             auto lead=text(canvas,prefix,x,y,12.f,white,true,maxWidth*.49f,true);
             const float advance=lead?lead->getContentSize().width*lead->getScale()+3.f:0.f;

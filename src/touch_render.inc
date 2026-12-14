@@ -65,7 +65,8 @@ inline void shape(CCDrawNode* d,inputfx::Shape form,CCPoint p,float r,float w,cc
     if(form==Shape::Custom&&custom){
         std::array<CCPoint,inputfx::TouchOutline::count> points;
         for(size_t i=0;i<points.size();++i){
-            auto v=custom->point(int(i));points[i]={p.x+r*v.x,p.y+r*v.y};
+            auto v=custom->point(int(i));
+            points[i]=CCPoint(p.x+r*v.x,p.y+r*v.y);
         }
         // Each ray has one positive radius, so the centre belongs to every fan.
         for(size_t i=0;i<points.size();++i){
@@ -168,7 +169,7 @@ class TouchCanvas final:public CCNodeRGBA {
     void caption(View& v,int row,char const* value,float x,float y,float size,int color,float alpha){
         auto& label=v.labels[row];
         if(!label){
-            label=CCLabelBMFont::create(value,row==0?face:"hm-ui-bold.fnt"_spr);
+            label=menuFont(value,row==0?face:"hm-ui-bold.fnt"_spr);
             if(!label)return;
             addChild(label,4);label->setAnchorPoint({.5f,.5f});
         }else if(std::strcmp(label->getString(),value))label->setString(value);

@@ -3,12 +3,12 @@ constexpr char GUIDE_ID[]="ywm0032.hyper-menu/welcome";
 class WelcomeGuide final:public CCLayer {
     static constexpr float pitch=402;
     CCNodeRGBA *root=nullptr,*header=nullptr,*cards=nullptr;
-    CCNode *title=nullptr,*name=nullptr,*back=nullptr,*next=nullptr,*done=nullptr;
+    CCNode *cardStrip=nullptr,*back=nullptr,*next=nullptr,*done=nullptr;
     CCSprite *dim=nullptr,*glow=nullptr;
     std::array<CCNodeRGBA*,hx::guideCount> pages{};
     std::array<CCSprite*,hx::guideCount> dots{};
     std::array<TourSample*,hx::guideCount> samples{};
-    CCNodeRGBA *progress=nullptr,*nameLine=nullptr,*leftMark=nullptr,*rightMark=nullptr,*halo=nullptr;
+    CCNodeRGBA *progress=nullptr,*leftMark=nullptr,*rightMark=nullptr,*joinedMark=nullptr,*halo=nullptr,*hint=nullptr;
     ccColor3B tourAccent{};
     int activeSample=-1;
     using Stage=hx::WelcomeStage;
@@ -16,12 +16,11 @@ class WelcomeGuide final:public CCLayer {
     Stage downStage=Stage::Greeting;
     CCNodeRGBA *emblem=nullptr,*notice=nullptr,*noticeFace=nullptr,*tourBar=nullptr;
     std::array<CCNodeRGBA*,3> riskLines{};
-    std::string username;
     float transition=0;
     bool replay=false;
     static constexpr float dotStart=150;
     hx::GuidePages slides;
-    size_t lastTitle=0,lastName=0,characters=0;
+    size_t characters=0;
     float age=0,fade=0;
     bool reduced=false,ready=false,closing=false,swiping=false;
     CCTouch* current=nullptr;
@@ -36,11 +35,8 @@ class WelcomeGuide final:public CCLayer {
         roundedAsset(face,on?"hm-accent.png"_spr:"hm-button.png"_spr,0,0,w,24,7,on?tint(accent()):white);
         text(face,caption,0,0,9,white,false,w-10,true);return face;
     }
-    void makeCards(){
-        cards=group(root);cards->setOpacity(0);
-        auto viewport=RailViewport::create(CCRect(22,47,396,146));
-        if(!viewport)return;
-        cards->addChild(viewport);
+    void makeCard(int i){
+        if(!cardStrip||pages[i])return;
         struct Page {char const *icon,*topic,*heading,*first,*second,*third,*action,*path;};
         static const Page content[]={
             {"hm-bolt.png"_spr,"CONTROLS","Put H within reach",
@@ -69,20 +65,27 @@ class WelcomeGuide final:public CCLayer {
              "book has more examples and bookmarks.","Tap Copy CPS label to use the example.","Settings  /  Profile  /  Replay guide"}
         };
         static_assert(std::size(content)==hx::guideCount);
+        auto card=group(cardStrip,220,120);pages[i]=card;
+        card->setVisible(false);
+        auto const& page=content[i];
+        roundedAsset(card,"hm-panel.png"_spr,0,0,392,144,11,white,0);
+        asset(card,page.icon,-172,53,14,14,purple,255,3);
+        text(card,page.topic,-159,53,8.7f,purple,true,144,true);
+        text(card,std::to_string(i+1)+" / "+std::to_string(hx::guideCount),160,61,8.5f,muted,false,46);
+        text(card,page.heading,-179,31,14,white,true,222,true);
+        text(card,page.first,-179,10,9.7f,white,true,220);
+        text(card,page.second,-179,-3,9.7f,white,true,220);
+        text(card,page.third,-179,-16,9.7f,white,true,220);
+        text(card,page.action,-179,-37,9.2f,purple,true,221,true);
+        text(card,page.path,-179,-57,8.7f,muted,true,222);
+        samples[i]=TourSample::make(card,static_cast<hx::TourTopic>(i));
+    }
+    void makeCards(){
+        cards=group(root);cards->setOpacity(0);
+        cardStrip=RailViewport::create(CCRect(22,47,396,146));
+        if(!cardStrip)return;
+        cards->addChild(cardStrip);
         for(int i=0;i<hx::guideCount;++i){
-            auto card=group(viewport,220,120);pages[i]=card;
-            auto const& page=content[i];
-            roundedAsset(card,"hm-panel.png"_spr,0,0,392,144,11,white,0);
-            asset(card,page.icon,-172,53,14,14,purple,255,3);
-            text(card,page.topic,-159,53,8,purple,true,144,true);
-            text(card,std::to_string(i+1)+" / "+std::to_string(hx::guideCount),160,61,7.5f,muted,false,46);
-            text(card,page.heading,-179,31,14,white,true,222,true);
-            text(card,page.first,-179,10,9,white,true,220);
-            text(card,page.second,-179,-3,9,white,true,220);
-            text(card,page.third,-179,-16,9,white,true,220);
-            text(card,page.action,-179,-37,8.5f,purple,true,221,true);
-            text(card,page.path,-179,-57,7.8f,muted,true,222);
-            samples[i]=TourSample::make(card,static_cast<hx::TourTopic>(i));
             dots[i]=asset(cards,"hm-dot.png"_spr,dotStart+i*20.f,25,6,6,white,255,3);
         }
         back=button(cards,"Back",81,25,82,false);
@@ -98,15 +101,17 @@ class WelcomeGuide final:public CCLayer {
         }
         if(progress)progress->setScaleX((slides.position+1)/hx::guideCount);
         for(int i=0;i<hx::guideCount;++i){
-            float delta=i-slides.position;
-            if(!pages[i])continue;
-            float distance=std::min(1.f,std::abs(delta));
-            pages[i]->setVisible(std::abs(delta)<1.01f);
-            pages[i]->setPositionX(220+pitch*delta);
-            pages[i]->setScale(1-.035f*distance);
-            pages[i]->setOpacity(GLubyte(255-85*distance));
+            const float delta=slides.offset(i);
+            const float distance=std::min(1.f,std::abs(delta));
+            if(distance<1){
+                makeCard(i);
+                if(pages[i]){
+                    pages[i]->setPositionX(220+pitch*delta);
+                    pages[i]->setVisible(true);
+                }
+            }else if(pages[i])pages[i]->setVisible(false);
             if(auto dot=dots[i]){
-                bool on=i==int(std::round(slides.position));
+                bool on=distance<=.5f;
                 dot->setColor(on?tourAccent:muted);
                 dot->setScale((8.f-3.f*distance)/std::max(1.f,dot->getContentSize().width));
             }
@@ -129,13 +134,13 @@ class WelcomeGuide final:public CCLayer {
             auto risk=[&](int i,char const* icon,char const* titleText,char const* body){
                 auto row=riskLines[i]=group(noticeFace,0,21-26*i);
                 asset(row,icon,-155,0,14,14,purple);
-                text(row,titleText,-140,4.7f,8.8f,white,true,306,true);
-                text(row,body,-140,-5.5f,8.2f,muted,true,306);
+                text(row,titleText,-140,5.2f,9.4f,white,true,306,true);
+                text(row,body,-140,-5.7f,9.f,muted,true,306);
             };
             risk(0,"hm-bug.png"_spr,"Crashes and conflicts","Hyper Menu can conflict with other mods, freeze or close the game.");
             risk(1,"hm-save.png"_spr,"Lost edits or progress","A crash can lose unsaved work. Back up levels you want to keep.");
             risk(2,"hm-shield.png"_spr,"Leaderboard records","Assisted runs may be rejected. Use the sandbox to test collisions.");
-            text(noticeFace,"By choosing Agree, you acknowledge and accept these risks.",0,-55,8.5f,white,false,340,true);
+            text(noticeFace,"By choosing Agree, you acknowledge and accept these risks.",0,-55,9.1f,white,false,340,true);
             button(noticeFace,"Uninstall",-85,-83,159,false);
             button(noticeFace,"Agree",85,-83,159,true);
             return;
@@ -167,29 +172,62 @@ class WelcomeGuide final:public CCLayer {
         startTour(false);
     }
     void introToTour(){
-        float t=hx::easeGuide(transition);
-        notice->setOpacity(GLubyte(255*(1-hx::easeGuide(transition*2))));
-        notice->setScale(1-.045f*t);notice->setVisible(transition<.51f);
+        float hide=hx::easeGuide(transition*2);
+        notice->setOpacity(GLubyte(255*(1-hide)));
+        notice->setPositionY(122.5f+13*hide);notice->setVisible(hide<1);
         float show=hx::easeGuide((transition-.26f)/.74f);
         header->setVisible(false);emblem->setVisible(false);
         tourBar->setOpacity(GLubyte(255*show));tourBar->setPositionY(6*(1-show));
         cards->setPositionY(-12*(1-show));cards->setOpacity(GLubyte(255*show));
     }
-    // Lay out the complete line once. Revealing existing glyphs keeps the
-    // centre steady and avoids rebuilding a label for each typed character.
-    static void glyphs(CCNode* line,std::string_view value,size_t begin,size_t end,bool visible){
-        if(!line||!typeinfo_cast<CCLabelBMFont*>(line))return;
-        for(size_t i=begin;i<end;++i){
-            if(value[i]==' ')continue;
-            if(auto glyph=line->getChildByTag(int(i)))glyph->setVisible(visible);
+    // Cache the positions of the finished line. System-font runs (including
+    // combining marks) stay together and never re-rasterise during motion.
+    struct RevealLine {
+        struct Letter { CCSprite* glyph;float y;size_t index; };
+        std::vector<Letter> letters;
+        CCNodeRGBA* container=nullptr;
+        float baseline=0,lift=0,last=-1;
+        size_t length=0;
+        void prepare(CCNodeRGBA* row,CCNode* line,std::string_view value,bool gradient){
+            container=row;baseline=row->getPosition().y;length=value.size();
+            if(!line||!typeinfo_cast<CCLabelBMFont*>(line))return;
+            lift=2.2f/std::max(.001f,line->getScaleX());
+            letters.reserve(length);
+            for(size_t i=0;i<length;++i){
+                if(value[i]==' ')continue;
+                auto glyph=typeinfo_cast<CCSprite*>(line->getChildByTag(int(i)));
+                if(!glyph){letters.clear();return;}
+                letters.push_back({glyph,glyph->getPosition().y,i});
+                if(gradient){
+                    float t=float(i)/std::max(1.f,float(length)-1);
+                    glyph->setColor({GLubyte(218-50*t),GLubyte(146-75*t),255});
+                }
+            }
         }
-    }
+        void reveal(float progress){
+            if(progress==last)return;
+            if(letters.empty()){
+                float t=hx::easeGuide(progress);
+                container->setOpacity(GLubyte(255*t));
+                container->setPositionY(baseline-3*(1-t));
+            }
+            for(auto const& l:letters){
+                float t=hx::letterReveal(progress,l.index,length);
+                if(last>=0&&t==hx::letterReveal(last,l.index,length))continue;
+                l.glyph->setOpacity(GLubyte(255*t));
+                l.glyph->setPositionY(l.y-lift*(1-t));
+            }
+            last=progress;
+        }
+    } title,name;
     void animate(){
         auto f=hx::welcomeFrame(age,characters,reduced);
         if(dim)dim->setOpacity(GLubyte(234*f.shade));
         if(glow)glow->setOpacity(GLubyte(235*f.glow));
         auto launch=reduced?1.f:hx::easeGuide((age-.08f)/.67f);
         auto offset=1-launch;
+        leftMark->setVisible(launch<1);rightMark->setVisible(launch<1);
+        joinedMark->setVisible(launch>=1);
         leftMark->setPosition({-19*offset,9*offset});
         rightMark->setPosition({19*offset,-9*offset});
         if(halo){
@@ -200,27 +238,17 @@ class WelcomeGuide final:public CCLayer {
         emblem->setScale(.77f+.23f*launch+.05f*std::sin(launch*3.141593f));
         emblem->setPositionY(152+18*launch+18*f.rise);
         emblem->setOpacity(GLubyte(255*launch*(1-f.rise)));
-        if(f.title>lastTitle)glyphs(title,hx::greeting,lastTitle,f.title,true);
-        lastTitle=f.title;
-        if(f.name!=lastName){
-            if(username.size()==characters)glyphs(name,username,lastName,f.name,true);
-            else if(name){
-                if(auto label=typeinfo_cast<CCLabelTTF*>(name)){
-                    auto prefix=username.substr(0,hx::prefixLength(username,f.name));
-                    label->setString(prefix.c_str());
-                }
-                nameLine->setOpacity(255);
-            }
-            lastName=f.name;
-        }
-        header->setPositionY(126+38*f.rise);
-        header->setOpacity(GLubyte(255*(1-hx::easeGuide(f.rise*1.35f))));
-        float entry=hx::easeGuide((f.content-.13f)/.87f);
-        notice->setPositionY(112.5f+10*entry);
-        notice->setScale(.95f+.05f*entry);
+        title.reveal(f.title);name.reveal(f.name);
+        hint->setOpacity(GLubyte(255*launch));
+        header->setPositionY(126+26*f.rise);
+        if(f.rise>0)header->setOpacity(GLubyte(255*(1-f.rise)));
+        if(f.rise>=1){header->setVisible(false);emblem->setVisible(false);}
+        float entry=hx::easeGuide(f.content);
+        notice->setVisible(entry>0);
+        notice->setPositionY(110.5f+12*entry);
         notice->setOpacity(GLubyte(255*entry));
         for(int i=0;i<3;++i)if(auto row=riskLines[i]){
-            float r=hx::easeGuide((entry-.11f*i)/.78f);
+            float r=hx::easeGuide((f.content-.10f*i)/.8f);
             row->setOpacity(GLubyte(255*r));row->setPositionX(-8*(1-r));
         }
         ready=f.ready();
@@ -244,23 +272,15 @@ class WelcomeGuide final:public CCLayer {
         auto backdrop=root;
         root=group(backdrop,centre.x-220*scale,centre.y-122.5f*scale,2);root->setScale(scale);
         tourAccent=tint(accent());
-        username=gdUsername();characters=hypermenu::studio::codepoints(username);
+        auto username=gdUsername();characters=hypermenu::studio::codepoints(username);
         reduced=quietMotion()||!lab.menu.yes("animate",true);
         header=group(root,220,126);
-        title=text(header,std::string(hx::greeting),0,0,19,white,false,346,true);
-        glyphs(title,hx::greeting,0,hx::greeting.size(),false);
-        nameLine=group(header,0,-24);
-        name=text(nameLine,username,0,0,17,purple,false,342,true);
-        if(name&&username.size()==characters){
-            glyphs(name,username,0,characters,false);
-            for(size_t i=0;i<characters;++i){
-                if(username[i]==' ')continue;
-                if(auto g=typeinfo_cast<CCSprite*>(name->getChildByTag(int(i)))){
-                    float t=float(i)/std::max(1.f,float(characters)-1);
-                    g->setColor({GLubyte(218-50*t),GLubyte(146-75*t),255});
-                }
-            }
-        }else nameLine->setOpacity(0);
+        auto titleLine=group(header);
+        title.prepare(titleLine,text(titleLine,std::string(hx::greeting),0,0,19,white,false,346,true),hx::greeting,false);
+        auto nameLine=group(header,0,-24);
+        name.prepare(nameLine,text(nameLine,username,0,0,17,purple,false,342,true),username,true);
+        hint=group(header,0,-64);
+        text(hint,"Tap to continue",0,0,9,muted,false,140);
         emblem=group(root,220,170);
         if(glow){halo=group(emblem);asset(halo,"hm-ring.png"_spr,0,0,62,62,tourAccent);}
         leftMark=group(emblem);rightMark=group(emblem);
@@ -268,7 +288,7 @@ class WelcomeGuide final:public CCLayer {
             auto clip=RailViewport::create(CCRect(side?0:-28,-25,28,50));
             if(clip){(side?rightMark:leftMark)->addChild(clip);brand(clip,0,0,2.12f);}
         }
-        text(emblem,"Tap to continue",0,-106,8,muted,false,140);
+        joinedMark=group(emblem);brand(joinedMark,0,0,2.12f);
         tourBar=group(root);tourBar->setOpacity(0);
         brand(tourBar,36,222,1.04f);
         text(tourBar,"Quick tour",54,222,13,white,true,212,true);
@@ -328,10 +348,16 @@ public:
         else if(flow.reading()){
             if(transition<1){transition=std::min(1.f,transition+dt/.48f);introToTour();}
             else if(slides.advance(dt))layout();
+            else if(activeSample>=0&&!current){
+                // Warm one neighbour per idle frame, never eight on Agree.
+                for(int i:{activeSample+1,activeSample-1}){
+                    if(i>=0&&i<hx::guideCount&&!pages[i]){makeCard(i);break;}
+                }
+            }
         }
     }
     bool ccTouchBegan(CCTouch* t,CCEvent*)override{
-        if(current||closing||(flow.reading()&&transition<1))return true;
+        if(current||closing||slides.jumping()||(flow.reading()&&transition<1))return true;
         if(auto tile=sample();tile&&tile->pointer(t,0))return true;
         downStage=flow.stage;
         start=root->convertToNodeSpace(t->getLocation());pressed=nowSeconds();current=t;
@@ -401,7 +427,7 @@ public:
         CCLayer::onExit();
     }
     void keyBackClicked()override{
-        if(closing)return;
+        if(closing||slides.jumping())return;
         current=nullptr;swiping=false;
         if(!ready){age=10;animate();return;}
         if(flow.stage==Stage::Confirm||flow.stage==Stage::Failed){flow.cancel();showNotice();return;}

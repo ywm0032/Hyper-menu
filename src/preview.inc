@@ -167,7 +167,7 @@
             laneRoot->setScale(scale);canvas->addChild(laneRoot,4);
             laneInk=CCDrawNode::create();if(laneInk)laneRoot->addChild(laneInk);
         }
-        laneInfo=CCLabelBMFont::create("Moving block   /   CONTACT      1000 prevented      100.00% clear","hm-ui-bold.fnt"_spr);
+        laneInfo=menuFont("Moving block   /   CONTACT      1000 prevented      100.00% clear","hm-ui-bold.fnt"_spr);
         if(laneInfo){
             auto bounds=laneInfo->getContentSize();
             laneInfo->setScale(std::min(hypermenu::fontScale(8.6f,bounds.height),(lw-9)/std::max(1.f,bounds.width)));

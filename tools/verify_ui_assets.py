@@ -20,14 +20,18 @@ for name in list(required):
         assert len(pages) == 1 and [int(g[0]) for g in glyphs] == list(range(32, 127)), name
         # Sampling around a glyph must never pick up a neighbouring character.
         with Image.open(out / pages[0]) as atlas:
+            density = 2 if name == "hm-ui-display.fnt" else 1
+            assert atlas.size == (1024 * density, 512 * density), name
+            assert f"scaleW={atlas.width} scaleH={atlas.height}" in font, name
+            pad = 7 * density
             alpha = atlas.getchannel("A")
             for values in glyphs:
                 code, x, y, w, h = map(int, values)
-                assert x >= 2 and y >= 2 and x+w+2 <= atlas.width and y+h+2 <= atlas.height, name
+                assert x >= pad and y >= pad and x+w+pad <= atlas.width and y+h+pad <= atlas.height, name
                 if code != 32:
                     assert alpha.crop((x, y, x+w, y+h)).getbbox() == (0, 0, w, h), (name, code)
-                border = alpha.crop((x-2, y-2, x+w+2, y+h+2))
-                border.paste(0, (2, 2, w+2, h+2))
+                border = alpha.crop((x-pad, y-pad, x+w+pad, y+h+pad))
+                border.paste(0, (pad, pad, w+pad, h+pad))
                 assert border.getbbox() is None, (name, code)
         required.update(pages)
 for name in ("Lucide-LICENSE.txt", "RobotoMono-OFL.txt", "Inter-OFL.txt", "TouchImage-LICENSE.txt"):

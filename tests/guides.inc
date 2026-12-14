@@ -61,10 +61,42 @@
         cfg.resolve(true,"Cube",true);CHECK(cfg.active[t]);
     }
     CHECK(!hx::welcomeFrame(0,6,false).shade&&hx::welcomeFrame(0,6,true).ready());
-    auto pause=hx::welcomeFrame(2,8,false);
-    CHECK(pause.title==hx::greeting.size()&&pause.name==0&&!pause.ready());
-    CHECK(hx::prefixLength("A中B",2)==4&&hx::prefixLength("A中B",3)==5);
-    auto f=hx::welcomeFrame(6,24,false);CHECK(f.name==24&&f.ready()&&f.rise==1);
+    auto pause=hx::welcomeFrame(1.7f,8,false);
+    CHECK(pause.title==1&&pause.name==0&&!pause.ready());
+    auto f=hx::welcomeFrame(6,24,false);CHECK(f.name==1&&f.ready()&&f.rise==1);
+    for(size_t count:{1,2,8,21,64}){
+        for(size_t i=0;i<count;++i){
+            CHECK(hx::letterReveal(0,i,count)==0&&hx::letterReveal(1,i,count)==1);
+            int partial=0;float prev=0;
+            for(int n=1;n<=120;++n){
+                float a=hx::letterReveal(n/120.f,i,count);
+                CHECK(a>=prev&&a<=1);
+                if(i)CHECK(a<=hx::letterReveal(n/120.f,i-1,count));
+                partial+=a>0&&a<1;prev=a;
+            }
+            CHECK(partial>=25);
+        }
+    }
+    for(int hz:{30,60,90,120,144,240}){
+        hx::GuidePages p;p.select(1,false);
+        CHECK(!p.advance(NAN)&&!p.advance(-1)&&p.position==0);
+        for(int tick=1;tick<=hz;++tick){
+            float last=p.position;
+            p.advance(1.f/hz);
+            CHECK(p.position>=last&&p.position<=1);
+            CHECK(std::abs(p.position-hx::easeGuide(float(tick)/hz/.37f))<.00001f);
+        }
+        CHECK(!p.moving&&p.position==1);
+        p.select(7,false);CHECK(p.jumping());p.advance(.185f);
+        CHECK(std::abs(p.offset(1)+.5f)<.00001f&&std::abs(p.offset(7)-.5f)<.00001f);
+        for(int j=2;j<7;++j)CHECK(p.offset(j)>=1);
+        p.advance(.2f);CHECK(!p.jumping()&&p.position==7);
+        p.hold();p.drag(144,400,false);p.release(144,0,.2f,400,false);
+        float start=p.position;p.advance(.001f);
+        CHECK(std::abs((start-p.position)*1000-1.8f)<.05f);
+        p.hold();start=p.position;CHECK(!p.advance(1)&&p.position==start);
+        p.release(-100,0,.2f,400,false);p.advance(1);CHECK(p.position==7);
+    }
     for(bool reduced:{false,true}){
         hx::GuidePages pages;
         pages.hold();pages.drag(-190,380,reduced);CHECK(pages.position==(reduced?0:.5f));

@@ -70,7 +70,7 @@ class TourSample final : public CCNodeRGBA {
     }
     void build(){
         roundedAsset(this,"hm-button.png"_spr,w/2,h/2,w,h,9,white,0);
-        readout=CCLabelBMFont::create(" ","hm-ui-bold.fnt"_spr);
+        readout=menuFont(" ","hm-ui-bold.fnt"_spr);
         if(readout){readout->setPosition({w/2,15});addChild(readout,4);}
         switch(topic){
             case Topic::Launcher:
