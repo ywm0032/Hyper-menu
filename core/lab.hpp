@@ -1,5 +1,6 @@
 #pragma once
 #include "project.hpp"
+#include "touch_outline.hpp"
 namespace hypermenu::hx {
 // One schema powers the inspector, persisted defaults, sliders, resets and presets.
 struct Field {
@@ -16,6 +17,7 @@ struct Field {
             return decimal(std::clamp(x,lo,hi));
         }
         if(options=="color")return rgb(v)<0?"":hex(rgb(v));
+        if(options=="touch-outline")return input::TouchOutline::valid(v)?v:"";
         if(options=="bool"&&v!="1"&&v!="0")return "";
         if(options.find('|')!=string::npos){
             auto allowed=split(options);

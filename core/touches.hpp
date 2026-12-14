@@ -19,9 +19,10 @@ constexpr int capacity=128;
 constexpr float pi=3.14159265f;
 enum class Phase {Press,Hold,Release};
 enum class Effect {None,Ripple,Pulse,Expand,Shrink,Fade,Bounce};
-enum class Shape {Circle,Ring,Rounded,Square,Triangle,Diamond,Hexagon,Star,Crosshair,Image};
+enum class Shape {Circle,Ring,Rounded,Square,Triangle,Diamond,Hexagon,Star,Crosshair,Image,Custom};
 struct Style {
     Shape shape=Shape::Circle;
+    TouchOutline custom;
     bool separate,shadow,stateColours,pointers,keys,timer,trail,taper,dots,rainbow,tint;
     int fill,outline,pressed,holding,released,trailColour,timerColour,imageColour;
     int timerStyle,side;
@@ -39,6 +40,7 @@ struct Style {
             return it==choices.end()?0:int(it-choices.begin());
         };
         shape=Shape(choice("shape",touchShapes));separate=a.yes("separate");
+        custom=TouchOutline(a.get("outlineShape"));
         shadow=a.yes("shadow");stateColours=a.yes("stateColours");pointers=a.yes("pointers");keys=a.yes("keys");
         timer=a.yes("timer");trail=a.yes("trail");taper=a.yes("taper");dots=a.yes("dots");rainbow=a.yes("rainbow");tint=a.yes("tint");
         fill=a.color("color");outline=a.color("outline");pressed=a.color("pressed");holding=a.color("holding");

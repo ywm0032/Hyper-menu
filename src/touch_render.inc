@@ -57,10 +57,25 @@ inline void arc(CCDrawNode* d,CCPoint p,float r,float w,float fraction,ccColor4F
         lineTo(d,from,to,w,c);from=to;
     }
 }
-inline void shape(CCDrawNode* d,inputfx::Shape form,CCPoint p,float r,float w,ccColor4F fill,ccColor4F border){
+inline void shape(CCDrawNode* d,inputfx::Shape form,CCPoint p,float r,float w,ccColor4F fill,ccColor4F border,
+                  inputfx::TouchOutline const* custom=nullptr){
     using Shape=inputfx::Shape;
     if(r<.1f||fill.a<=.001f)return;
     w=std::min(w,r*.8f);
+    if(form==Shape::Custom&&custom){
+        std::array<CCPoint,inputfx::TouchOutline::count> points;
+        for(size_t i=0;i<points.size();++i){
+            auto v=custom->point(int(i));points[i]={p.x+r*v.x,p.y+r*v.y};
+        }
+        // Each ray has one positive radius, so the centre belongs to every fan.
+        for(size_t i=0;i<points.size();++i){
+            CCPoint tri[]={p,points[(i+1)%points.size()],points[i]};
+            d->drawPolygon(tri,3,fill,0,rgba(0,0,0,0));
+        }
+        if(w>0&&border.a>0)for(size_t i=0;i<points.size();++i)
+            lineTo(d,points[i],points[(i+1)%points.size()],w,border);
+        return;
+    }
     if(form==Shape::Crosshair||form==Shape::Ring){
         if(w>0)arc(d,p,r,w+1.5f,1,border);
         arc(d,p,r,std::max(1.f,w),1,fill);
@@ -124,7 +139,7 @@ class TouchCanvas final:public CCNodeRGBA {
     CCDrawNode *canvas=nullptr,*inkLayer=nullptr;
     Ref<CCTexture2D> texture;
     CCSize bounds{};
-    bool drawn=false,preview=false,reduced=false;
+    bool drawn=false,preview=false,reduced=false,fixedStyle=false;
     char const* face=nullptr;
     struct Stroke {CCPoint from,to;double time;};
     std::array<Stroke,192> strokes{};
@@ -135,7 +150,7 @@ class TouchCanvas final:public CCNodeRGBA {
     bool show()const{return preview||lab.on(hx::TouchDots);}
     bool painting()const{return !preview&&lab.on(hx::PaintInput);}
     void sync(){
-        if(revision==touchRevision)return;
+        if(fixedStyle||revision==touchRevision)return;
         clear();
         for(auto& v:views){
             if(v.image)v.image->removeFromParent();
@@ -230,9 +245,9 @@ class TouchCanvas final:public CCNodeRGBA {
         float r=style.size*pose.scale*(image?style.imageScale:1);
         auto form=style.shape;
         if(pose.wave>0)touchart::arc(canvas,pos,r*(1+pose.wave*1.5f*style.amount),1.3f,1,ink(c,alpha*(1-pose.wave)));
-        if(style.shadow&&!image)touchart::shape(canvas,form,{pos.x+1,pos.y-1.6f},r,0,ink(0,alpha*.5),{});
+        if(style.shadow&&!image)touchart::shape(canvas,form,{pos.x+1,pos.y-1.6f},r,0,ink(0,alpha*.5),{},&style.custom);
         if(style.glow>0)for(int i=3;i>=1;--i)
-            touchart::shape(canvas,form,pos,r*(1+i*.18f),0,ink(c,style.glow*alpha*(4-i)*.09f),{});
+            touchart::shape(canvas,form,pos,r*(1+i*.18f),0,ink(c,style.glow*alpha*(4-i)*.09f),{},&style.custom);
         if(image){
             if(!view.image){
                 view.image=CCSprite::createWithTexture(texture);
@@ -249,18 +264,22 @@ class TouchCanvas final:public CCNodeRGBA {
                 sprite->setVisible(true);
             }
         }else{
-            touchart::shape(canvas,form,pos,r,style.stroke,ink(c,alpha),ink(style.outline,alpha));
+            touchart::shape(canvas,form,pos,r,style.stroke,ink(c,alpha),ink(style.outline,alpha),&style.custom);
             if(style.stateColours&&!style.separate&&form!=inputfx::Shape::Ring&&form!=inputfx::Shape::Crosshair)
-                touchart::shape(canvas,form,pos,r*.48f,0,ink(style.fill,alpha),{});
+                touchart::shape(canvas,form,pos,r*.48f,0,ink(style.fill,alpha),{},&style.custom);
         }
         annotate(view,t,now,pose,r);
     }
 public:
-    static TouchCanvas* make(CCNode* parent,CCSize size,bool preview){
+    static TouchCanvas* make(CCNode* parent,CCSize size,bool preview,hx::Bag const* example=nullptr){
         auto self=new TouchCanvas;
         if(!self->init()){delete self;return nullptr;}
         self->autorelease();self->setCascadeOpacityEnabled(true);
         self->preview=preview;self->bounds=size;
+        if(example){
+            self->fixedStyle=true;self->style=inputfx::Style(*example);
+            self->face=labelFont(*example);self->reduced=quietMotion();
+        }
         self->canvas=CCDrawNode::create();self->inkLayer=CCDrawNode::create();
         if(!self->canvas||!self->inkLayer)return nullptr;
         self->addChild(self->canvas,1);self->addChild(self->inkLayer,3);

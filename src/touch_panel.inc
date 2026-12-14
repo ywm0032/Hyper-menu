@@ -1,5 +1,44 @@
     TouchCanvas* touchPreview=nullptr;
     int touchTab=0;
+    inputfx::TouchOutline outlineDraft;
+    CCDrawNode* outlineInk=nullptr;
+    int outlineSpoke=-1;
+    CCPoint outlineCentre{};
+    static constexpr float outlineRadius=49;
+    void drawOutline(){
+        if(!outlineInk)return;
+        outlineInk->clear();
+        for(auto dir:inputfx::TouchOutline::directions)
+            touchart::lineTo(outlineInk,{0,0},{dir.x*outlineRadius,dir.y*outlineRadius},.7f,ink(0x53495e));
+        touchart::shape(outlineInk,inputfx::Shape::Custom,{0,0},outlineRadius,1,ink(0xac76ed,.56),ink(0xdfc8ff),&outlineDraft);
+        for(int i=0;i<inputfx::TouchOutline::count;++i){
+            auto p=outlineDraft.point(i);
+            touchart::shape(outlineInk,inputfx::Shape::Circle,{p.x*outlineRadius,p.y*outlineRadius},
+                            i==outlineSpoke?3.6f:2.6f,0,ink(i==outlineSpoke?0x85e1ff:0xf2e6ff),{});
+        }
+    }
+    void outlineEditor(){
+        const float x=23,w=width-x-12;
+        heading("Draw a touch shape",x+8,198,13,white,w-16);
+        label("Drag the dots to reshape the outline. Apply uses this shape for Show Touches.",x+8,181,8,muted,w-16);
+        surface(x+4,48,w-8,122);
+        outlineCentre={x+w/2,109};
+        outlineInk=CCDrawNode::create();
+        if(outlineInk){outlineInk->setPosition(outlineCentre);canvas->addChild(outlineInk,4);drawOutline();}
+        command("hm-check.png"_spr,"Apply",x+4,20,80,22,1180,true);
+        command("hm-close.png"_spr,"Cancel",x+90,20,80,22,1181);
+    }
+    bool editOutline(CCPoint p,bool begin){
+        if(!outlineInk)return false;
+        float x=(p.x-outlineCentre.x)/outlineRadius,y=(p.y-outlineCentre.y)/outlineRadius;
+        if(begin){
+            if(std::hypot(x,y)>1.15f)return false;
+            outlineSpoke=outlineDraft.nearest(x,y);
+        }
+        if(outlineSpoke<0)return false;
+        outlineDraft.drag(outlineSpoke,x,y);fieldDraft=outlineDraft.encode();drawOutline();
+        return true;
+    }
     void touchDeck(){
         const float x=22,w=width-34;
         iconButton("hm-back.png"_spr,x,186,22,22,1100);
@@ -47,7 +86,7 @@
         }
         if(pages>1)pager(rx+rw/2-46,62,92,propertyPage,pages,3528,3529);
         else if(touchTab==2){
-            command("hm-import.png"_spr,"Import image",rx+6,85,rw-12,21,3527,true);
+            command("hm-import.png"_spr,"Import image",rx+cw+9,82,cw,24,3527,true);
             bool loaded=touchPreview&&touchPreview->hasImage();
             label(loaded?"Ready   /   Drag to test":"PNG, JPEG or static WebP",rx+9,72,7.2f,white,rw-18);
             label("Up to 2 MB and 1024 x 1024",rx+9,60,6.8f,muted,rw-18);

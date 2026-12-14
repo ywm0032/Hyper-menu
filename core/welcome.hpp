@@ -3,7 +3,8 @@
 #include <string_view>
 namespace hypermenu::hx {
 inline constexpr std::string_view greeting="Welcome to Hyper Menu";
-inline constexpr int guideCount=8;
+enum class TourTopic {Launcher, Practice, Cosmetics, Touches, Formatting, Studio, Editor, Guide, Count};
+inline constexpr int guideCount=int(TourTopic::Count);
 enum class WelcomeStage {Greeting,Warning,Confirm,Removed,Failed,Guide};
 struct WelcomeFlow {
     WelcomeStage stage=WelcomeStage::Greeting;
@@ -18,6 +19,10 @@ struct WelcomeFlow {
     void cancel(){if(stage==WelcomeStage::Confirm||stage==WelcomeStage::Failed)stage=WelcomeStage::Warning;}
     void outcome(bool ok){if(stage==WelcomeStage::Confirm)stage=ok?WelcomeStage::Removed:WelcomeStage::Failed;}
     bool reading()const{return stage==WelcomeStage::Guide&&accepted;}
+    bool resume(bool acknowledged,bool finished,bool replay){
+        if(stage!=WelcomeStage::Greeting||!acknowledged||finished||replay)return false;
+        reveal();agree();return true;
+    }
 };
 inline float easeGuide(float t){
     t=std::clamp(t,0.f,1.f);return t*t*(3-2*t);
@@ -68,7 +73,7 @@ struct GuidePages {
         select(index,reduced);
     }
     bool advance(float dt){
-        if(!moving||!(dt>0))return false;
+        if(!moving||!(dt>0)||!std::isfinite(dt))return false;
         elapsed+=dt;
         float t=std::clamp(elapsed/.32f,0.f,1.f);
         position=std::lerp(from,float(page),1-(1-t)*(1-t)*(1-t));

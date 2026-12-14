@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.00 — Interactive welcome tour
+
+- Added a split-logo entrance, a progress bar and eight hands-on cards after the AI disclosure. An interrupted first tour remembers its place.
+- Added a twelve-handle Show Touches shape editor. The preview, saved presets and gameplay overlay use the same outline.
+- Fixed HyperFormat suggestions inside conditional comparisons and parsing of quoted delimiters.
+
 ## v1.00 — Preview Studio and practice
 
 - Added a local Cosmetic Preview Studio with per-form frames, primary and secondary colours, trails and test bursts.

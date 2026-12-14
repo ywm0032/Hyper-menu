@@ -1005,6 +1005,7 @@ class HyperPanel final:public CCLayer {
         // interrupted animation at its intended selection when leaving Home.
         active=nullptr;
         touchPreview=nullptr;
+        outlineInk=nullptr;outlineSpoke=-1;
         clearPreviews();
         completionCells={};completionCounter=nullptr;completionCaret=-1;
         rail.jump(rail.selected());
@@ -1251,6 +1252,7 @@ public:
     }
     void onExit()override{
         active=nullptr;lab.menuOpen=false;rebuildOnEnter=true;
+        outlineSpoke=-1;
         pickingFile=pickingAvatar=false;
         releaseInputs();
         CCLayer::onExit();
@@ -1272,6 +1274,7 @@ public:
         bool pressable=(id>=2000&&id<2000+hx::Tools)||(id>=2600&&id<2600+hx::Tools)||(id>=300&&id<304);
         longPress.begin(pressable?id:-1,nowSeconds());
         if(safetyPrompt.open()){railGesture=false;pressControl(p);return true;}
+        if(editOutline(p,true)){railGesture=false;return true;}
         if(colourStart(p)||projectStart(p))return true;
         pressControl(p);
         if(hit(p)==1184){sliderDrag=true;adjustSlider(p.x);return true;}
@@ -1295,6 +1298,7 @@ public:
         if(moveProbe(touch,false))return;
         if(touchPreview&&touchPreview->pointer(touch,1))return;
         if(active!=touch)return;
+        if(outlineSpoke>=0){editOutline(canvas->convertToNodeSpace(touch->getLocation()),false);return;}
         if(picker.drag){colourMove(canvas->convertToNodeSpace(touch->getLocation()));return;}
         if(longPress.id>=0){
             auto point=canvas->convertToNodeSpace(touch->getLocation());
@@ -1318,6 +1322,7 @@ public:
         if(laneFinger==touch){laneFinger=nullptr;lane.dragging=false;return;}
         if(touchPreview&&touchPreview->pointer(touch,2))return;
         if(active!=touch)return;
+        if(outlineSpoke>=0){outlineSpoke=-1;active=nullptr;drawOutline();return;}
         if(picker.drag){picker.drag=0;active=nullptr;return;}
         ccTouchMoved(touch,nullptr);
         liftControl(true);
@@ -1358,6 +1363,7 @@ public:
         if(laneFinger==touch){laneFinger=nullptr;lane.dragging=false;return;}
         if(touchPreview&&touchPreview->pointer(touch,3))return;
         if(active!=touch)return;
+        if(outlineSpoke>=0){outlineSpoke=-1;drawOutline();}
         active=nullptr;picker.drag=0;liftControl();
         if(windowGesture)finishWindowDrag();
         sliderDrag=false;

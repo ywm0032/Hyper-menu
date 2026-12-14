@@ -300,6 +300,34 @@ struct Rich {
     std::vector<Span> spans;
     string plain,error;
 };
+// Ignore quoted delimiters in expressions. The formatter and its editor
+// must agree on which '>' ends a conditional or a reactive colour tag.
+inline size_t expressionClose(View s,size_t start,char delimiter){
+    char quote=0;
+    for(size_t i=start;i<s.size();++i){
+        if(quote){if(s[i]==quote)quote=0;}
+        else if(s[i]=='\''||s[i]=='"')quote=s[i];
+        else if(s[i]==delimiter)return i;
+    }
+    return s.npos;
+}
+inline size_t formatTagEnd(View raw){
+    size_t from=1;
+    if(raw.starts_with("<color={")){
+        auto brace=expressionClose(raw,8,'}');
+        if(brace==raw.npos)return raw.npos;
+        from=brace+1;
+    }
+    if(!raw.starts_with("<if "))return raw.find('>',from);
+    for(;;){
+        size_t end=expressionClose(raw,from,'>');
+        if(end==raw.npos||end+1==raw.size())return end;
+        auto next=raw.find_first_of("<>",end+1);
+        if(raw[end+1]!='='&&!(raw[end-1]==' '&&raw[end+1]==' ')&&
+           !(next!=raw.npos&&raw[next]=='>'&&next-end<=512))return end;
+        from=end+1;
+    }
+}
 inline Rich format(View raw,Bag const& values,Bag style={}){
     Rich r;
     struct Frame{string key;Bag style;bool show;bool alternate=false;};
@@ -316,7 +344,7 @@ inline Rich format(View raw,Bag const& values,Bag style={}){
     if(raw.size()>4096){r.error="Use at most 4096 bytes";return r;}
     while(!raw.empty()&&r.error.empty()){
         if(raw.front()=='{'){
-            auto end=raw.find('}');
+            auto end=expressionClose(raw,1,'}');
             if(end==raw.npos){r.error="Missing }";break;}
             if(show){
                 Expression e(values,raw.substr(1,end-1));auto value=e.evaluate();r.error=e.error;
@@ -326,20 +354,7 @@ inline Rich format(View raw,Bag const& values,Bag style={}){
             raw.remove_prefix(end+1);continue;
         }
         if(raw.front()!='<'){buffer.push_back(raw.front());raw.remove_prefix(1);continue;}
-        size_t end=1;
-        if(raw.starts_with("<color={")){
-            auto close=raw.find('}');
-            if(close==raw.npos){r.error="Missing } in colour";break;}
-            end=close+1;
-        }
-        while((end=raw.find('>',end))!=raw.npos){
-            if(raw.starts_with("<if ")&&end+1<raw.size()){
-                auto next=raw.find_first_of("<>",end+1);
-                bool comparison=next!=raw.npos&&raw[next]=='>'&&next-end<=512;
-                if(raw[end+1]=='='||(raw[end-1]==' '&&raw[end+1]==' ')||comparison){++end;continue;}
-            }
-            break;
-        }
+        size_t end=formatTagEnd(raw);
         if(end==raw.npos){r.error="Missing >";break;}
         auto tag=clean(raw.substr(1,end-1));raw.remove_prefix(end+1);
         flush();

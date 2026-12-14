@@ -10,6 +10,13 @@
     CHECK(flow.reading());
     hx::WelcomeFlow remove;remove.reveal();remove.ask();remove.outcome(true);remove.agree();
     CHECK(!remove.reading()&&remove.stage==hx::WelcomeStage::Removed);
+    for(bool acknowledged:{false,true})for(bool finished:{false,true})for(bool replay:{false,true}){
+        hx::WelcomeFlow reopened;
+        bool resume=acknowledged&&!finished&&!replay;
+        CHECK(reopened.resume(acknowledged,finished,replay)==resume);
+        CHECK(reopened.reading()==resume);
+        if(!resume){reopened.reveal();CHECK(reopened.stage==hx::WelcomeStage::Warning);}
+    }
 
     using C=hx::CosmeticOptions;
     C cosmetic;
@@ -45,6 +52,22 @@
         CHECK(keys.insert(f.key).second&&f.restored(f.initial)==f.initial);
     }
     CHECK(keys.size()+1==hx::options(hx::TouchDots).size());
+    input::TouchOutline outline;
+    for(int i=0;i<outline.count;++i){
+        auto p=outline.point(i);CHECK(outline.nearest(p.x,p.y)==i);
+        auto direction=outline.directions[i];
+        outline.drag(i,2*direction.x,2*direction.y);CHECK(outline.radii[i]==15);
+        outline.drag(i,-direction.x,-direction.y);CHECK(outline.radii[i]==1);
+        outline.drag(i,direction.x*.6f,direction.y*.6f);CHECK(outline.radii[i]==9);
+    }
+    auto shapeField=hx::touchTabs[2].back();
+    CHECK(shapeField.restored("0bad")==input::TouchOutline::initial);
+    CHECK(input::TouchOutline("000000000000").encode()==input::TouchOutline::initial);
+    hx::Bag shapeBag;shapeBag.put("shape","Custom shape");
+    shapeBag.put(shapeField.key,shapeField.restored(outline.encode()));
+    input::Style shaped(shapeBag);
+    CHECK(shaped.shape==input::Shape::Custom&&shaped.custom.encode()=="999999999999");
+    shapeBag.put("shape","Custom image");CHECK(input::Style(shapeBag).shape==input::Shape::Image);
     hx::Bag bag;bag.set("trail",1);bag.set("length",55);
     input::Style style(bag);
     CHECK(style.shape==input::Shape::Circle&&style.trail);

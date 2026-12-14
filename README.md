@@ -12,11 +12,13 @@ In a local level editor, open H and tap the **ruler**. The old Editor Tools shor
 
 ## First launch
 
-On a fresh profile, leave the main menu open for two seconds. The welcome animation types the greeting and your Geometry Dash name. Swipe the four pages or use the dots, Back and Next. Skip or Finish saves completion. Existing profiles can use **Settings → Profile → Replay guide**. Reduced Motion skips typing and slide animations.
+The H logo assembles and the greeting types your Geometry Dash name. Tap to advance to the AI disclosure, or enable Reduced Motion to go straight there. **Agree** opens the tour. **Uninstall** opens a confirmation and asks Geode to keep the mod’s saved data during removal. Restart the game to finish unloading it.
+
+The eight cards include a movable H, a collision probe, nine player forms, a multi-touch pad and a label that reacts when held. Swipe the text side or use the dots, Back and Next. An interrupted first tour resumes at the last selected card after agreement. Skip or Finish completes it. To see the warning and tour again, open **Settings → Profile → Replay guide**.
 
 ## Native dashboard
 
-Tap the larger H orb on the main menu, Create, Search, level lists, level info, the pause screen or the editor. It has a soft dark shadow. The optional screen glow appears only in fullscreen. The menu opens from the orb over about half a second. Drag the orb to reposition it. Use the window button beside Close to switch between fullscreen and compact mode. In compact mode, drag the title bar to move the window. The menu remembers its relative position and keeps the controls on screen. The main menu, browsing screens, pause screen and editor each remember a position. Browsing screens share one position.
+Tap the larger H orb on the main menu, Create, Search, level lists, level info, the pause screen or the editor. It has a soft dark shadow. The optional screen glow appears only in fullscreen. The menu opens from the orb over about half a second. Drag the orb to reposition it. Use the window button beside Close to switch between fullscreen and compact mode. In compact mode, drag the title bar to move the window. The menu remembers its relative position and keeps the controls on screen. The H button shares one relative screen position across the main menu, browsing screens, pause screen and editor. Its size and opacity come from Settings.
 
 - The profile uses the signed-in GD account, then the local player name, with Guest as the fallback. Tap the avatar to choose a local PNG up to 2 MB and 1024 px per dimension. Use **Settings → Profile** to reset the picture.
 - Swipe Popular Cheats, tap a neighbour or arrow, or select a dot. You can drag across multiple cards, reverse a snap or leave the page while cards are moving. Star and switch actions affect the centred utility. Tap a card or hold its switch for details.
@@ -30,6 +32,12 @@ All pages use translucent black panels, solid controls and padded high-resolutio
 Go to **Formatting → Labels → New label → Custom label**. Enter a name and a format such as `{level.name}  {progress:0.0}%  /  {fps:0} FPS`. Tap Apply. **Appearance → Font** previews 12 faces in their own type. **Centre** aligns the item and its text together. Set a screen anchor before fine-tuning X and Y offsets. Labels start as plain text. Increase BG opacity to add a panel.
 
 Use **General → Event** on a label, HUD, image or component to create an event, select an existing one or edit the current link. Use **Back to item** to return. An event created this way stays available in Events.
+
+## Local previews
+
+- **Cheats → Cosmetics → Preview Studio** lets you choose a frame for each of nine forms, change the colours and preview trails and death effects.
+- **Cheats → Practice → Collision Sandbox** opens a menu-only lane. Play, pause, step, jump or drag the probe through the five obstacle types. The local counters show contacts and time spent clear.
+- Hold **Cheats → Universal → Show Touches** to customise input markers. In **Shapes & images → Draw shape**, drag the twelve handles and choose Apply. Each preset stores the outline, colours, timer, trail and any imported image.
 
 ## Hitboxes and practice tools
 

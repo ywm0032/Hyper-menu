@@ -52,5 +52,15 @@
     line="myCou + 3";c=hx::completeFormat(line,5,false,names);
     CHECK(c.list.size()==1&&c.insert(line,c.list[0])==9&&line=="myCounter + 3");
     CHECK(hx::formatInk("中 {cps.peak}",true).size()==12);
+    line="<if cps > cps.pe>High<else>Low</if>";
+    c=hx::completeFormat(line,16,true,names);
+    CHECK(c.list.size()==1&&c.insert(line,c.list[0])==18);
+    CHECK(line=="<if cps > cps.peak>High<else>Low</if>");
+    vars.set("cps.peak",10);CHECK(hx::format(line,vars).plain=="Low");
+    auto ink=hx::formatInk(line,true);
+    CHECK(ink[8]==hypermenu::studio::Ink::Option&&ink[10]==hypermenu::studio::Ink::Variable);
+    auto quoted=hx::format("{if(input.held,'}','<')}",vars);
+    CHECK(quoted.error.empty()&&quoted.plain=="}");
+    CHECK(hx::format("<if '>' == '>'>Yes</if>",vars).plain=="Yes");
     std::cout<<"Preview forms, five sandbox shapes, input state, conditional colours and completions passed\n";
 }

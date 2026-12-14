@@ -1,9 +1,9 @@
 // Part of the tool schema. Keep the original size, alpha and color keys.
-inline const string touchShapes="Circle|Ring|Rounded square|Square|Triangle|Diamond|Hexagon|Star|Crosshair|Custom image";
+inline const string touchShapes="Circle|Ring|Rounded square|Square|Triangle|Diamond|Hexagon|Star|Crosshair|Custom image|Custom shape";
 inline const string touchEffects="None|Ripple|Pulse|Expand|Shrink|Fade|Bounce";
 inline const string timerModes="Milliseconds|Seconds|Circular|Bar";
 inline const string timerSides="Above|Below|Left|Right|Centre";
-inline const std::array<const char*,7> touchSections={"General","Appearance","Custom Images","Timer","Trails","Animations","Input Information"};
+inline const std::array<const char*,7> touchSections={"General","Appearance","Shapes & images","Timer","Trails","Animations","Input Information"};
 inline const std::array<Fields,7> touchTabs={{
     {
         {"shape","Shape","Circle",touchShapes},{"size","Touch radius",8,2,40,.5},{"alpha","Opacity",.8,.05,1,.05},
@@ -15,7 +15,8 @@ inline const std::array<Fields,7> touchTabs={{
         tintField("holding","Holding","#AB65FF"),tintField("released","Released","#71DEFF")
     },{
         {"imageScale","Image scale",1,.25,4,.05},{"imageAngle","Rotation",0,-180,180,5},
-        flagField("tint","Tint image"),tintField("imageColour","Image colour","#BD90FF")
+        flagField("tint","Tint image"),tintField("imageColour","Image colour","#BD90FF"),
+        {"outlineShape","Draw shape",string(input::TouchOutline::initial),"touch-outline"}
     },{
         flagField("timer","Hold timer"),{"timerStyle","Format","Milliseconds",timerModes},
         {"font","Font","Roboto Mono","Inter|Inter Bold|Roboto Mono|GD Big|GD Chat|GD Gold|Inter Light|Inter Black|Roboto Mono Bold|GD 01|GD 05|GD 12"},

@@ -90,6 +90,7 @@
         plainIcon("hm-right.png"_spr,x+w-10,y,10,next,18,pageNo+1<count?white:muted);
     }
     std::string fieldValue(hx::Field const& f,hx::Bag const& bag){
+        if(f.options=="touch-outline")return "Edit outline";
         auto v=f.read(bag);
         if(f.options=="bool")return bag.yes(f.key,f.initial=="1")?"On":"Off";
         if(f.options.starts_with("@")){
@@ -122,12 +123,14 @@
     }
     void applyField(hx::Bag& bag,hx::Field const& field,std::string const& value){
         bag.put(field.key,value);
+        if(field.options=="touch-outline")bag.put("shape","Custom shape");
         if(page==1&&tool==hx::Boxes&&hx::boxAppearance(field.key))bag.put("renderer","Custom");
     }
     void fieldSelect(int index){
         if(index<0||index>=int(fields.size()))return;
         auto bag=inspectBag();if(!bag)return;
         auto f=fields[index];auto v=f.read(*bag);
+        if(f.options=="touch-outline")outlineDraft=inputfx::TouchOutline(v);
         if(f.options=="bool"){applyField(*bag,f,v!="1"?"1":"0");changed();return;}
         choices.clear();
         if(f.options.starts_with("@")){
@@ -158,6 +161,7 @@
         sliderKnob->setPositionX(sliderLeft+float((val-editing.lo)/(editing.hi-editing.lo))*sliderSpan);
     }
     void fieldEditor(){
+        if(editing.options=="touch-outline"){outlineEditor();return;}
         if(choosingColour()){colourDialog();return;}
         const float x=23,w=width-x-12;
         surface(x,18,w,191);
@@ -272,6 +276,9 @@
                 toast("Import a PNG, JPEG or WebP first",Notice::Info);return true;
             }
             applyField(*bag,editing,value);
+            if(page==1&&tool==hx::TouchDots&&editing.key=="shape"&&value=="Custom shape"){
+                touchTab=2;propertyPage=0;
+            }
             if(editing.key=="variable"&&kind==hx::Label&&page==3&&value!="0"){
                 auto token="{"+choices[i].second+"}";auto source=bag->get("text");
                 if(source.find(token)==source.npos)bag->put("text",source+" "+token);
