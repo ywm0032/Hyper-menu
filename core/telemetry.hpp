@@ -35,6 +35,22 @@ struct FrameTarget {
         return target>0&&!paused&&requested>0&&requested<.05&&std::abs(requested-target)>.0000001;
     }
 };
+// Rendering, the driver's swap and native waits all consume the same budget.
+// Keep absolute deadlines, dropping missed frames after a stall.
+struct FramePacer {
+    double next=0,step=0;
+    double deadline(double now,double interval){
+        if(!std::isfinite(now)||!std::isfinite(interval)||interval<=0||interval>=.05){
+            next=step=0;return 0;
+        }
+        if(interval!=step||now-next>=interval||next-now>interval+.000001){
+            step=interval;next=now+step;return 0;
+        }
+        double due=next;
+        next+=step;
+        return due>now?due:0;
+    }
+};
 struct Sample {double t,x,y;float progress;int state;};
 struct Input {double t;bool down;int key;};
 struct Attempt {

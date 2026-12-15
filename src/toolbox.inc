@@ -97,6 +97,15 @@
         for(size_t i=0;i<lines.size();++i)label(lines[i],x+10,135-i*20,7.6f,i?muted:white,w*.47f);
         if(tool==SessionInfo)label("Personal best   "+decimal(lab.record,2)+"%",x+10,55,7.5f,purple);
     }
+    CCLabelBMFont* fpsReadout=nullptr;
+    double nextReadout=0;
+    void updateFpsReadout(){
+        if(!fpsReadout||nowSeconds()<nextReadout)return;
+        nextReadout=nowSeconds()+.2;
+        std::string value=lab.frames.rate>0?hx::decimal(lab.frames.rate,1)+" FPS":"Measuring...";
+        if(lab.cap.target>0)value+=(gameplayFrames()?"   /   Game ":"   /   Menu ")+hx::decimal(1./lab.cap.target,0);
+        fpsReadout->setString(value.c_str());
+    }
     bool showReport=false;
     void advancedTool(){
         const float x=22,w=width-34;
@@ -160,8 +169,13 @@
             if(tool==hx::Challenge)label("Consecutive runs   "+std::to_string(lab.stats.successes)+"      Wins   "+std::to_string(mod()->getSavedValue<int>(lab.key+"wins",0)),x+10,83,8,purple,w-20);
             if(tool==hx::Fps){
                 button(lab.showFps?"FPS display on":"FPS display off",x+8,80,104,21,1146,lab.showFps);
-                label("Measured   "+hx::decimal(lab.frames.rate,1)+" FPS",x+122,90,8,white,w-135);
-                label("Menu FPS also applies while paused. Resume to test Gameplay FPS.",x+9,60,7.1f,muted,w-18);
+                fpsReadout=menuFont("Measuring...","hm-ui-bold.fnt"_spr);
+                if(fpsReadout){
+                    fpsReadout->setAnchorPoint({0,.5f});fpsReadout->setPosition({x+122,90});
+                    fpsReadout->setScale(hypermenu::fontScale(8,fpsReadout->getContentSize().height));
+                    canvas->addChild(fpsReadout,2);nextReadout=0;updateFpsReadout();
+                }
+                label("Menu FPS applies while paused. Resume to measure Gameplay FPS.",x+9,60,7.1f,muted,w-18);
             }else if(!extra&&pages==1)label(lab.cfg.suspended[tool]>=0?"Suspended by a conflicting tool":lab.cfg.enabled[tool]&&!lab.cfg.active[tool]?"Waiting for the selected mode":"Tap a value to change it.",x+9,60,7.1f,muted,w-20);
         }
         toolFooter(x,w);

@@ -67,8 +67,26 @@
     for(auto const& group:hx::touchTabs)for(auto const& f:group){
         CHECK(keys.insert(f.key).second&&f.restored(f.initial)==f.initial);
     }
+    CHECK(keys.insert("ringWidth").second);
     CHECK(keys.size()+2==hx::options(hx::TouchDots).size());
-    CHECK(hx::simpleTouchFields.size()==3);
+    CHECK(hx::simpleTouchFields.size()==4);
+    CHECK(hx::ringWidthField.restored("0")=="1"&&hx::ringWidthField.restored("27")=="4");
+    CHECK(hx::ringWidthField.restored("broken")=="2");
+    for(int n=4;n<=16;++n){
+        auto width=.25f*n;
+        hx::Bag saved;saved.set("ringWidth",width);CHECK(input::Style(saved).ringWidth==width);
+        auto pixels=input::ringPixels(width);
+        constexpr int side=input::ringSide;
+        double area=0;
+        auto alpha=[&](int x,int y){return pixels[(y*side+x)*4+3];};
+        for(int y=0;y<side;++y)for(int x=0;x<side;++x){
+            CHECK(alpha(x,y)==alpha(y,x)&&alpha(x,y)==alpha(side-1-x,y));
+            area+=alpha(x,y)/255.;
+        }
+        auto unit=input::ringSpan/side;
+        CHECK(!alpha(side/2,side/2)&&!alpha(side/2,0));
+        CHECK(std::abs(area*unit*unit/(2*input::pi*input::ringRadius*width)-1)<.01);
+    }
     for(auto& f:hx::simpleTouchFields)CHECK(keys.contains(f.key));
     hx::Bag quick;
     quick.put("color","#12AB56");quick.put("shape","Custom image");quick.set("separate",1);
@@ -95,6 +113,28 @@
         CHECK(input::pose(*one,s,104.,false).alpha==0);
         CHECK(taps.release(2,false,104.,true)&&!taps.prune(105.,s,false));
         CHECK(taps.begin(1,false,{23,25,106.})->ring(106.)==0);
+    }
+    // Short taps can end before the first draw. Cancellation, retries and
+    // long holds must never leave a ring or a ghost timer behind.
+    for(bool reduced:{true,false})for(bool trail:{true,false}){
+        quick.set("trail",trail);
+        input::Style simple(quick);
+        input::Tracks batch;
+        auto tap=batch.begin(0,false,{15,10,1});
+        CHECK(tap&&batch.release(0,false,1.001)&&!batch.held);
+        CHECK(batch.prune(1.08,simple,reduced)&&tap->ring(1.08)==0);
+        CHECK(input::pose(*tap,simple,1.08,reduced).alpha==1);
+        tap->shown=true;
+        CHECK(!batch.prune(1.09,simple,reduced));
+        tap=batch.begin(0,false,{25,18,2});
+        CHECK(tap&&batch.release(0,false,2.004));
+        tap->shown=true;
+        CHECK(batch.prune(2.025,simple,reduced)&&!batch.prune(2.06,simple,reduced));
+        CHECK(batch.begin(0,false,{25,18,3})&&batch.release(0,false,3.001,true));
+        CHECK(!batch.prune(3.002,simple,reduced));
+        CHECK(batch.begin(0,false,{25,18,4})&&batch.release(0,false,4.01));
+        CHECK(!batch.prune(5,simple,reduced));
+        batch.clear();CHECK(!batch.held&&!batch.presses);
     }
     quick.set("advancedTouch",1);CHECK(input::Style(quick).shape==input::Shape::Image);
     input::TouchOutline outline;

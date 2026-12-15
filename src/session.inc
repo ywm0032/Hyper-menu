@@ -263,33 +263,7 @@ double processMemory(){
 #endif
     return 0;
 }
-void frameLimit(bool game){
-    lab.load();auto d=CCDirector::sharedDirector();if(!d)return;
-    lab.frameWarn=lab.opt(hx::FrameTime).n("threshold",25);
-    const double fps=lab.cfg.enabled[hx::Fps]?lab.opt(hx::Fps).n(game?"fps":"menu",game?120:60,30,1000):0;
-    const double interval=lab.cap.select(d->getAnimationInterval(),fps);
-    if(interval>0&&!d->isPaused())d->setAnimationInterval(interval);
-    lab.nextFrameCheck=0;
-#ifdef GEODE_IS_WINDOWS
-    using SetSwap=BOOL(WINAPI*)(int);
-    using GetSwap=int(WINAPI*)();
-    static int saved=-1;
-    if(lab.cfg.enabled[hx::Vsync]||saved>=0){
-        auto setSwap=reinterpret_cast<SetSwap>(wglGetProcAddress("wglSwapIntervalEXT"));
-        auto getSwap=reinterpret_cast<GetSwap>(wglGetProcAddress("wglGetSwapIntervalEXT"));
-        // Some Windows OpenGL drivers return non-callable sentinel values.
-        auto callable=[](auto proc){
-            auto address=reinterpret_cast<std::uintptr_t>(proc);
-            return address>3&&address!=std::numeric_limits<std::uintptr_t>::max();
-        };
-        if(wglGetCurrentContext()&&callable(setSwap)&&callable(getSwap)){
-            if(saved<0)saved=getSwap();
-            setSwap(lab.cfg.enabled[hx::Vsync]?int(lab.opt(hx::Vsync).yes("on",true)):saved);
-            if(!lab.cfg.enabled[hx::Vsync])saved=-1;
-        }
-    }
-#endif
-}
+#include "frame_pacing.inc"
 void musicSettings(PlayLayer* l){
     auto audio=FMODAudioEngine::get();if(!audio)return;
     bool use=l&&lab.on(hx::Music)&&l->m_isPracticeMode;
@@ -314,7 +288,7 @@ void sampleVariables(PlayLayer* l,bool slow){
     auto& v=lab.vars;auto& s=lab.stats;auto& r=s.current;
     auto p=l?l->m_player1:nullptr;auto level=l?l->m_level:nullptr;
     v.set("fps",lab.frames.rate);v.set("fps.average",s.average);v.set("fps.minimum",s.low);v.set("fps.maximum",s.maximum);
-    v.set("fps.limit",1./std::max(.0001,CCDirector::sharedDirector()->getAnimationInterval()));
+    v.set("fps.limit",1./std::max(.0001,lab.cap.target>0?lab.cap.target:CCDirector::sharedDirector()->getAnimationInterval()));
     v.set("frameTime",s.frame);v.set("frameSpikes",s.spikes);v.set("tps",lab.tps);v.set("inputDelay",lab.inputDelay);
     v.set("cps",r.cps());v.set("cps.maximum",r.peak);v.set("cps.average",r.clicks/std::max(1.,r.time));
     v.set("cps.peak",r.peak);v.put("input.state",r.state());

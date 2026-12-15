@@ -9,6 +9,7 @@ void detachSession(PlayLayer* game){
     if(!game||game!=lab.owner)return;
     // Releasing a key normally reapplies every gameplay setting. During exit
     // the old players, checkpoint UI and platform controls may already be gone.
+    HyperTouchFeedback::clearFor(game);
     lab.speedHeld=false;lab.shortcutAction=-1;lab.finish();lab.remember();
     musicSettings(nullptr);lab.forget(game);
     lab.resolve(nullptr);frameLimit(false);
@@ -22,7 +23,7 @@ void attachSession(PlayLayer* game){
     if(enabled(hx::AutoPractice)&&!game->m_isPracticeMode)game->togglePracticeMode(true);
     frameLimit(true);refreshHUD(game);
     if(!game->getChildByID("ywm0032.hyper-menu/overlay")){
-        HyperOverlay::mount(game,game);HyperTouchFeedback::mount(game);
+        HyperOverlay::mount(game,game);
     }
 }
 // A lethal boundary may have no GameObject. Only treat objectless deaths
@@ -119,6 +120,7 @@ public:
         if(PlayLayer::get()!=this)return;
         attachSession(this);
         if(lab.owner==this){
+            HyperTouchFeedback::clearFor(this);
             lab.resolve(this);updateProtection(this);frameLimit(true);lab.lastClock=0;lab.musicSync=true;
             lab.fire("onResume");lab.dirty=true;
         }
@@ -490,6 +492,21 @@ class $modify(HyperFrameInterval,CCDisplayLinkDirector){
         CCDisplayLinkDirector::setAnimationInterval(lab.cap.shouldRestore(seconds,isPaused())?lab.cap.target:seconds);
     }
 };
+#ifdef GEODE_IS_WINDOWS
+// The application timer can also be changed without going through CCDirector.
+class $modify(HyperApplicationFrames,CCApplication){
+    void setAnimationInterval(double seconds){
+        auto d=CCDirector::sharedDirector();
+        CCApplication::setAnimationInterval(d&&lab.cap.shouldRestore(seconds,d->isPaused())?lab.cap.target:seconds);
+    }
+};
+#endif
+class $modify(HyperVideoSettings,GameManager){
+    void updateCustomFPS(){
+        GameManager::updateCustomFPS();
+        if(lab.cap.target>0)lab.nextFrameCheck=0;
+    }
+};
 void measuredFpsLabel(CCScene* scene){
     if(!scene)return;
     constexpr char id[]="ywm0032.hyper-menu/measured-fps";
@@ -509,23 +526,37 @@ void measuredFpsLabel(CCScene* scene){
     }else label->setString(value.c_str());
 }
 class $modify(HyperFrames,CCDirector){
+    void pause(){
+        if(lab.loaded&&!isPaused()){
+            if(auto v=HyperTouchFeedback::current(false))v->clear();
+            // Cocos saves the current interval for resume. Give it the real
+            // original value before it installs the background interval.
+            setRenderRate(this,0);
+            lab.frames={};framePacer={};
+        }
+        CCDirector::pause();
+    }
+    void resume(){
+        CCDirector::resume();
+        lab.nextFrameCheck=0;
+        if(lab.loaded&&!isPaused())frameLimit(gameplayFrames());
+    }
     void drawScene(){
-        if(lab.loaded){
-            if(isPaused())lab.frames={};
-            else{
-                double now=nowSeconds();
-                double dt=lab.frames.sample(now);
-                if(dt&&lab.owner&&lab.attached&&!lab.owner->m_isPaused)lab.stats.tick(dt,lab.frameWarn);
-                if(now>=lab.nextFrameCheck){
-                    lab.nextFrameCheck=now+.25;
-                    if(lab.cap.shouldRestore(getAnimationInterval(),false))setAnimationInterval(lab.cap.target);
-                }
-                if(now>=lab.nextFpsLabel){
-                    measuredFpsLabel(getRunningScene());lab.nextFpsLabel=now+.2;
-                    lab.vars.set("fps",lab.frames.rate);
-                }
-            }
+        if(lab.loaded&&!isPaused()){
+            auto now=nowSeconds();
+            if(now>=lab.nextFrameCheck)frameLimit(gameplayFrames());
+            if(lab.cap.target>0&&getAnimationInterval()<.05)paceFrame(now);
+            else framePacer={};
         }
         CCDirector::drawScene();
+        if(!lab.loaded||isPaused())return;
+        // Sample exactly once per completed draw, with native waits included.
+        double now=nowSeconds();
+        double dt=lab.frames.sample(now);
+        if(dt&&gameplayFrames())lab.stats.tick(dt,lab.frameWarn);
+        if(now>=lab.nextFpsLabel){
+            measuredFpsLabel(getRunningScene());lab.nextFpsLabel=now+.2;
+            lab.vars.set("fps",lab.frames.rate);
+        }
     }
 };

@@ -52,7 +52,7 @@
         }
         text(canvas,"Hold or drag here",x+pw/2,32,8.4f,muted,false,pw-12);
         auto const& a=lab.opt(tool);
-        surface(rx,54,rw,124);
+        surface(rx,21,rw,157);
         auto swatch=control(rx+6,137,rw-12,33,1200);
         roundedAsset(swatch,buttonTexture(false),0,0,rw-12,33,6,white);
         text(swatch,"Circle colour",12-rw/2,0,9.3f,white,true,rw-88,true);
@@ -60,13 +60,14 @@
         text(swatch,fields[0].read(a),rw/2-53,0,8.2f,muted,false,43);
         for(int i=1;i<=2;++i){
             auto& f=fields[i];
-            float y=154-35*i;
+            float y=150-30*i;
             label(f.name,rx+12,y,9.3f,white,rw-60);
             actions.push_back({CCRect(rx+4,y-15,rw-8,30),1200+i});
             switcher(rx+rw-39,y-6,1200+i,a.yes(f.key));
         }
-        separator(rx+10,102,rw-20);
-        text(canvas,"The ring fills in 3 seconds.",rx+rw/2,34,8.4f,purple,false,rw-5,true);
+        separator(rx+10,105,rw-20);
+        fieldCell(rx+6,49,rw-12,24,3);
+        text(canvas,"The ring fills in 3 seconds.",rx+rw/2,34,8.4f,purple,false,rw-12,true);
     }
     void touchDeck(){
         const float x=22,w=width-34;

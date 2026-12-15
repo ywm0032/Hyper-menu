@@ -43,8 +43,14 @@ Open **Cheats → Utilities**. **Unlock Demons** makes Clubstep, Theory of Every
 
 - **Cheats → Cosmetics → Preview Studio** lets you choose a frame for each of nine forms, change the colours and preview trails and death effects.
 - **Cheats → Practice → Collision Sandbox** opens a menu-only lane. Play, pause, step, jump or drag the probe through the five obstacle types. The local counters show contacts and time spent clear.
-- Hold **Cheats → Universal → Show Touches** or tap its gear. Choose a circle colour, an optional trail and a hold timer. The ring fills clockwise over three seconds and stays full. The timer continues until release.
+- Enable **Cheats → Universal → Show Touches**. Hold its name or tap its gear to set the colour, ring width, trail and timer. Each finger gets one dot. Short taps stay visible for at least one drawing frame. The round-ended ring fills clockwise over three seconds and stays full. The timer continues until release.
 - **Advanced** keeps your effects, shapes and four preset slots. In **Shapes & images → Draw shape**, drag the twelve handles and choose Apply. Each preset stores the outline, colours, timer, trail and any imported image.
+
+## FPS Bypass
+
+Open **Cheats → Performance → FPS Bypass**. Enable the switch and set Gameplay FPS and Menu FPS separately. The game uses Menu FPS during level pauses. The live readout shows measured FPS beside the active target. Switch on **FPS display** to keep measuring after you close the panel.
+
+Try 30, 60 and 120 in the same scene. The frame timer waits only for unused time in each frame. On Android, Hyper Menu requests the selected rate from the game surface. On Windows, enabling **VSync Control** takes priority over automatic VSync handling. Turning off FPS Bypass restores the previous timing settings. Screen refresh, driver limits and rendering load can still limit the result.
 
 ## Hitboxes and practice tools
 

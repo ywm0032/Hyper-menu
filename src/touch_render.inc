@@ -127,9 +127,14 @@ inline void trail(CCDrawNode* d,inputfx::Track const& t,inputfx::Style const& st
 class TouchCanvas final:public CCNodeRGBA {
     struct View {
         CCSprite* image=nullptr;
+        CCProgressTimer* ring=nullptr;
+        CCSprite *start=nullptr,*tip=nullptr;
         std::array<CCLabelBMFont*,10> labels{};
         void hide(){
             if(image)image->setVisible(false);
+            if(ring)ring->setVisible(false);
+            if(start)start->setVisible(false);
+            if(tip)tip->setVisible(false);
             for(auto label:labels)if(label)label->setVisible(false);
         }
     };
@@ -138,7 +143,7 @@ class TouchCanvas final:public CCNodeRGBA {
     inputfx::Style style{lab.opt(hx::TouchDots)};
     unsigned revision=0;
     CCDrawNode *canvas=nullptr,*inkLayer=nullptr;
-    Ref<CCTexture2D> texture;
+    Ref<CCTexture2D> texture,annulus;
     CCSize bounds{};
     bool drawn=false,preview=false,reduced=false,fixedStyle=false;
     char const* face=nullptr;
@@ -148,13 +153,16 @@ class TouchCanvas final:public CCNodeRGBA {
     double paintFade=1;
     int paintColour=0;
     float paintWidth=3;
-    bool show()const{return preview||lab.on(hx::TouchDots);}
-    bool painting()const{return !preview&&lab.on(hx::PaintInput);}
+    bool show()const{return preview||lab.cfg.enabled[hx::TouchDots];}
+    bool painting()const{return !preview&&lab.owner&&!lab.owner->m_isPaused&&lab.on(hx::PaintInput);}
     void sync(){
         if(fixedStyle||revision==touchRevision)return;
         clear();
         for(auto& v:views){
             if(v.image)v.image->removeFromParent();
+            if(v.ring)v.ring->removeFromParent();
+            if(v.start)v.start->removeFromParent();
+            if(v.tip)v.tip->removeFromParent();
             for(auto label:v.labels)if(label)label->removeFromParent();
             v={};
         }
@@ -165,6 +173,48 @@ class TouchCanvas final:public CCNodeRGBA {
         auto const& paint=lab.opt(hx::PaintInput);
         paintFade=paint.n("fade",1,.2,5);paintWidth=float(paint.n("size",3));paintColour=paint.color("color");
         texture=show()&&style.shape==inputfx::Shape::Image?TouchStorage::texture():nullptr;
+        prepareRing();
+    }
+    void prepareRing(){
+        annulus=nullptr;
+        if(show()&&style.simple){
+            auto pixels=inputfx::ringPixels(style.ringWidth);
+            constexpr int side=inputfx::ringSide;
+            auto mask=new CCTexture2D;
+            if(mask->initWithData(pixels.data(),kCCTexture2DPixelFormat_RGBA8888,side,side,CCSize(side,side))){
+                mask->setAntiAliasTexParameters();annulus=mask;
+            }
+            mask->release();
+        }
+    }
+    void holdRing(View& v,CCPoint p,float turn){
+        if(turn<=0)return;
+        const auto width=style.ringWidth,r=inputfx::ringRadius;
+        if(!v.ring&&annulus){
+            if(auto sprite=CCSprite::createWithTexture(annulus)){
+                sprite->setBlendFunc({GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA});
+                sprite->setOpacityModifyRGB(false);
+                sprite->setColor(colour(style.fill));
+                v.ring=CCProgressTimer::create(sprite);
+                if(v.ring){
+                    v.ring->setType(kCCProgressTimerTypeRadial);
+                    v.ring->setReverseDirection(false);
+                    v.ring->setAnchorPoint({.5f,.5f});
+                    v.ring->setScale(inputfx::ringSpan/std::max(1.f,sprite->getContentSize().width));
+                    addChild(v.ring,3);
+                }
+            }
+        }
+        if(v.ring){
+            v.ring->setPosition(p);v.ring->setPercentage(turn*100);v.ring->setVisible(true);
+        }else touchart::arc(inkLayer,p,r,width,turn,ink(style.fill));
+        if(turn>=1)return;
+        auto cap=[&](CCSprite*& dot,CCPoint point){
+            if(!dot)dot=asset(this,"hm-dot.png"_spr,point.x,point.y,width,width,colour(style.fill),255,3);
+            if(dot){dot->setPosition(point);dot->setVisible(true);}
+        };
+        cap(v.start,{p.x,p.y+r});
+        cap(v.tip,touchart::polar(p,r,inputfx::pi*(.5f-2*turn)));
     }
     void caption(View& v,int row,char const* value,float x,float y,float size,int color,float alpha){
         auto& label=v.labels[row];
@@ -187,7 +237,7 @@ class TouchCanvas final:public CCNodeRGBA {
             if(!t.down)return;
             // The ring always tracks elapsed wall time, independent of the
             // optional clock, motion preferences and gameplay time scale.
-            touchart::arc(inkLayer,{x,y},radius+3.5f,1.65f,t.ring(now),ink(style.fill));
+            holdRing(v,{x,y},t.ring(now));
             if(style.timer){
                 std::snprintf(buf,sizeof(buf),"%d.%02d s",ms/1000,(ms/10)%100);
                 float gap=radius+14;
@@ -253,6 +303,7 @@ class TouchCanvas final:public CCNodeRGBA {
         int c=style.separate?inputfx::rainbow(float(t.ordinal%24)*.618034f):pose.colour;
         touchart::trail(canvas,t,style,now,reduced,style.separate?c:style.trailColour);
         if(pose.alpha<=0)return;
+        t.shown=true;
         float alpha=style.alpha*pose.alpha;
         auto pos=CCPoint{t.head.x,t.head.y};
         bool image=style.shape==inputfx::Shape::Image&&texture;
@@ -262,7 +313,11 @@ class TouchCanvas final:public CCNodeRGBA {
         if(style.shadow&&!image)touchart::shape(canvas,form,{pos.x+1,pos.y-1.6f},r,0,ink(0,alpha*.5),{},&style.custom);
         if(style.glow>0)for(int i=3;i>=1;--i)
             touchart::shape(canvas,form,pos,r*(1+i*.18f),0,ink(c,style.glow*alpha*(4-i)*.09f),{},&style.custom);
-        if(image){
+        if(style.simple){
+            if(!view.image)view.image=asset(this,"hm-dot.png"_spr,pos.x,pos.y,2*r,2*r,colour(c),GLubyte(255*alpha),2);
+            if(view.image){view.image->setPosition(pos);view.image->setVisible(true);}
+            else touchart::shape(canvas,form,pos,r,0,ink(c,alpha),{});
+        }else if(image){
             if(!view.image){
                 view.image=CCSprite::createWithTexture(texture);
                 if(view.image){
@@ -293,11 +348,14 @@ public:
         if(example){
             self->fixedStyle=true;self->style=inputfx::Style(*example);
             self->face=self->style.simple?"studio-mono.fnt"_spr:labelFont(*example);self->reduced=quietMotion();
+            self->prepareRing();
         }
         self->canvas=CCDrawNode::create();self->inkLayer=CCDrawNode::create();
         if(!self->canvas||!self->inkLayer)return nullptr;
         self->addChild(self->canvas,1);self->addChild(self->inkLayer,3);
-        parent->addChild(self,5);self->sync();self->scheduleUpdate();return self;
+        parent->addChild(self,preview?5:9980);self->sync();
+        if(preview)self->scheduleUpdate();
+        return self;
     }
     bool inside(CCPoint p)const{return p.x>=0&&p.y>=0&&p.x<=bounds.width&&p.y<=bounds.height;}
     bool hasImage()const{return bool(texture);}
@@ -307,8 +365,19 @@ public:
         for(auto& v:views)v.hide();
     }
     bool accepts(){
-        return preview||(lab.owner&&getParent()&&getParent()->getParent()==lab.owner&&!lab.owner->m_isPaused&&
-                       !lab.menuOpen&&(show()||painting()));
+        if(preview)return true;
+        auto director=CCDirector::sharedDirector();
+        return getParent()&&director&&getParent()==director->getRunningScene()&&!director->isPaused()&&
+            !lab.menuOpen&&!lab.capturing&&(show()||painting());
+    }
+    void visit()override{
+        // Gameplay can pause or step its scheduler. Sample once at render time
+        // after the queued touch events, independent of all physics substeps.
+        if(!preview)update(0);
+        CCNodeRGBA::visit();
+    }
+    void onExit()override{
+        clear();CCNodeRGBA::onExit();
     }
     void keyEvent(int code,bool down){
         if(!accepts())return;
@@ -334,6 +403,10 @@ public:
         int id=touch->getID();
         auto now=nowSeconds();
         if(!phase){
+            if(!preview){
+                auto size=CCDirector::sharedDirector()->getWinSize();
+                if(bounds.width!=size.width||bounds.height!=size.height){bounds=size;clear();}
+            }
             if((preview&&!inside(pos))||(!style.pointers&&!painting()))return false;
             return touches.begin(id,false,{pos.x,pos.y,now})!=nullptr;
         }

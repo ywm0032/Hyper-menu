@@ -7,10 +7,14 @@
 #include <Geode/modify/PlayerObject.hpp>
 #include <Geode/modify/GameObject.hpp>
 #include <Geode/modify/CCKeyboardDispatcher.hpp>
+#include <Geode/modify/CCTouchDispatcher.hpp>
+#include <Geode/modify/UILayer.hpp>
+#include <Geode/cocos/misc_nodes/CCProgressTimer.h>
 #include <Geode/cocos/support/zip_support/ZipUtils.h>
 #include <Geode/modify/HardStreak.hpp>
 #include <Geode/modify/CCDirector.hpp>
 #include <Geode/modify/CCDisplayLinkDirector.hpp>
+#include <Geode/modify/CCApplication.hpp>
 #include <Geode/binding/CheckpointObject.hpp>
 #include <Geode/binding/PlayerCheckpoint.hpp>
 #include <Geode/binding/GhostTrailEffect.hpp>
@@ -43,6 +47,10 @@
 #include <psapi.h>
 #else
 #include <unistd.h>
+#ifdef GEODE_IS_ANDROID
+#include <Geode/cocos/platform/android/jni/JniHelper.h>
+#include <EGL/egl.h>
+#endif
 #endif
 #include <Geode/modify/MenuLayer.hpp>
 #include <Geode/modify/GameManager.hpp>
@@ -87,6 +95,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <thread>
 #include <cmath>
 #include <asp/fs/fs.hpp>
 #include <string>
@@ -97,6 +106,7 @@ namespace {
 constexpr char HUD_ID[]="ywm0032.hyper-menu/attempt-hud";
 constexpr char ORB_ID[]="ywm0032.hyper-menu/orb";
 constexpr char PANEL_ID[]="ywm0032.hyper-menu/panel";
+constexpr char GUIDE_ID[]="ywm0032.hyper-menu/welcome";
 Mod* mod(){return Mod::get();}
 bool flag(std::string const& key,bool def=false){return mod()->getSavedValue<bool>(key,def);}
 void toggle(std::string const& key){mod()->setSavedValue(key,!flag(key));}
@@ -1031,7 +1041,7 @@ class HyperPanel final:public CCLayer {
         // Discard references before dismantling the old page. Finish any
         // interrupted animation at its intended selection when leaving Home.
         active=nullptr;
-        touchPreview=nullptr;
+        touchPreview=nullptr;fpsReadout=nullptr;
         outlineInk=nullptr;outlineSpoke=-1;
         clearPreviews();
         completionCells={};completionCounter=nullptr;completionCaret=-1;
@@ -1255,7 +1265,7 @@ public:
                 invoke(id,true);returnId=-1;return;
             }
         }
-        tickPreviews(dt);
+        tickPreviews(dt);updateFpsReadout();
         if(completionCounter&&nameInput){
             if(completionCaret!=nameInput->getCursorPos())refreshCompletions(true);
             if(auto face=nameInput->getContentLabel()){

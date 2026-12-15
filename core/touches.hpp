@@ -18,6 +18,19 @@ inline std::string presetPrefix(std::string prefix,int bank){
 constexpr int capacity=128;
 constexpr float pi=3.14159265f;
 inline constexpr double ringSeconds=3.;
+inline constexpr double tapSeconds=.055;
+inline constexpr float ringRadius=11.5f,ringSpan=28.f;
+inline constexpr int ringSide=160;
+// One antialiased annulus per style. The renderer only clips its angle during a hold.
+inline std::vector<unsigned char> ringPixels(float width){
+    std::vector<unsigned char> pixels(ringSide*ringSide*4,255);
+    for(int y=0;y<ringSide;++y)for(int x=0;x<ringSide;++x){
+        float radius=std::hypot(x+.5f-ringSide/2,y+.5f-ringSide/2)*ringSpan/ringSide;
+        float edge=width*.5f-std::abs(radius-ringRadius);
+        pixels[4*(y*ringSide+x)+3]=static_cast<unsigned char>(255*std::clamp(.5f+edge/.32f,0.f,1.f));
+    }
+    return pixels;
+}
 enum class Phase {Press,Hold,Release};
 enum class Effect {None,Ripple,Pulse,Expand,Shrink,Fade,Bounce};
 enum class Shape {Circle,Ring,Rounded,Square,Triangle,Diamond,Hexagon,Star,Crosshair,Image,Custom};
@@ -27,15 +40,15 @@ struct Style {
     bool simple,separate,shadow,stateColours,pointers,keys,timer,trail,taper,dots,rainbow,tint;
     int fill,outline,pressed,holding,released,trailColour,timerColour,imageColour;
     int timerStyle,side;
-    float size,alpha,stroke,glow,imageScale,imageAngle,fontSize,interval;
+    float size,alpha,stroke,glow,imageScale,imageAngle,fontSize,interval,ringWidth=2;
     float trailWidth,length,life,trailAlpha,smooth,fadeTime,trailGlow,rate,amount;
     Effect press,hold,release;
     unsigned info=0;
     explicit Style(Bag const& bag){
         simple=!bag.yes("advancedTouch");
         if(simple){
-            // Only the three simple controls affect this view. Leave even an
-            // imported image or a colourful advanced preset intact underneath.
+            // Keep images, advanced presets and their effects intact underneath.
+            ringWidth=float(bag.n("ringWidth",2,1,4));
             fill=outline=pressed=holding=released=trailColour=imageColour=bag.color("color",0xba78ff);
             timer=bag.yes("timer");trail=bag.yes("trail");
             pointers=keys=taper=true;
@@ -77,7 +90,7 @@ inline Point mix(Point a,Point b,float t){
     return {std::lerp(a.x,b.x,t),std::lerp(a.y,b.y,t),std::lerp(a.t,b.t,double(t))};
 }
 struct Track {
-    bool used=false,down=false,key=false;
+    bool used=false,down=false,key=false,shown=false;
     int id=0;
     unsigned ordinal=0;
     double began=0,ended=0,gap=-1;
@@ -86,6 +99,12 @@ struct Track {
     std::array<Point,capacity> points{};
     int count=0,next=0;
     double duration(double now)const{return std::max(0.,(down?now:ended)-began);}
+    bool briefTap(double now)const{
+        // A down/up pair can arrive in the same input batch. Give just the dot
+        // a minimum exposure, even on a late frame. Never replay stale presses.
+        return used&&!down&&ended-began<tapSeconds&&
+            (now-began<tapSeconds||(!shown&&now-ended<.5));
+    }
     float ring(double now)const{
         return down&&std::isfinite(now)?float(std::min(1.,duration(now)/ringSeconds)):0.f;
     }
@@ -93,7 +112,7 @@ struct Track {
     Point at(int i)const{return points[(next-1-i+capacity)%capacity];}
     void push(Point p){points[next]=p;next=(next+1)%capacity;count=std::min(capacity,count+1);}
     void start(int number,bool keyboard,unsigned order,Point p,double interval){
-        id=number;key=keyboard;ordinal=order;used=down=true;
+        id=number;key=keyboard;ordinal=order;used=down=true;shown=false;
         began=p.t;ended=0;gap=interval;speed=0;head=p;
         next=count=0;push(p);
     }
@@ -152,7 +171,8 @@ struct Tracks {
         for(auto& t:list)if(t.used){
             t.prune(now,style.life);
             auto end=reduced||style.release==Effect::None?0:.32/style.rate;
-            if(!t.down&&now-t.ended>=end&&(!style.trail||t.count<2))t.used=false;
+            if(!t.down&&now-t.ended>=end&&(!style.trail||t.count<2)&&
+                !(style.simple&&t.briefTap(now)))t.used=false;
             active|=t.used;
         }
         return active;
@@ -168,6 +188,7 @@ inline Pose pose(Track const& t,Style const& s,double now,bool reduced){
     double age=t.duration(now)*s.rate;
     p.phase=!t.down?Phase::Release:age<.16?Phase::Press:Phase::Hold;
     p.colour=!s.stateColours?s.fill:p.phase==Phase::Press?s.pressed:p.phase==Phase::Hold?s.holding:s.released;
+    if(s.simple&&t.briefTap(now))return p;
     auto effect=p.phase==Phase::Press?s.press:t.down?s.hold:s.release;
     float u=t.down?(p.phase==Phase::Press?float(age/.16):float(std::fmod((age-.16)*1.2,1.))):
         std::clamp(float((now-t.ended)*s.rate/.32),0.f,1.f);

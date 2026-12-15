@@ -42,6 +42,29 @@
     CHECK(cap.select(1./240,60)==1./60&&cap.select(1./60,0)==1./120);
     CHECK(!cap.shouldRestore(1./240,false)&&!cap.select(1./240,0));
 
+    // Simulate an uncapped renderer, an existing limiter and late frames.
+    hx::FramePacer pacer;
+    double now=300.;
+    for(double rate:{120.,30.,60.,90.,144.,240.,360.,1000.,60.}){
+        const auto step=1./rate;
+        CHECK(!pacer.deadline(now,step));
+        double start=now;
+        for(int i=1;i<=600;++i){
+            now+=step*(i%3?.15:.92);
+            auto due=pacer.deadline(now,step);
+            CHECK(due>now&&due-now<step+.000001);
+            now=due;
+        }
+        CHECK(std::abs(now-start-600*step)<.00001);
+    }
+    CHECK(!pacer.deadline(now,0));
+    CHECK(!pacer.deadline(0,1./60));
+    for(int i=1;i<=90;++i)CHECK(pacer.deadline(i/60.,1./60)-i/60.<.000001);
+    CHECK(!pacer.deadline(10,1./60));
+    CHECK(std::abs(pacer.deadline(10.001,1./60)-(10+1./60))<1e-8);
+    CHECK(!pacer.deadline(10.01,.2)&&!pacer.step);
+    CHECK(!pacer.deadline(std::numeric_limits<double>::infinity(),1./120)&&!pacer.step);
+    CHECK(!pacer.deadline(8,1./60)&&!pacer.deadline(7,1./60));
     hx::Project doc;int hud=doc.add(hx::Hud);
     CHECK(!doc.addLabel("","  \n"));
     int label=doc.addLabel("Speed","FPS {fps:0}",hud);

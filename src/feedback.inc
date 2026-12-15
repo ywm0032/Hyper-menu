@@ -1,35 +1,72 @@
 #include "touch_render.inc"
-// The observer is non-swallowing. Overlay nodes do not register delegates.
-class HyperTouchFeedback final:public CCLayer {
+// The display belongs to the running scene, outside the gameplay camera and
+// its shaders. Create it lazily, even if the tool was enabled mid-attempt.
+struct HyperTouchFeedback {
     static constexpr char id[]="ywm0032.hyper-menu/touch-feedback";
-    TouchCanvas* view=nullptr;
-public:
-    static HyperTouchFeedback* find(PlayLayer* game){
-        return game?static_cast<HyperTouchFeedback*>(game->getChildByID(id)):nullptr;
+    static TouchCanvas* current(bool create){
+        auto d=CCDirector::sharedDirector();
+        auto scene=d?d->getRunningScene():nullptr;
+        if(!scene)return nullptr;
+        auto view=static_cast<TouchCanvas*>(scene->getChildByID(id));
+        if(!view&&create){
+            view=TouchCanvas::make(scene,d->getWinSize(),false);
+            if(view)view->setID(id);
+        }
+        return view;
     }
     static void clearFor(PlayLayer* game){
-        if(auto layer=find(game))layer->view->clear();
+        if(lab.owner==game)if(auto view=current(false))view->clear();
     }
     static void key(PlayLayer* game,int code,bool down){
-        if(auto layer=find(game))layer->view->keyEvent(code,down);
+        if(game==lab.owner&&!game->m_isPaused)if(auto view=current(down))view->keyEvent(code,down);
     }
-    static void mount(PlayLayer* game){
-        if(!game||find(game))return;
-        auto v=new HyperTouchFeedback;
-        if(!v->init()){delete v;return;}
-        v->autorelease();v->setID(id);
-        v->view=TouchCanvas::make(v,CCDirector::sharedDirector()->getWinSize(),false);
-        if(!v->view)return;
-        v->setTouchEnabled(true);game->addChild(v,96);
+    static TouchCanvas* input(unsigned phase){
+        if(!lab.loaded||lab.menuOpen||lab.capturing||phase>3)return nullptr;
+        if(!lab.cfg.enabled[hx::TouchDots]&&!(lab.owner&&lab.on(hx::PaintInput)))return nullptr;
+        auto d=CCDirector::sharedDirector();
+        auto scene=d?d->getRunningScene():nullptr;
+        if(!scene||d->isPaused()||scene->getChildByID(PANEL_ID)||scene->getChildByID(GUIDE_ID))return nullptr;
+        return current(phase==0);
     }
-    void registerWithTouchDispatcher()override{
-        CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this,-2100,false);
+};
+// Observe the original batch before any targeted delegate swallows a pointer.
+// Never change the set, return value, or delivery order of the game's events.
+thread_local unsigned touchDispatchDepth=0;
+struct TouchDispatchScope {
+    TouchDispatchScope(){++touchDispatchDepth;}
+    ~TouchDispatchScope(){--touchDispatchDepth;}
+};
+class $modify(HyperTouchDispatch,CCTouchDispatcher){
+    static void onModify(auto& self){
+        if(!self.setHookPriority("cocos2d::CCTouchDispatcher::touches",Priority::Early))
+            log::warn("Could not set Show Touches input priority");
     }
-    bool ccTouchBegan(CCTouch* t,CCEvent*)override{return view->pointer(t,0);}
-    void ccTouchMoved(CCTouch* t,CCEvent*)override{view->pointer(t,1);}
-    void ccTouchEnded(CCTouch* t,CCEvent*)override{view->pointer(t,2);}
-    void ccTouchCancelled(CCTouch* t,CCEvent*)override{view->pointer(t,3);}
-    void onExit()override{view->clear();CCLayer::onExit();}
+    void touches(CCSet* points,CCEvent* event,unsigned int phase){
+        TouchDispatchScope scope;
+        if(points)if(auto view=HyperTouchFeedback::input(phase)){
+            for(auto item:*points)if(item)view->pointer(static_cast<CCTouch*>(item),int(phase));
+        }
+        CCTouchDispatcher::touches(points,event,phase);
+    }
+};
+// Some gameplay controls deliver directly to UILayer. The ordinary dispatcher
+// path already observed these events, including multi-touch batches.
+void observeDirectTouch(CCTouch* point,unsigned phase){
+    if(!touchDispatchDepth&&point)if(auto view=HyperTouchFeedback::input(phase))view->pointer(point,int(phase));
+}
+class $modify(HyperDirectTouch,UILayer){
+    bool ccTouchBegan(CCTouch* t,CCEvent* e){
+        observeDirectTouch(t,0);return UILayer::ccTouchBegan(t,e);
+    }
+    void ccTouchMoved(CCTouch* t,CCEvent* e){
+        observeDirectTouch(t,1);UILayer::ccTouchMoved(t,e);
+    }
+    void ccTouchEnded(CCTouch* t,CCEvent* e){
+        observeDirectTouch(t,2);UILayer::ccTouchEnded(t,e);
+    }
+    void ccTouchCancelled(CCTouch* t,CCEvent* e){
+        observeDirectTouch(t,3);UILayer::ccTouchCancelled(t,e);
+    }
 };
 
 // Apply pause preferences once per change. Leave GD's own show-UI toggle

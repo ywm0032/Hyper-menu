@@ -1,5 +1,4 @@
 #include "tour_sample.inc"
-constexpr char GUIDE_ID[]="ywm0032.hyper-menu/welcome";
 class WelcomeGuide final:public CCLayer {
     static constexpr float pitch=402;
     CCNodeRGBA *root=nullptr,*header=nullptr,*cards=nullptr;
