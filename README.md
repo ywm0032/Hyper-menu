@@ -46,11 +46,23 @@ Open **Cheats → Utilities**. **Unlock Demons** makes Clubstep, Theory of Every
 - Enable **Cheats → Universal → Show Touches**. Hold its name or tap its gear to set the colour, ring width, trail and timer. Each finger gets one dot. Short taps stay visible for at least one drawing frame. The round-ended ring fills clockwise over three seconds and stays full. The timer continues until release.
 - **Advanced** keeps your effects, shapes and four preset slots. In **Shapes & images → Draw shape**, drag the twelve handles and choose Apply. Each preset stores the outline, colours, timer, trail and any imported image.
 
+## Local tools and practice
+
+- Open **Cheats → Utilities → More tools** for profiles, themes, level notes and attempt history. The selected level is the current or last played level. Three favourite lists link back to the saved notes.
+- Save a tool profile before setting an automatic rule. All selected filters must match. The lowest matching slot wins, and edits go to that slot until the rule stops matching. Profiles share imported media. Theme files include background artwork and visual settings. Save each theme to one of four slots or export a .hmtheme file.
+- Search in Cheats for **Cheat Indicator**. Green means no restricted Hyper Menu assist has been used on this attempt. Red stays on after disabling an assist until a clean restart. Protection for assisted runs remains active even with Auto Safe Mode off. This indicator cannot certify leaderboard eligibility or check other mods.
+- Star tools, enable **Quick Access Wheel**, then hold the floating H. Drag onto a shortcut and release. Return to the centre to cancel. The wheel takes the first starred tools in menu order, up to the selected slot count.
+- Search for **Practice Music Bypass**, **Menu Music Changer** or **Death Sound Customiser** to choose a track or import MP3, WAV or OGG. Import accepts up to 32 MB for music and 4 MB for sound effects. Only existing downloaded IDs work. Use Audio Mixer for offset, speed, channel levels, pause playback and fade time. Speed changes use channel pitch.
+- **Hyper Analytics** graphs the last 64 attempts per level. Deaths and attempts use 5% sections. Accuracy measures time clear of contact. Smart Practice recommends a range. Tap **Use section** and enable Section Practice to repeat it locally. Personal Ghost Replay stores a sampled path, independent of official scores.
+- **Physics Bypass** runs in protected practice. Set the update rate and enable Lock delta for fixed deltas. The engine still controls its internal simulation. **Screenshot Mode** clears overlays while playing. Pause to get the controls back.
+- **Hyper Studio → Animate** opens the shared timeline. In Events, use Scale, Move X, Move Y, Colour, Show, Hide or Play to change a HUD item during play. Reduced Motion disables optional effects.
+- Show Touches is visible in Hyper Menu. The sample pad owns its touches so you get one preview per finger. Advanced uses the same pad and the settings on the right are paged.
+
 ## FPS Bypass
 
 Open **Cheats → Performance → FPS Bypass**. Enable the switch and set Gameplay FPS and Menu FPS separately. The game uses Menu FPS during level pauses. The live readout shows measured FPS beside the active target. Switch on **FPS display** to keep measuring after you close the panel.
 
-Try 30, 60 and 120 in the same scene. The frame timer waits only for unused time in each frame. On Android, Hyper Menu requests the selected rate from the game surface. On Windows, enabling **VSync Control** takes priority over automatic VSync handling. Turning off FPS Bypass restores the previous timing settings. Screen refresh, driver limits and rendering load can still limit the result.
+Try 30 then 144 without restarting the attempt. Choose zero to four decimal places and move the label to a free corner. The frame timer waits only for unused time in each frame. On Android, a high refresh request keeps the surface available for fast switches while the frame timer handles lower targets. On Windows, enabling **VSync Control** takes priority over automatic VSync handling. Turning off FPS Bypass restores the previous timing settings. Screen refresh, driver limits and rendering load can still limit the result.
 
 ## Hitboxes and practice tools
 

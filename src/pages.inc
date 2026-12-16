@@ -35,7 +35,8 @@
         const auto state=safetySettings();
         const bool latched=markedAttempt(PlayLayer::get());
         const auto protectedNow=state.requested()||lab.cfg.protect||latched;
-        pageHeading("hm-bolt.png"_spr,"Utilities","Unlocks apply locally on this device.");
+        pageHeading("hm-bolt.png"_spr,"Utilities","Local tools and unlocks");
+        command("hm-layers.png"_spr,"More tools",left+w-163,188,81,18,3600,true);
         command("hm-star.png"_spr,favourites?"Show all":"Favourites",left+w-77,188,77,18,180,favourites);
         loadCosmetics();
         float third=(w-10)/3;

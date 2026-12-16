@@ -154,7 +154,7 @@ class TouchCanvas final:public CCNodeRGBA {
     int paintColour=0;
     float paintWidth=3;
     bool show()const{return preview||lab.cfg.enabled[hx::TouchDots];}
-    bool painting()const{return !preview&&lab.owner&&!lab.owner->m_isPaused&&lab.on(hx::PaintInput);}
+    bool painting()const{return !preview&&!lab.menuOpen&&lab.owner&&!lab.owner->m_isPaused&&lab.on(hx::PaintInput);}
     void sync(){
         if(fixedStyle||revision==touchRevision)return;
         clear();
@@ -353,7 +353,7 @@ public:
         self->canvas=CCDrawNode::create();self->inkLayer=CCDrawNode::create();
         if(!self->canvas||!self->inkLayer)return nullptr;
         self->addChild(self->canvas,1);self->addChild(self->inkLayer,3);
-        parent->addChild(self,preview?5:9980);self->sync();
+        parent->addChild(self,preview?5:10100);self->sync();
         if(preview)self->scheduleUpdate();
         return self;
     }
@@ -368,7 +368,7 @@ public:
         if(preview)return true;
         auto director=CCDirector::sharedDirector();
         return getParent()&&director&&getParent()==director->getRunningScene()&&!director->isPaused()&&
-            !lab.menuOpen&&!lab.capturing&&(show()||painting());
+            !lab.capturing&&!cleanCapture()&&(show()||painting());
     }
     void visit()override{
         // Gameplay can pause or step its scheduler. Sample once at render time

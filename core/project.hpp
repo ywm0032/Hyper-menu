@@ -294,6 +294,8 @@ struct EventBus {
                     else if(op=="Text")p.props.put("text",value);
                     else if(op=="Colour"&&rgb(value)>=0)p.props.put("color",hex(rgb(value)));
                     else if(op=="Opacity")p.props.set("opacity",std::clamp(number(value),0.,1.));
+                    else if(op=="Scale")p.props.set("scale",std::clamp(number(value,1.),.1,4.));
+                    else if(op=="Move X"||op=="Move Y")p.props.set(op=="Move X"?"dx":"dy",std::clamp(number(value),-2048.,2048.));
                     else if(op=="Stop")p.stopped=true;
                     else if(op=="Play"){p.stopped=false;p.animation=e->link("animation");p.start=now;}
                 }

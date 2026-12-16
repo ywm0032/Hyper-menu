@@ -11,6 +11,7 @@
 #include "telemetry.hpp"
 #include "inspector.hpp"
 #include "controls.hpp"
+#include "quality.hpp"
 #include "cosmetics.hpp"
 #include "touches.hpp"
 #include "preview.hpp"
@@ -282,5 +283,6 @@ int main(){
 #include "stability.inc"
 #include "touches.inc"
 #include "preview.inc"
+#include "quality.inc"
  std::cout << "All core checks passed\n";
 }

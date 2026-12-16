@@ -26,6 +26,10 @@ inline std::vector<Article> makeBook(){
         book.push_back({section,std::move(title),std::move(body),std::move(code),sample});
     };
     section="Start here";
+    add("Read the dot","Green means no restricted Hyper Menu tool has affected this attempt. Red stays until the next clean attempt. Safe Mode can also be on for an allowed tool. The dot cannot check other mods or leaderboard rules.");
+    add("Save a setup","Open Utilities and tap More tools. Save a profile, then choose a level, mode or practice filter to load it automatically. Clear the rule to go back to your normal settings.");
+    add("Music files","Open Practice Music Bypass, Menu Music Changer or Death Sound Customiser. Tap Import audio to copy an MP3, OGG or WAV. Use Audio Mixer for speed, volume, offset and playback during pause.");
+    add("Practise a hard section","Open Smart Practice and tap Report. Choose Use section to copy the recommended range into Section Practice. Enable it in practice to repeat the section.");
     add("Read this guide","Pick a chapter in Contents or search for a word like trail. The list on the left shows matching articles. Tap one to read it. Swipe the article to turn a page. The bookmark icon saves the current page on this device.");
     add("Three ways to build","For a number on screen, start in Formatting and add a label. For an interface, create a HUD and connect components. To edit the same project in text, open Project Code on an item. The quick Studio files have a smaller command set and a separate preview.");
     add("The sidebar","Tap H to open the menu. The lightning bolt opens Cheats. The ruler opens Editor Tools. The T opens Formatting and the code brackets open Studio. Return to the book for your last article. The gear opens Settings.");

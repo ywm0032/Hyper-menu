@@ -222,8 +222,8 @@ public:
                     v.painted=true;
                 }
             }
-            v.node->setPosition({b.x+b.w/2+float(pose.x),b.y+b.h/2+float(pose.y)});
-            v.node->setOpacity(GLubyte(pose.alpha*255));v.node->setScale(float(pose.scale*item.n("scale",1,.1,4)));
+            v.node->setPosition({b.x+b.w/2+float(pose.x+patch.props.n("dx")),b.y+b.h/2+float(pose.y+patch.props.n("dy"))});
+            v.node->setOpacity(GLubyte(pose.alpha*255));v.node->setScale(float(pose.scale*patch.props.n("scale",item.n("scale",1,.1,4),.1,4)));
             v.node->setRotation(float(item.n("rotation")+pose.angle));
         }
         lab.dirty=false;

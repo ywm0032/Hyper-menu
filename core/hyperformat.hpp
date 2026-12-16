@@ -127,7 +127,7 @@ inline const string effects="fade-in|fade-out|slide-left|slide-right|slide-up|sl
 inline const string modes="Any|Cube|Ship|Ball|UFO|Wave|Robot|Spider|Swing";
 inline const string types="Text|Image|Icon|Panel|Progress bar|Graph|Button|Toggle|Slider|Container|Divider|Spacer|Row|Column|Grid|Scroll view";
 inline const string anchors="Top left|Top centre|Top right|Centre left|Centre|Centre right|Bottom left|Bottom centre|Bottom right";
-inline const string actions="Show|Hide|Text|Colour|Opacity|Play|Stop|Set variable|Add variable|Notify|Sound|Switch HUD";
+inline const string actions="Show|Hide|Text|Colour|Opacity|Scale|Move X|Move Y|Play|Stop|Set variable|Add variable|Notify|Sound|Switch HUD";
 inline const std::vector<string> labelNames=split(
     "FPS Counter|CPS Counter|Current CPS|Maximum CPS|Average CPS|Total Clicks|Attempt Counter|Total Attempts|Session Attempts|Death Counter|Noclip Death Counter|Noclip Accuracy|Best Run|Previous Run|Current Progress|Session Playtime|Total Playtime|Frame Time|Frame Perfect Counter|Current Gamemode|Current Speed|Current Gravity|Level Name|Level Creator|Level ID|Run Timer|Input Delay Monitor|Safe Mode Indicator|Cheat Indicator|Practice Completion Counter");
 inline const std::vector<string> defaults=split(

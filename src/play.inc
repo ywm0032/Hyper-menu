@@ -35,7 +35,7 @@ void platformControls(PlayLayer* l){
 }
 void applySettings(PlayLayer* l){
     lab.resolve(l);updateProtection(l);lab.musicSync=true;
-    frameLimit(l&&!l->m_isPaused);musicSettings(l);
+    lab.nextFrameCheck=lab.nextFpsLabel=0;frameLimit(l&&!l->m_isPaused);musicSettings(l);
     if(!l||!l->m_player1)return;
     if(!lab.on(hx::RepeatInput))sendClicks(l,0,false);
     if(!lab.on(hx::Platformer)&&lab.platformOverride)platformControls(l);
@@ -241,7 +241,7 @@ void worldFeatures(PlayLayer* l,double now){
             prev=next;
         }
     }
-    if(enabled(Ghost))if(auto ghost=lab.stats.best.at(r.time)){
+    if(enabled(Ghost))if(auto ghost=lab.ghost().at(r.time)){
         auto& a=lab.opt(Ghost);rect(d,float(ghost->x)-12,float(ghost->y)-12,24,24,4,ink(a.color("color"),a.n("opacity",.45)));
     }
     if(death&&!lab.reduced){
@@ -284,7 +284,9 @@ void readout(PlayLayer* l,double now){
     bool display=lab.restartAt>=0||(enabled(PauseDeath)&&lab.deadAt>=0)||(enabled(Adaptive)&&lab.budget);
     for(int t:{Noclip,Section,Stability,FrameTime,Memory,Profiler,Progress})display|=enabled(t);
     for(int t=Collision;t<=Challenge;++t)display|=enabled(t);
-    display|=enabled(hx::LiveCheats);
+    display|=enabled(hx::Analytics);
+    display|=enabled(hx::PracticeTimer)&&l->m_isPracticeMode;
+    display|=enabled(hx::LiveCheats)&&lab.opt(hx::LiveCheats).yes("names")&&lab.attempt.restricted;
     display|=enabled(hx::Speed)&&lab.opt(hx::Speed).yes("meter",true);
     if(!display)return;
     auto root=CCNode::create();root->setID(PLAY_REPORT);l->addChild(root,103);
@@ -297,16 +299,17 @@ void readout(PlayLayer* l,double now){
         if(a.yes("counter",true))row("Noclip deaths   "+decimal(s.current.clips));
         if(a.yes("accuracy",true))row("Accuracy   "+decimal(s.current.accuracy(),2)+"%");
     }
-    if(enabled(hx::LiveCheats)){
-        auto count=lab.cfg.count-1-int(lab.on(hx::EndCheats));
-        row("Tools   "+std::to_string(count)+(lab.attempt.safe?"   /   Safe":markedAttempt(l)?"   /   Local":""));
-        if(lab.opt(hx::LiveCheats).yes("names")){
-            int n=0;
-            for(int i=0;i<hx::Tools&&n<4;++i)if(lab.on(i)&&i!=hx::LiveCheats&&i!=hx::EndCheats){row(hx::specs[i].title);++n;}
-            if(count>n)row("+ "+std::to_string(count-n)+" more");
-        }
+    if(enabled(hx::LiveCheats)&&lab.opt(hx::LiveCheats).yes("names")&&lab.attempt.restricted){
+        int n=0;
+        for(int i=0;i<hx::Tools&&n<4;++i)if(lab.on(i)&&hx::specs[i].assist){row(hx::specs[i].title);++n;}
+        if(!n)row("Assisted until restart");
     }
     if(enabled(hx::Speed)&&lab.opt(hx::Speed).yes("meter",true))row("Speed   "+decimal(lab.speed,2)+"x");
+    if(enabled(PracticeTimer)&&l->m_isPracticeMode){
+        auto& tm=lab.opt(PracticeTimer);bool decimals=tm.yes("ms",true);
+        row("Practice   "+clockText(lab.practiceElapsed,decimals));
+        if(tm.yes("attempt",true))row("Attempt   "+clockText(s.current.time,decimals));
+    }
     if(enabled(Section))row("Section   "+decimal(s.sections)+" / "+lab.opt(Section).get("goal"));
     if(enabled(Challenge))row("Streak   "+decimal(s.successes)+" / "+lab.opt(Challenge).get("goal"));
     if(enabled(Stability))row("FPS   "+decimal(s.low,0)+" / "+decimal(s.average,0)+" / "+decimal(s.maximum,0));
@@ -318,7 +321,11 @@ void readout(PlayLayer* l,double now){
     if(lab.restartAt>=0&&lab.restartAt>now)row("Restart   "+decimal(lab.restartAt-now,1)+" s");
     if(enabled(Adaptive)&&lab.budget)row("Reduced detail");
     if(enabled(Collision))row("Hit #"+decimal(s.collisionID)+"    "+decimal(s.gap,0)+" ms");
-    if(enabled(Coach))row(s.report(Coach).front());
+    if(enabled(Coach)){
+        int p=lab.history.recommend(s);
+        row(p<0?"Coach   collecting runs":"Practise   "+decimal(p)+" - "+decimal(p+5)+"%");
+    }
+    if(enabled(Analytics))row("History   "+decimal(lab.history.entries.size())+" attempts");
     auto bucket=s.bucket(lab.previousProgress);
     if(enabled(Heat))row("Heat   "+decimal(bucket*5)+"%     "+decimal(lab.opt(Heat).get("mode")=="Any"?s.deaths[bucket]:lab.modeDeaths[lab.mode][bucket])+" hits");
     if(enabled(Timeline))row("Held   "+decimal(s.current.held(),3)+" s    "+decimal(s.current.cps())+" CPS");
@@ -405,7 +412,15 @@ struct RenderState {
             if(enabled(HidePause))hide(l->m_uiLayer->m_pauseBtn);
             if(enabled(HidePractice))hide(l->m_uiLayer->m_checkpointMenu);
         }
-        if(enabled(hx::HideScreen)){hide(l->m_uiLayer);hide(l->m_attemptLabel);hide(l->m_progressBar);hide(l->m_percentageLabel);}
+        bool photo=cleanCapture();
+        if(photo){
+            for(auto id:{PLAY_INK,PLAY_REPORT,HUD_ID,SAFE_ID,"ywm0032.hyper-menu/indicator","ywm0032.hyper-menu/overlay"})
+                hide(l->getChildByID(id));
+            if(l->m_objectLayer)hide(l->m_objectLayer->getChildByID(WORLD_INK));
+            if(lab.opt(Photo).yes("markers",true)&&l->m_checkpointArray)
+                for(auto cp:CCArrayExt<CheckpointObject>(l->m_checkpointArray))if(cp)hide(cp->m_physicalCheckpointObject);
+        }
+        if(enabled(hx::HideScreen)||photo){hide(l->m_uiLayer);hide(l->m_attemptLabel);hide(l->m_progressBar);hide(l->m_percentageLabel);}
         if(enabled(hx::HideFinish)&&l->m_hasCompletedLevel)hide(l->m_percentageLabel);
         if(enabled(hx::NoGlow)&&lab.opt(hx::NoGlow).yes("objects",true)){
             for(auto g:{l->m_glowLayerT4,l->m_glowLayerT3,l->m_glowLayerT2,l->m_glowLayerT1,l->m_glowLayerB1,
@@ -420,12 +435,16 @@ struct RenderState {
             auto value=GLubyte(reveal?255:enabled(Transparent)?77:lab.opt(Opacity).n("opacity",.65)*255);
             first->setOpacity(value);if(second)second->setOpacity(value);
         }
-        if(enabled(BgTint))color(l->m_background,colour(lab.opt(BgTint).color("color")));
+        if(enabled(BgTint)&&l->m_background){
+            auto& bg=lab.opt(BgTint);auto original=l->m_background->getColor();
+            int c=bg.yes("tint",true)?bg.color("color"):(original.r<<16)|(original.g<<8)|original.b;
+            color(l->m_background,colour(hx::blend(c,0,bg.n("dim",0,0,1))));
+        }
         if(enabled(FloorTint))for(auto g:{l->m_groundLayer,l->m_groundLayer2})if(g){
             auto c=colour(lab.opt(FloorTint).color("color"));color(g->m_ground1Sprite,c);color(g->m_ground2Sprite,c);
         }
         auto& particle=lab.opt(hx::SelectParticles);
-        bool all=enabled(Particles)||lab.budget||(enabled(Performance)&&lab.opt(Performance).yes("particles",true));
+        bool all=enabled(Particles)||(photo&&lab.opt(Photo).yes("particles"))||lab.budget||(enabled(Performance)&&lab.opt(Performance).yes("particles",true));
         auto suppress=[&](char const* key){return all||(enabled(hx::SelectParticles)&&particle.yes(key));};
         if(suppress("temp")&&l->m_temporaryParticles)for(auto n:CCArrayExt<CCNode>(l->m_temporaryParticles))hide(n);
         for(auto player:{p,l->m_player2}){
@@ -446,6 +465,14 @@ struct RenderState {
                 color(player->m_iconSpriteSecondary,secondary);color(player->m_vehicleSpriteSecondary,secondary);
             }
             if(enabled(hx::NoGlow)&&lab.opt(hx::NoGlow).yes("player",true)){hide(player->m_iconGlow);hide(player->m_vehicleGlow);}
+            else if(enabled(hx::PlayerGlow)){
+                auto& a=lab.opt(hx::PlayerGlow);
+                double cycle=!lab.reduced&&a.yes("cycle")?.5-.5*std::cos(nowSeconds()*a.n("rate",2)):0;
+                auto glow=colour(hx::blend(a.color("color"),0xffffff,cycle));
+                color(player->m_iconGlow,glow);color(player->m_vehicleGlow,glow);
+                if(player->m_isShip||player->m_isBird)show(player->m_vehicleGlow);
+                else if(!player->m_isRobot&&!player->m_isSpider)show(player->m_iconGlow);
+            }
             if(enabled(hx::NeverTrail)){hide(player->m_regularTrail);hide(player->m_shipStreak);}
             if(enabled(hx::GhostOff))hide(player->m_ghostTrail);
             if(enabled(hx::HideWave))hide(player->m_waveTrail);
@@ -476,7 +503,7 @@ struct RenderState {
         if(zoomLayer){zoomLayer->setScaleX(zoomX);zoomLayer->setScaleY(zoomY);zoomLayer->setPosition(savedOrigin);}
     }
 };
-inline bool suppressDetail(){return enabled(hx::Detail)||lab.budget||(enabled(hx::Performance)&&lab.opt(hx::Performance).yes("deco",true));}
+inline bool suppressDetail(){return (enabled(hx::Detail)&&(!lab.opt(hx::Detail).yes("auto")||lab.detailBudget.low))||lab.budget||(enabled(hx::Performance)&&lab.opt(hx::Performance).yes("deco",true));}
 inline bool skipShake(){return enabled(hx::Shake)||lab.budget||(enabled(hx::NoDeath)&&lab.opt(hx::NoDeath).yes("shake")&&lab.deadAt>=0);}
 void afterPhysics(PlayLayer* l,double dt,double now){
     using namespace hx;
@@ -498,12 +525,7 @@ void afterPhysics(PlayLayer* l,double dt,double now){
         lab.previousProgress=pct;
     }
     recordBoxes(l);practiceUpdate(l,now);s.touched=false;
-    if(enabled(Adaptive)){
-        auto& cfg=lab.opt(Adaptive);
-        bool drop=s.average<cfg.n("target",60)*.92;
-        if(drop==lab.budget)lab.adaptiveTime=0;
-        else if((lab.adaptiveTime+=dt)>=(drop?.6:cfg.n("recovery",3))){lab.budget=drop;lab.adaptiveTime=0;}
-    }else lab.budget=false;
+    if(!enabled(Adaptive))lab.budget=false;
     bool low=s.average>0&&s.average<lab.opt(Adaptive).n("target",60)*.9;
     if(!lab.slow&&low)lab.fire("onFPSDrop");
     lab.slow=low;

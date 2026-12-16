@@ -43,10 +43,11 @@ struct Safety {
 // Gameplay decisions must outlive HUD refreshes and layer transitions.
 // "safe" reflects the user's policies. "local" also covers assisted runs.
 struct AttemptSafety {
-    bool safe=false,local=false;
+    bool safe=false,local=false,restricted=false;
     constexpr void refresh(Safety prefs,bool autoTrigger,bool assisted,bool newAttempt=false){
         safe=prefs.requested()||(prefs.automatic&&autoTrigger);
-        local=safe||assisted||(local&&!newAttempt);
+        restricted=assisted||(restricted&&!newAttempt);
+        local=safe||restricted||(local&&!newAttempt);
     }
 };
 enum class SafetyChoice { None, Manual, Automatic };

@@ -68,6 +68,7 @@ struct Workspace {
     std::vector<std::string> cpHistory;
     std::array<std::array<int,20>,8> modeDeaths{};
     int autoHud=0;
+#include "quality_state.inc"
     void resetEvents(){
         events={};autoHud=0;
         auto& doc=journal.project;
@@ -94,6 +95,7 @@ struct Workspace {
     bool on(int i)const{return cfg.active[i];}
     void persist(int i){
         if(i==hx::TouchDots||i==hx::PaintInput||i==hx::Performance)++touchRevision;
+        if(contextSlot>=0){saveSlot(contextSlot);return;}
         const auto prefix=toolKey(i);mod()->setSavedValue(prefix+"enabled",cfg.enabled[i]);
         mod()->setSavedValue(prefix+"paused",cfg.suspended[i]);
         for(auto const& f:hx::options(i))mod()->setSavedValue(prefix+f.key,f.read(opt(i)));
@@ -139,6 +141,7 @@ struct Workspace {
             for(auto const& f:hx::specs[hx::Boxes].fields)
                 if(hx::boxAppearance(f.key)&&f.read(opt(hx::Boxes))!=f.initial)cfg.opt[hx::Boxes].put("renderer","Custom");
         }
+        initQuality();
         played=std::max(0.,mod()->getSavedValue<double>("play-seconds",0));
         auto source=mod()->getSavedValue<std::string>("format-project","");
         if(!source.empty()){
@@ -165,6 +168,7 @@ struct Workspace {
         mode=gameMode(l?l->m_player1:nullptr);
         secondMode=l&&l->m_gameState.m_isDualMode&&l->m_player2?gameMode(l->m_player2):-1;
         inPractice=l&&l->m_isPracticeMode;
+        context(l&&l==owner);
         // Holding a key is transient. Never write a temporary switch or its
         // compatibility changes into the next session's preferences.
         auto savedSpeed=cfg.enabled[hx::Speed];
@@ -192,6 +196,7 @@ struct Workspace {
     }
     void finish(){
         if(previewFinish||stats.recorded||stats.current.time<=0)return;
+        recordQuality();
         stats.finish(opt(hx::Challenge).n("progress",75),opt(hx::Challenge).n("accuracy",98));
         if(stats.best.progress>record){
             record=stats.best.progress;mod()->setSavedValue(key+"best",record);fire("onNewBest");
@@ -208,6 +213,8 @@ struct Workspace {
     void remember(){
         mod()->setSavedValue("play-seconds",played+elapsed);
         if(!key.empty()){
+            mod()->setSavedValue(key+"runs",history.save());
+            if(ghostDirty){mod()->setSavedValue(key+"path",hx::savePath(personal));ghostDirty=false;}
             std::string cells;
             for(int x:stats.deaths)cells+=std::to_string(x)+"|";
             mod()->setSavedValue(key+"heat",cells);
@@ -219,7 +226,7 @@ struct Workspace {
         shortcutAction=confirm=-1;attempt={};clicks={};clock={};
         stopping=restartFull=previewFinish=platformOverride=false;
         restartAt=-1;deadAt=-10;inputAt=-1;frameSteps=0;
-        overlays.reset();
+        overlays.reset();context(false);
     }
     void open(PlayLayer* l){
         load();owner=l;attempt={};attached=false;stats={};platformOverride=false;speedHeld=false;shortcutAction=confirm=-1;resetEvents();nativeBoxesVisible=false;selectedStart=-1;
@@ -227,6 +234,7 @@ struct Workspace {
         auto level=l->m_level;
         key="session-"+std::to_string(level?int(level->m_levelID):0)+"-"+
             std::to_string(std::hash<std::string>{}(level?std::string(level->m_levelName):""))+"-";
+        beginQuality();
         record=mod()->getSavedValue<double>(key+"best",0);
         auto heat=hx::split(mod()->getSavedValue<std::string>(key+"heat",""));
         for(size_t i=0;i<std::min<size_t>(20,heat.size());++i)stats.lastDeaths[i]=int(std::clamp(hx::number(heat[i]),0.,1000000.));
@@ -243,6 +251,7 @@ struct Workspace {
         fire("onAttempt");if(stats.attempts>1)fire("onRestart");
     }
     void resetAll(){
+        if(contextSlot>=0){rules[contextSlot]={};storeRule(contextSlot);context(false);}
         for(int i=0;i<hx::Tools;++i){
             cfg.enabled[i]=false;cfg.suspended[i]=-1;cfg.opt[i].data.clear();
             for(auto const& f:hx::options(i))cfg.opt[i].put(f.key,f.initial);
@@ -264,26 +273,7 @@ double processMemory(){
     return 0;
 }
 #include "frame_pacing.inc"
-void musicSettings(PlayLayer* l){
-    auto audio=FMODAudioEngine::get();if(!audio)return;
-    bool use=l&&lab.on(hx::Music)&&l->m_isPracticeMode;
-    if(use&&lab.originalMusic<0)lab.originalMusic=audio->getBackgroundMusicVolume();
-    if(use&&lab.musicSync){
-        audio->setBackgroundMusicVolume(float(lab.opt(hx::Music).n("volume",.8)));
-        if(lab.opt(hx::Music).yes("sync",true)){
-            double pos=1000*l->m_gameState.m_levelTime+lab.opt(hx::Music).n("offset");
-            if(std::isfinite(pos))audio->setMusicTimeMS(unsigned(std::clamp(pos,0.,36000000.)),false,0);
-        }
-    }
-    lab.musicSync=false;
-    if(!use&&lab.originalMusic>=0){audio->setBackgroundMusicVolume(float(lab.originalMusic));lab.originalMusic=-1;}
-    double pitch=l&&lab.on(hx::Speed)&&lab.opt(hx::Speed).yes("sync",true)?lab.speed:1;
-    if(l&&lab.on(hx::Pitch))pitch*=std::exp2(lab.opt(hx::Pitch).n("shift",0,-12,12)/12);
-    pitch=std::clamp(pitch,.05,6.);
-    if(std::abs(lab.lastPitch-pitch)>.004||(pitch==1&&lab.lastPitch!=1)){
-        audio->setChannelPitch(0,AudioTargetType::MusicChannel,float(pitch));lab.lastPitch=pitch;
-    }
-}
+#include "audio.inc"
 void sampleVariables(PlayLayer* l,bool slow){
     auto& v=lab.vars;auto& s=lab.stats;auto& r=s.current;
     auto p=l?l->m_player1:nullptr;auto level=l?l->m_level:nullptr;

@@ -22,6 +22,7 @@
     }
     void manualAction(int id){
         using namespace hypermenu::manual;
+        if(id==3211){toggle("guide-full");return;}
         if(id==3200){reader.contents=!reader.contents;revealPage=true;return;}
         if(id==3201||id==3202){
             if(reader.contents){reader.contents=false;return;}
@@ -110,7 +111,9 @@
             return;
         }
         bool marked=reader.marks.count(a->key());
-        label(a->chapter,tx,167,7.3f,purple,tw-29);
+        bool full=flag("guide-full");
+        label(a->chapter,tx,167,7.3f,purple,tw-85);
+        button(full?"Compact":"Full text",tx+tw-76,161,48,14,3211,full);
         heading(a->title,tx,153,11.4f,white,tw-29);
         iconButton("hm-bookmark.png"_spr,right+room-28,150,21,21,3208,marked);
         separator(tx,143,tw);
@@ -130,7 +133,15 @@
             }
             floorY=49+h;
         }
-        auto lines=wrap(a->body,std::clamp(int(tw/4.2f),46,94));
+        auto body=a->body;
+        if(!full){
+            auto end=body.find(". ");
+            if(end!=body.npos){
+                if(end<65)end=body.find(". ",end+2);
+                if(end!=body.npos)body.resize(end+1);
+            }
+        }
+        auto lines=wrap(body,std::clamp(int(tw/4.2f),46,94));
         float pitch=std::min(11.f,(139-floorY)/std::max(1.f,float(lines.size())));
         for(int i=0;i<int(lines.size());++i)
             text(canvas,lines[i],tx,139-(i+.5f)*pitch,std::min(8.8f,pitch*.85f),white,true,tw);

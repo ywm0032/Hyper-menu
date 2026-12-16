@@ -39,29 +39,21 @@ class WelcomeGuide final:public CCLayer {
         struct Page {char const *icon,*topic,*heading,*first,*second,*third,*action,*path;};
         static const Page content[]={
             {"hm-bolt.png"_spr,"CONTROLS","Put H within reach",
-             "Tap H to open the menu. Drag it to keep it","under your thumb across scenes. In H button",
-             "settings, adjust the size, opacity or edge snap.","Drag the sample H.","Settings  /  H button"},
+             "Tap H to open Hyper Menu.","Drag H to move it.","Its position follows you across scenes.","Drag the sample H.","Settings  /  H button"},
             {"hm-shield.png"_spr,"PRACTICE","Read a collision",
-             "Test spikes, saws, blocks, slopes and moving","obstacles in the sandbox. Contact counts once",
-             "per entry. Accuracy is time spent clear.","Drag the square into the spike.","Cheats  /  Practice  /  Collision Sandbox"},
+             "Try obstacles in a separate sandbox.","Each new contact counts once.","Accuracy shows time clear of danger.","Drag the square into the spike.","Cheats  /  Practice  /  Collision Sandbox"},
             {"hm-palette.png"_spr,"COSMETICS","Build a look locally",
-             "Choose a form and frame, mix two colours,","then try a trail or a death effect. Your preview",
-             "is saved separately from your equipped items.","Tap the icon to cycle all nine forms.","Cheats  /  Cosmetics  /  Preview Studio"},
+             "Choose a form and two colours.","Try a trail or a death effect.","Your equipped items stay the same.","Tap the icon to cycle all nine forms.","Cheats  /  Cosmetics  /  Preview Studio"},
             {"hm-activity.png"_spr,"SHOW TOUCHES","Time a hold",
-             "Choose a circle colour for each tap. The outer","ring fills in three seconds. Turn on the timer",
-             "to track longer holds, or add a trail as you drag.","Hold the pad for three seconds, then drag.","Cheats  /  Universal  /  Show Touches settings"},
+             "Pick a colour for your taps.","The ring fills in three seconds.","Add a timer or trail if you like.","Hold the pad for three seconds, then drag.","Cheats  /  Universal  /  Show Touches settings"},
             {"hm-type.png"_spr,"FORMATTING","Make a label react",
-             "Create a Custom label and type a variable.","Suggestions follow your cursor. Try a condition",
-             "that reads whether an input is being held.","Hold the tile to change its text and colour.","{if(input.held,'Held','Idle')}"},
+             "Create a Custom label.","Type a variable or pick a suggestion.","This example checks for a held input.","Hold the tile to change its text and colour.","{if(input.held,'Held','Idle')}"},
             {"hm-code.png"_spr,"HYPER STUDIO","Connect code to a HUD",
-             "Place a label in Design, link an event in Logic","and edit its text in Code. The braces insert",
-             "a value each time the label is evaluated.","Tap to advance the example attempt.","Hyper Studio  /  Project Code"},
+             "Build a HUD in Design.","Add an event in Logic.","Use Animate to make it move.","Tap to advance the example attempt.","Hyper Studio  /  Project Code"},
             {"hm-ruler.png"_spr,"EDITOR TOOLS","Check an alignment",
-             "Open H in the level editor and select objects.","Centre Y puts their centres on one horizontal",
-             "line. Review the preview before applying it.","Tap to compare the two arrangements.","Editor Tools  /  Align  /  Centre Y"},
+             "Select objects in the level editor.","Centre Y lines up their centres.","Check the preview before applying.","Tap to compare the two arrangements.","Editor Tools  /  Align  /  Centre Y"},
             {"hm-book.png"_spr,"FIELD GUIDE","Take a label with you",
-             "Copy this label into Formatting to show your","highest and average clicks per second. The",
-             "book has more examples and bookmarks.","Tap Copy CPS label to use the example.","Settings  /  Profile  /  Replay guide"}
+             "Show your peak and average CPS.","Copy the example into Formatting.","Find more examples in the Guide.","Tap Copy CPS label to use the example.","Settings  /  Profile  /  Replay guide"},
         };
         static_assert(std::size(content)==hx::guideCount);
         auto card=group(cardStrip,220,120);pages[i]=card;

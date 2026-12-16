@@ -39,18 +39,22 @@
         outlineDraft.drag(outlineSpoke,x,y);fieldDraft=outlineDraft.encode();drawOutline();
         return true;
     }
+    void studioPad(float x,float pw,bool expandedStyle){
+        float base=expandedStyle?48.f:21.f;
+        surface(x,base,pw,178-base);
+        glyph("hm-activity.png"_spr,x+14,164,12,purple);
+        heading("Live preview",x+25,164,9.5f,white,pw-32);
+        auto clip=RailViewport::create(CCRect(0,0,pw-6,133-base));
+        if(clip){
+            clip->setPosition({x+3,base+19});canvas->addChild(clip,6);
+            touchPreview=TouchCanvas::make(clip,{pw-6,133-base},true);
+        }
+        text(canvas,"Hold or drag here",x+pw/2,base+11,8.4f,muted,false,pw-12);
+    }
     void simpleTouches(float x,float w){
         fields=hx::simpleTouchFields;
         float pw=w*.53f,rx=x+pw+7,rw=w-pw-7;
-        surface(x,21,pw,157);
-        glyph("hm-activity.png"_spr,x+14,164,12,purple);
-        heading("Live preview",x+25,164,9.5f,white,pw-32);
-        auto clip=RailViewport::create(CCRect(0,0,pw-6,112));
-        if(clip){
-            clip->setPosition({x+3,40});canvas->addChild(clip,6);
-            touchPreview=TouchCanvas::make(clip,{pw-6,112},true);
-        }
-        text(canvas,"Hold or drag here",x+pw/2,32,8.4f,muted,false,pw-12);
+        studioPad(x,pw,false);
         auto const& a=lab.opt(tool);
         surface(rx,21,rw,157);
         auto swatch=control(rx+6,137,rw-12,33,1200);
@@ -80,52 +84,25 @@
         plainIcon(saved?"hm-star-fill.png"_spr:"hm-star.png"_spr,x+w-61,197,12,1101,21,saved?ccColor3B{255,208,74}:muted);
         switcher(x+w-32,191,2000+tool,lab.cfg.enabled[tool]);
         if(!advanced){simpleTouches(x,w);return;}
-        float nav=std::clamp(w*.215f,78.f,113.f);
-        float px=x+nav+5,pw=std::min(220.f,w*.32f);
-        float rx=px+pw+5,rw=x+w-rx;
+        float pw=w*.53f,rx=x+pw+7,rw=w-pw-7;
+        studioPad(x,pw,true);
         touchTab=std::clamp(touchTab,0,6);
-        for(int i=0;i<7;++i)button(hx::touchSections[i],x,163-i*19,nav,17,3520+i,touchTab==i);
-        surface(px,49,pw,131);
-        auto viewport=RailViewport::create(CCRect(0,0,pw-4,127));
-        if(viewport){
-            viewport->setPosition({px+2,51});canvas->addChild(viewport,6);
-            touchPreview=TouchCanvas::make(viewport,{pw-4,127},true);
-        }
-        glyph("hm-activity.png"_spr,px+11,169,10,purple);
-        label("Live preview",px+20,169,7.2f,purple,pw-24);
-        label("Drag here",px+8,59,7,muted,pw-12);
+        surface(rx,48,rw,130);
+        iconButton("hm-left.png"_spr,rx+5,153,20,20,3520+(touchTab+6)%7);
+        iconButton("hm-right.png"_spr,rx+rw-25,153,20,20,3520+(touchTab+1)%7);
+        text(canvas,hx::touchSections[touchTab],rx+rw/2,163,9.2f,white,false,rw-56,true);
         fields=hx::touchTabs[touchTab];
         if(touchTab==0)fields.push_back(hx::flagField("protect","Auto Safe trigger"));
 #ifndef GEODE_IS_WINDOWS
         if(touchTab==0)std::erase_if(fields,[](auto const& f){return f.key=="keys";});
 #endif
-        int per=6;
+        constexpr int per=3;
         int pages=(int(fields.size())+per-1)/per;
         propertyPage=std::clamp(propertyPage,0,pages-1);
-        surface(rx,49,rw,131);
-        float cw=(rw-14)/2;
-        for(int j=0;j<per;++j){
-            int index=propertyPage*per+j;
-            if(index>=int(fields.size()))break;
-            float xx=rx+5+(cw+4)*(j%2),yy=144-j/2*32;
-            auto const& f=fields[index];
-            auto& options=lab.opt(tool);
-            bool on=f.options=="bool"&&options.yes(f.key);
-            auto cell=control(xx,yy,cw,28,1200+index);
-            roundedAsset(cell,buttonTexture(on),0,0,cw,28,5,on?tint(accent()):white,1);
-            text(cell,f.name,0,5.7f,7.2f,on?white:muted,false,cw-6);
-            if(f.options=="color")asset(cell,"hm-dot.png"_spr,-cw*.35f,-5,7,7,colour(options.color(f.key)));
-            text(cell,fieldValue(f,options),0,-5.4f,8.3f,white,false,cw-(f.options=="color"?24:7),true);
-        }
-        if(pages>1)pager(rx+rw/2-46,62,92,propertyPage,pages,3528,3529);
-        else if(touchTab==2){
-            command("hm-import.png"_spr,"Import image",rx+cw+9,82,cw,24,3527,true);
-            bool loaded=touchPreview&&touchPreview->hasImage();
-            label(loaded?"Ready   /   Drag to test":"PNG, JPEG or static WebP",rx+9,72,7.2f,white,rw-18);
-            label("Up to 2 MB and 1024 x 1024",rx+9,60,6.8f,muted,rw-18);
-        }else{
-            text(canvas,lab.opt(tool).get("shape","Circle"),rx+rw/2,62,7.6f,purple,false,rw-12,true);
-        }
+        for(int j=0;j<per;++j)fieldCell(rx+6,129-j*26,rw-12,23,propertyPage*per+j);
+        float nav=touchTab==2?76.f:rw-14;
+        if(pages>1)pager(rx+7,62,nav,propertyPage,pages,3528,3529);
+        if(touchTab==2)command("hm-import.png"_spr,"Import image",rx+87,52,rw-93,20,3527,true,7.2f);
         float bw=(w-15)/4;
         int bank=TouchStorage::selected();
         bool occupied=flag(inputfx::presetPrefix(toolKey(tool),bank)+"preset");

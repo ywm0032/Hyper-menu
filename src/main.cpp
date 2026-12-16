@@ -29,10 +29,15 @@
 #include <Geode/binding/UILayer.hpp>
 #include <Geode/binding/LevelEditorLayer.hpp>
 #include <Geode/binding/GameLevelManager.hpp>
-#include <Geode/binding/FMODAudioEngine.hpp>
+#include <Geode/modify/FMODAudioEngine.hpp>
+#include <Geode/modify/CCTransitionScene.hpp>
+#include <Geode/binding/MusicDownloadManager.hpp>
+#include <Geode/binding/LevelTools.hpp>
+#include <Geode/binding/LevelSettingsObject.hpp>
 #include "telemetry.hpp"
 #include "inspector.hpp"
 #include "controls.hpp"
+#include "quality.hpp"
 #include "colour_wheel.hpp"
 #include "overlays.hpp"
 #include "editor_model.hpp"
@@ -333,7 +338,26 @@ bool markedAttempt(PlayLayer* layer){
 void updateProtection(PlayLayer* layer,bool restart=false,bool force=false){
     if(!layer||lab.owner!=layer)return;
     lab.attempt.refresh(safetySettings(),lab.cfg.protect,force||lab.cfg.assisted||lab.demonTrial,restart);
+    constexpr char dotID[]="ywm0032.hyper-menu/indicator";
+    auto dot=static_cast<CCSprite*>(layer->getChildByID(dotID));
     auto marker=layer->getChildByID(SAFE_ID);
+    if(lab.on(hx::LiveCheats)){
+        if(marker)marker->removeFromParent();
+        auto& a=lab.opt(hx::LiveCheats);
+        auto size=CCDirector::sharedDirector()->getWinSize();
+        auto diameter=float(a.n("size",7,4,16));
+        if(!dot){
+            dot=asset(layer,"hm-dot.png"_spr,0,0,diameter,diameter,white,255,109);
+            if(!dot)return;
+            dot->setID(dotID);
+        }
+        auto bounds=dot->getContentSize();
+        dot->setScale(diameter/std::max(1.f,bounds.width));
+        dot->setPosition({std::min(size.width-diameter/2,float(a.n("x",13))),std::max(diameter/2,size.height-float(a.n("y",13)))});
+        dot->setColor(lab.attempt.restricted?ccColor3B{255,63,80}:ccColor3B{63,235,127});
+        return;
+    }
+    if(dot)dot->removeFromParent();
     bool safe=lab.attempt.safe;
     constexpr int badgeTag=0x48590000;
     int tag=badgeTag+(safe?1:2);
@@ -836,6 +860,8 @@ class HyperPanel final:public CCLayer {
 #include "safety.inc"
 #include "touch_panel.inc"
 #include "preview.inc"
+#include "quality_files.inc"
+#include "quality_panel.inc"
 #include "toolbox.inc"
 #include "formatting.inc"
     void changeProgram(int id){
@@ -1041,6 +1067,7 @@ class HyperPanel final:public CCLayer {
         // Discard references before dismantling the old page. Finish any
         // interrupted animation at its intended selection when leaving Home.
         active=nullptr;
+        searchResults=nullptr;refreshSearch=false;
         touchPreview=nullptr;fpsReadout=nullptr;
         outlineInk=nullptr;outlineSpoke=-1;
         clearPreviews();
@@ -1092,7 +1119,8 @@ class HyperPanel final:public CCLayer {
         else switch(page){
             case 0:home();break;
             case 1:
-                if(group==11&&tool<0)previewStudio();
+                if(group==14&&tool<0)qualityPage();
+                else if(group==11&&tool<0)previewStudio();
                 else if(group==12&&tool<0)sandboxPage();
                 else if((group==10||group==13)&&tool<0&&!starsOnly&&!searching)cosmeticGrid();
                 else if(group==9&&tool<0&&!starsOnly)shortcutsPage();
@@ -1144,6 +1172,8 @@ class HyperPanel final:public CCLayer {
             auto choice=safetyPrompt.finish(id==635);
             setSafety(choice,false);render();return;
         }
+        if(id==3611||id==3632||id==3633){pickQualityFile(id);return;}
+        if(id>=3600&&id<=3651){qualityAction(id);render();return;}
         if(id==630||id==631){askSafety(id);return;}
         if(id==191){close();return;}
         if(id==303)++touchRevision;
@@ -1266,6 +1296,7 @@ public:
             }
         }
         tickPreviews(dt);updateFpsReadout();
+        if(refreshSearch&&!active&&searchResults)drawSearch();
         if(completionCounter&&nameInput){
             if(completionCaret!=nameInput->getCursorPos())refreshCompletions(true);
             if(auto face=nameInput->getContentLabel()){
@@ -1293,6 +1324,9 @@ public:
         pickingFile=pickingAvatar=false;
         releaseInputs();
         CCLayer::onExit();
+    }
+    bool inTouchStudio(CCTouch* touch){
+        return touchPreview&&touchPreview->inside(touchPreview->convertToNodeSpace(touch->getLocation()));
     }
     void previewKey(int code,bool down){if(touchPreview&&!closing)touchPreview->keyEvent(code,down);}
     static HyperPanel* create(CCPoint origin){auto p=new HyperPanel;if(p->init(origin)){p->autorelease();return p;}delete p;return nullptr;}
@@ -1423,7 +1457,7 @@ public:
         if(page==1&&tool>=0){tool=-1;render();return;}
         if(page==1&&group==11){previewAction(3541);return;}
         if(page==1&&group==12){previewAction(3551);return;}
-        if(page==1&&group==13){group=7;revealPage=true;render();return;}
+        if(page==1&&(group==13||group==14)){group=7;revealPage=true;render();return;}
         if(page==1&&(searching||group==7||group==9||group==10)){searching=false;group=0;render();return;}
         if(page==3&&(sourceOpen||classic||librarian||templateChoice>=0||drawer||previewOnly)){
             sourceOpen=false;classic=false;librarian=false;templateChoice=-1;drawer=false;previewOnly=false;render();return;
@@ -1432,6 +1466,11 @@ public:
         close();
     }
 };
+bool insideTouchStudio(CCTouch* touch){
+    auto scene=CCDirector::sharedDirector()->getRunningScene();
+    auto panel=scene?static_cast<HyperPanel*>(scene->getChildByID(PANEL_ID)):nullptr;
+    return panel&&panel->inTouchStudio(touch);
+}
 void openHyper(CCPoint origin){
     auto scene=CCDirector::sharedDirector()->getRunningScene();if(!scene||scene->getChildByID(PANEL_ID)||scene->getChildByID(GUIDE_ID))return;
     if(mod()->isUninstalled())return;
@@ -1444,6 +1483,7 @@ class HyperOrb final:public CCLayer{
     unsigned seenRevision=0;
     CCSize lastScreen{};
     static inline std::vector<HyperOrb*> mounted;
+#include "wheel.inc"
     // Some navigation layers coexist in a single scene. Only its newest
     // visible launcher may draw or accept input. Unregister before teardown.
     CCNode* visibleScene(){
@@ -1553,16 +1593,17 @@ public:
         auto s=CCDirector::sharedDirector()->getWinSize();
         if(seenRevision!=orbRevision||s.width!=lastScreen.width||s.height!=lastScreen.height){
             if(active&&moved&&!locked)savePosition();
-            active=nullptr;art->stopAllActions();art->setScale(1);restore();
+            dismissWheel();active=nullptr;art->stopAllActions();art->setScale(1);restore();
         }
         // A transitioning parent can move after onEnter. Reproject the same
         // screen point whenever we draw, even when no drag is scheduled.
         displayAt(displayed);
+        if(active)tryWheel();
         CCLayer::visit();
     }
     ~HyperOrb()override{unmount();}
     void onEnter()override{CCLayer::onEnter();unmount();mounted.push_back(this);restyle();restore();}
-    void onExit()override{unmount();if(active&&moved&&!locked)savePosition();active=nullptr;stopFollowing();art->stopAllActions();art->setScale(1);CCLayer::onExit();}
+    void onExit()override{dismissWheel();unmount();if(active&&moved&&!locked)savePosition();active=nullptr;stopFollowing();art->stopAllActions();art->setScale(1);CCLayer::onExit();}
     void registerWithTouchDispatcher()override{CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this,-1000,true);}
     bool ccTouchBegan(CCTouch* t,CCEvent*)override{
         auto scene=CCDirector::sharedDirector()->getRunningScene();if(active||mod()->isUninstalled()||!frontmost()||(scene&&(scene->getChildByID(PANEL_ID)||scene->getChildByID(GUIDE_ID))))return false;
@@ -1570,11 +1611,12 @@ public:
         auto shown=displayed;
         if(std::hypot(p.x-shown.x,p.y-shown.y)>radius+5)return false;
         stopFollowing();center=displayed=original=shown;
-        active=t;start=p;moved=false;hold(true);return true;
+        active=t;start=p;moved=false;pressTime=nowSeconds();hold(true);return true;
     }
     void ccTouchMoved(CCTouch* t,CCEvent*)override{
         if(active!=t)return;auto p=t->getLocation();float dx=p.x-start.x,dy=p.y-start.y;
         if(!std::isfinite(dx)||!std::isfinite(dy))return;
+        if(wheel){pointWheel(p);return;}
         if(std::hypot(dx,dy)>2.5f)moved=true;
         if(moved&&!locked)place({original.x+dx,original.y+dy},true);
     }
@@ -1582,6 +1624,7 @@ public:
         if(active!=t)return;
         // The pointer-up location can be stale or zero on Android.
         active=nullptr;hold(false);
+        if(wheel){activateWheel();return;}
         if(moved&&!locked){
             auto s=CCDirector::sharedDirector()->getWinSize();
             auto q=hypermenu::finishOrb({center.x,center.y},s.width,s.height,radius+3,flag("orb-snap"));
@@ -1593,7 +1636,7 @@ public:
             savePosition();
         }else if(!moved)openHyper(center);
     }
-    void ccTouchCancelled(CCTouch* t,CCEvent*)override{if(active==t){if(moved&&!locked){place(center);savePosition();}active=nullptr;hold(false);}}
+    void ccTouchCancelled(CCTouch* t,CCEvent*)override{if(active==t){dismissWheel();if(moved&&!locked){place(center);savePosition();}active=nullptr;hold(false);}}
 };
 void addOrb(CCNode* layer,std::string const& context){
     if(!layer||layer->getChildByID(ORB_ID))return;
@@ -1658,7 +1701,7 @@ class $modify(HyperLeaderboardsLayer,LeaderboardsLayer){
     bool init(LeaderboardType type, LeaderboardStat stat){if(!LeaderboardsLayer::init(type, stat))return false;addOrb(this,"browse");return true;}
 };
 class $modify(HyperMainMenu,MenuLayer){
-    bool init(){if(!MenuLayer::init())return false;lab.load();frameLimit(false);addOrb(this,"main");WelcomeDelay::offer(this);return true;}
+    bool init(){if(!MenuLayer::init())return false;lab.load();lab.resolve(nullptr);lab.musicSync=true;musicSettings(nullptr);frameLimit(false);addOrb(this,"main");WelcomeDelay::offer(this);return true;}
 };
 class $modify(HyperPause,PauseLayer){
     void customSetup(){PauseLayer::customSetup();addOrb(this,"pause");PauseAppearance::mount(this);}
@@ -1670,5 +1713,6 @@ class $modify(HyperPause,PauseLayer){
 class $modify(HyperEditor,EditorUI){
     bool init(LevelEditorLayer* editor){if(!EditorUI::init(editor))return false;lab.load();addOrb(this,"editor");HyperOverlay::mount(this,nullptr);return true;}
 };
+#include "audio_hooks.inc"
 #include "hooks.inc"
 $execute {log::info("Hyper Menu v1.00 development build loaded");}

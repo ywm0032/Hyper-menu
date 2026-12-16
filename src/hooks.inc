@@ -10,7 +10,7 @@ void detachSession(PlayLayer* game){
     // Releasing a key normally reapplies every gameplay setting. During exit
     // the old players, checkpoint UI and platform controls may already be gone.
     HyperTouchFeedback::clearFor(game);
-    lab.speedHeld=false;lab.shortcutAction=-1;lab.finish();lab.remember();
+    lab.speedHeld=false;lab.shortcutAction=-1;lab.finish();lab.summary();lab.remember();
     musicSettings(nullptr);lab.forget(game);
     lab.resolve(nullptr);frameLimit(false);
 }
@@ -73,7 +73,15 @@ public:
         if(!flag("studio-hud")||hypermenu::studio::parse(mod()->getSavedValue<std::string>("studio-active-source","")).onReset||
            !getChildByID(HUD_ID))refreshHUD(this);
     }
+    void playPracticeMusic(){
+        PlayLayer::playPracticeMusic();
+        if(this==lab.owner){sound.overriding=false;lab.musicSync=true;}
+    }
     void togglePracticeMode(bool enabledPractice){
+        if(this==lab.owner&&m_isPracticeMode!=enabledPractice){
+            if(!enabledPractice){lab.finish();lab.summary();}
+            else{lab.practiceElapsed=lab.practiceBest=0;lab.practiceRuns=lab.practiceDeaths=0;lab.summaryShown=false;}
+        }
         PlayLayer::togglePracticeMode(enabledPractice);
         if(this==lab.owner){lab.sectionStarted=false;applySettings(this);}
     }
@@ -103,19 +111,25 @@ public:
         if(this!=lab.owner||!cp||!m_isPracticeMode)return;
         if(lab.cpPending){lab.sectionStarted=true;lab.cpPending=false;}
         auto count=m_checkpointArray?m_checkpointArray->count():0;
-        lab.cpHistory.push_back("Checkpoint "+std::to_string(count)+"   "+hx::decimal(lab.previousProgress,1)+"%");
+        auto k=lab.key+"cp-"+std::to_string(count);
+        auto name=mod()->getSavedValue<std::string>(k,"Checkpoint "+std::to_string(count));
+        lab.cpHistory.push_back((flag(k+"-star")?"* ":"")+name+"   "+hx::decimal(lab.previousProgress,1)+"%");
         if(lab.cpHistory.size()>32)lab.cpHistory.erase(lab.cpHistory.begin());
         lab.fire("onCheckpoint");
     }
     void pauseGame(bool unfocused){
         HyperTouchFeedback::clearFor(this);
-        if(lab.owner==this){sendClicks(this,0,false);lab.clicks={};releaseSpeed();lab.confirm=-1;lab.fire("onPause");lab.remember();lab.lastClock=0;lab.dirty=true;}
+        if(lab.owner==this){sendClicks(this,0,false);lab.clicks={};releaseSpeed();lab.confirm=-1;lab.fire("onPause");lab.summary(true);lab.remember();lab.lastClock=0;lab.dirty=true;}
         PlayLayer::pauseGame(unfocused);
-        if(lab.owner==this&&m_isPaused)frameLimit(false);
+        if(lab.owner==this&&m_isPaused){
+            frameLimit(false);
+            if(!unfocused&&lab.on(hx::Mixer)&&lab.opt(hx::Mixer).yes("pause"))pausePlayback(true);
+        }
     }
     void resume(){
         m_fields->session=this;
         Ref<PlayLayer> resuming(this);
+        if(lab.owner==this)pausePlayback(false);
         PlayLayer::resume();
         if(PlayLayer::get()!=this)return;
         attachSession(this);
@@ -166,7 +180,7 @@ public:
         if(noclip&&markedAttempt(this))return;
         stats.touched=wasTouching||enabled(hx::AutoRestart);
         if(lab.deadAt<0){
-            lab.deadAt=nowSeconds();++stats.realDeaths;lab.fire("onDeath");
+            lab.deadAt=nowSeconds();++stats.realDeaths;if(m_isPracticeMode)++lab.practiceDeaths;lab.fire("onDeath");
             if(enabled(hx::Respawn))lab.restartAt=lab.deadAt+lab.opt(hx::Respawn).n("delay",700)/1000;
             if(enabled(hx::Restart))lab.restartAt=lab.deadAt+lab.opt(hx::Restart).n("delay")/1000;
             if(enabled(hx::PauseDeath))lab.restartAt=lab.deadAt+lab.opt(hx::PauseDeath).n("delay",2);
@@ -174,11 +188,9 @@ public:
             lab.stopping=enabled(hx::StopTriggers)||enabled(hx::PauseDeath)||enabled(hx::Respawn)||
                 (enabled(hx::AutoRestart)&&(lab.restartAt>=0||lab.opt(hx::AutoRestart).yes("collision")));
         }
-        bool mute=enabled(hx::NoDeath)&&lab.opt(hx::NoDeath).yes("sound");
-        auto audio=FMODAudioEngine::get();float old=mute&&audio?audio->getEffectsVolume():0;
-        if(mute&&audio)audio->setEffectsVolume(0);
+        auto previous=sound.death;sound.death=true;
         TestResultScope scope(this);PlayLayer::destroyPlayer(player,object);
-        if(mute&&audio)audio->setEffectsVolume(old);
+        sound.death=previous;
     }
     float opacityForObject(GameObject* obj){
         if(lab.owner==this&&enabled(hx::RevealObjects)&&obj&&!obj->m_isTrigger&&(obj->m_isInvisible||obj->m_isInvisibleBlock))return 255.f;
@@ -202,7 +214,7 @@ public:
         if(this==lab.owner&&!lab.previewFinish){
             lab.stats.current.progress=100;lab.previousProgress=100;
             if(m_isPracticeMode)++lab.stats.completed;
-            lab.finish();lab.fire("onLevelEnd");lab.remember();
+            lab.finish();lab.summary();lab.fire("onLevelEnd");lab.remember();
         }
         if(markedAttempt(this)){
             // Do not enter the completion/reward path for an assisted attempt.
@@ -257,6 +269,12 @@ class $modify(HyperProgress,GJGameLevel){
     }
 };
 class $modify(HyperClock,GJBaseGameLayer){
+    double getModifiedDelta(float dt){
+        if(physicsOwner&&physicsOwner==this&&lab.owner==physicsOwner&&physicsOwner->m_isPracticeMode&&
+           markedAttempt(physicsOwner)&&enabled(hx::ClockRate)&&lab.opt(hx::ClockRate).yes("lock",true)&&
+           std::isfinite(dt)&&dt>0)return double(dt);
+        return GJBaseGameLayer::getModifiedDelta(dt);
+    }
     void handleButton(bool down,int button,bool p1){
         if(static_cast<GJBaseGameLayer*>(this)==lab.owner&&button>=1&&button<=3){
             if(button==1){
@@ -308,6 +326,7 @@ class $modify(HyperClock,GJBaseGameLayer){
         }
         auto actual=lab.lastClock>0?std::clamp(now-lab.lastClock,.0001,.25):double(std::clamp(dt,.0001f,.25f));
         lab.lastClock=now;lab.elapsed+=actual;
+        if(l->m_isPracticeMode&&!l->m_isPaused)lab.practiceElapsed+=actual;
         if(lab.inputAt>0){lab.inputDelay=(now-lab.inputAt)*1000;lab.inputAt=-1;}
         if(enabled(hx::Step)&&!l->m_player1->m_isDead&&lab.frameSteps<=0){worldFeatures(l,now);readout(l,now);return;}
         if(lab.deadAt>=0&&lab.stopping&&lab.restartAt>now){
@@ -317,7 +336,7 @@ class $modify(HyperClock,GJBaseGameLayer){
             auto& opt=lab.opt(hx::Speed);double t=opt.n("smooth");
             lab.speed=hx::advanceSpeed(lab.speed,hx::speedTarget(opt,lab.previousProgress),actual,t);
         }else lab.speed=1;
-        if(enabled(hx::Speed)||enabled(hx::Pitch)||lab.lastPitch!=1||lab.musicSync)musicSettings(l);
+        if(enabled(hx::Speed)||enabled(hx::Pitch)||enabled(hx::Music)||lab.lastPitch!=1||lab.musicSync)musicSettings(l);
         if(enabled(hx::Step)&&lab.frameSteps>0){--lab.frameSteps;dt=1.f/240;}
         else dt=float(dt*lab.speed);
         if(lab.platformOverride||enabled(hx::Platformer))platformControls(l);
@@ -330,11 +349,11 @@ class $modify(HyperClock,GJBaseGameLayer){
         };
         int before=m_tickIndex;
         auto runAtStart=lab.stats.attempts;
-        if(enabled(hx::ClockRate)&&!enabled(hx::Step)&&!l->m_player1->m_isDead){
+        if(l->m_isPracticeMode&&markedAttempt(l)&&enabled(hx::ClockRate)&&!enabled(hx::Step)&&!l->m_player1->m_isDead){
             auto rate=lab.opt(hx::ClockRate).n("rate",240,30,480);
             auto count=lab.clock.take(dt,rate);int done=0;auto attempt=lab.stats.attempts;
             while(done<count){
-                if(done)syncMode(l);
+                if(done){syncMode(l);if(!enabled(hx::ClockRate)||!l->m_isPracticeMode)break;}
                 advance(float(1./rate));++done;
                 if(lab.owner!=l||lab.stats.attempts!=attempt)return;
                 if(l->m_isPaused||!l->m_player1||l->m_player1->m_isDead||l->m_hasCompletedLevel||lab.restartFull)break;
@@ -479,8 +498,15 @@ class $modify(HyperResult,EndLevelLayer){
         EndLevelLayer::customSetup();
         if(!enabled(hx::EndCheats)||!m_mainLayer)return;
         auto size=CCDirector::sharedDirector()->getWinSize();
-        auto count=lab.cfg.count-1-int(lab.on(hx::LiveCheats));
-        text(m_mainLayer,"Hyper Menu    /    "+std::to_string(count)+" active tools",size.width/2,13,8,white,false,210,true);
+        auto& a=lab.opt(hx::EndCheats);
+        auto scale=float(a.n("scale",1,.75,1.05));
+        auto pos=m_mainLayer->getPosition();
+        m_mainLayer->setScale(m_mainLayer->getScale()*scale);
+        m_mainLayer->setPosition({size.width*.5f+(pos.x-size.width*.5f)*scale,size.height*.5f+(pos.y-size.height*.5f)*scale});
+        auto line=a.get("title","Level complete");
+        if(a.yes("summary",true))line+="    /    "+std::to_string(lab.stats.attempts)+" attempts    "+hx::clockText(lab.stats.current.time,true);
+        if(a.yes("count",true))line+="    /    "+std::to_string(std::max(0,lab.cfg.count-1-int(lab.on(hx::LiveCheats))))+" tools";
+        text(m_mainLayer,line,size.width/2,15,9,colour(a.color("color")),false,size.width*.78f,true);
     }
     void showLayer(bool instant){EndLevelLayer::showLayer(instant||enabled(hx::FastEnd));}
 };
@@ -502,6 +528,12 @@ class $modify(HyperApplicationFrames,CCApplication){
 };
 #endif
 class $modify(HyperVideoSettings,GameManager){
+    std::string getMenuMusicFile(){
+        if(lab.loaded&&lab.on(hx::MenuMusic)){
+            auto file=selectedAudio(hx::MenuMusic);if(!file.empty())return file;
+        }
+        return GameManager::getMenuMusicFile();
+    }
     void updateCustomFPS(){
         GameManager::updateCustomFPS();
         if(lab.cap.target>0)lab.nextFrameCheck=0;
@@ -511,11 +543,11 @@ void measuredFpsLabel(CCScene* scene){
     if(!scene)return;
     constexpr char id[]="ywm0032.hyper-menu/measured-fps";
     auto old=scene->getChildByID(id);
-    if(!lab.showFps||lab.frames.rate<=0){
+    if(cleanCapture()||!lab.showFps||lab.frames.rate<=0){
         if(old)old->removeFromParent();
         return;
     }
-    auto value=hx::decimal(lab.frames.rate,1)+" FPS";
+    auto value=measuredRate();
     auto label=static_cast<CCLabelBMFont*>(old);
     if(!label){
         label=menuFont(value.c_str(),"hm-ui-bold.fnt"_spr);
@@ -524,6 +556,11 @@ void measuredFpsLabel(CCScene* scene){
         label->setScale(hypermenu::fontScale(9,label->getContentSize().height));
         scene->addChild(label,9950);
     }else label->setString(value.c_str());
+    auto where=lab.opt(hx::Fps).get("corner");
+    bool top=where.starts_with("Top"),right=where.ends_with("right");
+    auto size=CCDirector::sharedDirector()->getWinSize();
+    label->setAnchorPoint({float(right),float(top)});
+    label->setPosition({right?size.width-6:6,top?size.height-5:5});
 }
 class $modify(HyperFrames,CCDirector){
     void pause(){
@@ -544,8 +581,12 @@ class $modify(HyperFrames,CCDirector){
     void drawScene(){
         if(lab.loaded&&!isPaused()){
             auto now=nowSeconds();
-            if(now>=lab.nextFrameCheck)frameLimit(gameplayFrames());
-            if(lab.cap.target>0&&getAnimationInterval()<.05)paceFrame(now);
+            bool game=gameplayFrames();
+            if(game!=lastGameplayRate||now>=lab.nextFrameCheck){
+                if(game!=lastGameplayRate)lab.nextFrameCheck=0;
+                frameLimit(game);
+            }
+            if(lab.cap.target>0&&getAnimationInterval()<.05)paceFrame(nowSeconds());
             else framePacer={};
         }
         CCDirector::drawScene();
@@ -553,7 +594,7 @@ class $modify(HyperFrames,CCDirector){
         // Sample exactly once per completed draw, with native waits included.
         double now=nowSeconds();
         double dt=lab.frames.sample(now);
-        if(dt&&gameplayFrames())lab.stats.tick(dt,lab.frameWarn);
+        if(dt&&gameplayFrames()){lab.stats.tick(dt,lab.frameWarn);lab.adapt(dt);}
         if(now>=lab.nextFpsLabel){
             measuredFpsLabel(getRunningScene());lab.nextFpsLabel=now+.2;
             lab.vars.set("fps",lab.frames.rate);

@@ -1,3 +1,5 @@
+bool cleanCapture(){return lab.owner&&!lab.owner->m_isPaused&&!lab.menuOpen&&lab.on(hx::Photo);}
+bool insideTouchStudio(CCTouch* touch);
 #include "touch_render.inc"
 // The display belongs to the running scene, outside the gameplay camera and
 // its shaders. Create it lazily, even if the tool was enabled mid-attempt.
@@ -21,11 +23,11 @@ struct HyperTouchFeedback {
         if(game==lab.owner&&!game->m_isPaused)if(auto view=current(down))view->keyEvent(code,down);
     }
     static TouchCanvas* input(unsigned phase){
-        if(!lab.loaded||lab.menuOpen||lab.capturing||phase>3)return nullptr;
+        if(!lab.loaded||cleanCapture()||lab.capturing||phase>3)return nullptr;
         if(!lab.cfg.enabled[hx::TouchDots]&&!(lab.owner&&lab.on(hx::PaintInput)))return nullptr;
         auto d=CCDirector::sharedDirector();
         auto scene=d?d->getRunningScene():nullptr;
-        if(!scene||d->isPaused()||scene->getChildByID(PANEL_ID)||scene->getChildByID(GUIDE_ID))return nullptr;
+        if(!scene||d->isPaused()||scene->getChildByID(GUIDE_ID))return nullptr;
         return current(phase==0);
     }
 };
@@ -44,7 +46,10 @@ class $modify(HyperTouchDispatch,CCTouchDispatcher){
     void touches(CCSet* points,CCEvent* event,unsigned int phase){
         TouchDispatchScope scope;
         if(points)if(auto view=HyperTouchFeedback::input(phase)){
-            for(auto item:*points)if(item)view->pointer(static_cast<CCTouch*>(item),int(phase));
+            for(auto item:*points)if(item){
+                auto touch=static_cast<CCTouch*>(item);
+                if(phase||!lab.menuOpen||!insideTouchStudio(touch))view->pointer(touch,int(phase));
+            }
         }
         CCTouchDispatcher::touches(points,event,phase);
     }
@@ -74,6 +79,7 @@ class $modify(HyperDirectTouch,UILayer){
 class PauseAppearance final:public CCNode {
     float factor=1;
     bool hidden=false;
+    int cardColour=-1;bool atTop=false;
 public:
     static void mount(PauseLayer* pause){
         auto v=new PauseAppearance;
@@ -90,6 +96,21 @@ public:
             layer->setScaleX(layer->getScaleX()*ratio);layer->setScaleY(layer->getScaleY()*ratio);
             layer->setPosition({size.width*.5f+(pos.x-size.width*.5f)*ratio,size.height*.5f+(pos.y-size.height*.5f)*ratio});
             factor=target;
+        }
+        auto& a=lab.opt(hx::PauseScale);
+        int colourNow=lab.on(hx::PauseScale)&&a.yes("card",true)&&!lab.on(hx::HidePauseScreen)?a.color("color"):-1;
+        if(cardColour!=colourNow||atTop!=a.yes("top",true)){
+            cardColour=colourNow;atTop=a.yes("top",true);
+            if(auto old=p->getChildByID("ywm0032.hyper-menu/pause-stats"))old->removeFromParent();
+            if(cardColour>=0){
+                auto node=CCNode::create();node->setID("ywm0032.hyper-menu/pause-stats");p->addChild(node,10);
+                auto size=CCDirector::sharedDirector()->getWinSize();
+                float cx=size.width*.5f,cy=atTop?size.height-14:14;
+                roundedAsset(node,"hm-accent.png"_spr,cx,cy,254,20,7,{12,9,16});
+                text(node,"Attempts  "+std::to_string(lab.stats.attempts)+"     Best  "+hx::decimal(lab.record,1)+"%     "+
+                    (lab.inPractice?"Practice  "+hx::clockText(lab.practiceElapsed,true):"Run  "+hx::clockText(lab.stats.current.time,true)),
+                    cx,cy,8,colour(cardColour),false,240,true);
+            }
         }
         if(hidden!=lab.on(hx::HidePauseScreen)){
             hidden=!hidden;

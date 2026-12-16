@@ -7,6 +7,7 @@ struct AndroidFrames {
     EGLContext context=EGL_NO_CONTEXT;
     bool swapChanged=false,surfaceHint=false;
     int requested=0,previousLimit=0;
+    int refreshPasses=0;
     jweak limitOwner=nullptr;
 
     // The Geode launcher has an optional Java limiter independent of Cocos.
@@ -94,7 +95,9 @@ struct AndroidFrames {
             auto target=v.get(holder,"getSurface","()Landroid/view/Surface;");
             auto set=v.method(target,"setFrameRate","(FI)V");
             if(set&&(fps||surfaceHint)){
-                env->CallVoidMethod(target,set,jfloat(fps),jint(0));
+                // Keep a high-refresh surface during a low-FPS menu or attempt.
+                // The monotonic pacer handles the lower cap immediately.
+                env->CallVoidMethod(target,set,jfloat(fps?std::max(120,fps):0),jint(0));
                 if(!v.failed())surfaceHint=fps!=0;
                 if(!fps){
                     // Restore the launcher's own highest-refresh preference.
@@ -114,7 +117,11 @@ struct AndroidFrames {
         auto d=eglGetCurrentDisplay();auto s=eglGetCurrentSurface(EGL_DRAW);auto c=eglGetCurrentContext();
         bool changed=d!=display||s!=surface||c!=context;
         if(changed){display=d;surface=s;context=c;swapChanged=false;}
-        if(changed||requested!=fps||(!fps&&(limitOwner||surfaceHint)))launcher(fps);
+        if(changed||requested!=fps)refreshPasses=fps?3:1;
+        if(refreshPasses||(!fps&&(limitOwner||surfaceHint))){
+            launcher(fps);
+            if(refreshPasses)--refreshPasses;
+        }
         requested=fps;
         if(d==EGL_NO_DISPLAY||s==EGL_NO_SURFACE||c==EGL_NO_CONTEXT)return;
         if(fps){
@@ -163,12 +170,16 @@ struct WindowsFrames {
 #endif
 
 hx::FramePacer framePacer;
+bool lastGameplayRate=false;
+std::string measuredRate(){
+    return hx::decimal(lab.frames.rate,int(lab.opt(hx::Fps).n("digits",1,0,4)))+" FPS";
+}
 void setRenderRate(CCDirector* d,double fps){
     double before=lab.cap.target;
     const auto interval=lab.cap.select(d->getAnimationInterval(),fps);
     bool changed=lab.cap.target!=before;
     if(changed){
-        framePacer={};lab.frames={};lab.nextFpsLabel=0;
+        framePacer={};lab.frames={};lab.nextFpsLabel=0;lab.lastClock=0;
     }
     bool reset=lab.cap.shouldRestore(d->getAnimationInterval(),d->isPaused());
     frameDevice.apply(lab.cap.target);
@@ -182,18 +193,19 @@ void setRenderRate(CCDirector* d,double fps){
 }
 void frameLimit(bool game){
     lab.load();auto d=CCDirector::sharedDirector();if(!d||d->isPaused())return;
+    lastGameplayRate=game;
     lab.frameWarn=lab.opt(hx::FrameTime).n("threshold",25);
     setRenderRate(d,lab.cfg.enabled[hx::Fps]?lab.opt(hx::Fps).n(game?"fps":"menu",game?120:60,30,1000):0);
 }
 bool gameplayFrames(){
-    return lab.owner&&lab.attached&&!lab.owner->m_isPaused;
+    return lab.owner&&!lab.owner->m_isPaused;
 }
 void paceFrame(double now){
     auto due=framePacer.deadline(now,lab.cap.target);
     if(due<=now)return;
 #ifdef GEODE_IS_WINDOWS
     // Let the native QPC timer handle sub-millisecond differences on Windows.
-    if(due-now<.00035)return;
+    if(due-now<.00012)return;
 #endif
     auto duration=std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(due));
     std::this_thread::sleep_until(Clock::time_point(duration));

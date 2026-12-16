@@ -7,7 +7,14 @@
 #endif
             if(searching){
                 auto& spec=hx::specs[i];
+                static const auto groups=hx::split("Gameplay|Practice|Performance|Visuals|Analytics|Editor Tools|Safety|Utilities|Universal|Shortcuts");
                 if(hx::matchScore(spec.title,findTool)>=0||
+                   hx::matchScore(groups[hx::category(i)],findTool)>=0||
+                   hx::matchScore(spec.description,findTool)>=4000||
+                   (i==hx::Mixer&&hx::matchScore("music speed volume pause audio offset fades",findTool)>=0)||
+                   (i==hx::Music&&hx::matchScore("Custom Practice Music",findTool)>=0)||
+                   (i==hx::Detail&&hx::matchScore("Automatic Low Detail Mode LDM",findTool)>=0)||
+                   (i==hx::TouchDots&&hx::matchScore("Show Taps",findTool)>=0)||
                    (i==hx::WaveStyle&&hx::matchScore("Wave Trail Size",findTool)>=0)||
                    (i==hx::Fps&&hx::matchScore("FPS Limit",findTool)>=0))out.push_back(i);
                 else for(auto const& f:spec.fields)if(hx::matchScore(spec.title+" "+f.name,findTool)>=0){out.push_back(i);break;}
@@ -43,6 +50,10 @@
         if(!lab.owner||(tool!=hx::Start&&tool!=hx::Checkpoints))return;
         auto key=bookmarkKey();auto& a=lab.opt(tool);
         mod()->setSavedValue(key,a.get("name"));mod()->setSavedValue(key+"-star",a.yes("favourite"));
+        if(tool==hx::Checkpoints&&!lab.cpHistory.empty()){
+            auto& line=lab.cpHistory.back();auto pos=line.rfind("   ");
+            line=(a.yes("favourite")?"* ":"")+a.get("name")+(pos==std::string::npos?"":line.substr(pos));
+        }
     }
     void loadBookmark(){
         if(!lab.owner||(tool!=hx::Start&&tool!=hx::Checkpoints))return;
@@ -56,7 +67,22 @@
         auto lines=s.report(tool);
         std::deque<double> graph;
         Bag style;style.put("graph","Bar");
-        if(tool==Heat||tool==Coach||tool==Difficulty){
+        if(tool==Analytics){
+            auto& a=lab.opt(tool);auto metric=a.get("metric","Progress");
+            graph=lab.history.graph(metric);style.put("graph",a.get("view","Line"));
+            bool bins=metric=="Deaths"||metric=="Attempts";
+            lines={metric+"   /   "+decimal(lab.history.entries.size())+" runs",
+                bins?"By 5% section":"Oldest to newest",
+                graph.empty()?"Play a run to start":"Peak   "+decimal(*std::max_element(graph.begin(),graph.end()),2)};
+            if(metric=="Accuracy")lines.push_back("Time clear of collisions");
+            button("Attempt history",x+8,54,105,18,3604);
+        }else if(tool==Coach){
+            int p=lab.history.recommend(s);
+            for(int i=0;i<20;++i)graph.push_back(s.deaths[i]+s.lastDeaths[i]);
+            lines={p<0?"Play more attempts":"Practise "+decimal(p)+" - "+decimal(p+5)+"%",
+                "From this and previous sessions","Local practice only"};
+            if(p>=0)button("Use section",x+8,55,98,20,3610,true);
+        }else if(tool==Heat||tool==Difficulty){
             for(int i=0;i<20;++i)graph.push_back(tool==Difficulty?s.density[i]+s.deaths[i]*4:s.deaths[i]);
             if(tool==Heat){
                 style.put("graph","Heatmap");style.put("low",lab.opt(tool).get("low"));
@@ -93,7 +119,7 @@
             for(auto const& q:r.path)if(q.t>=r.time-2)graph.push_back(q.y);
             style.put("graph","Line");style.set("min",graph.empty()?0:*std::min_element(graph.begin(),graph.end())-1);
         }
-        if(!graph.empty())chart(draw,graph,x+w*.53f,67,w*.43f,68,tool==Heat?lab.opt(Heat).color("color"):0xb558ff,style);
+        if(!graph.empty())chart(draw,graph,x+w*.53f,67,w*.43f,68,tool==Heat||tool==Analytics?lab.opt(tool).color("color"):0xb558ff,style);
         for(size_t i=0;i<lines.size();++i)label(lines[i],x+10,135-i*20,7.6f,i?muted:white,w*.47f);
         if(tool==SessionInfo)label("Personal best   "+decimal(lab.record,2)+"%",x+10,55,7.5f,purple);
     }
@@ -102,7 +128,7 @@
     void updateFpsReadout(){
         if(!fpsReadout||nowSeconds()<nextReadout)return;
         nextReadout=nowSeconds()+.2;
-        std::string value=lab.frames.rate>0?hx::decimal(lab.frames.rate,1)+" FPS":"Measuring...";
+        std::string value=lab.frames.rate>0?measuredRate():"Measuring...";
         if(lab.cap.target>0)value+=(gameplayFrames()?"   /   Game ":"   /   Menu ")+hx::decimal(1./lab.cap.target,0);
         fpsReadout->setString(value.c_str());
     }
@@ -145,15 +171,17 @@
         }
         fields=hx::options(tool);
         if(tool==hx::Speed)for(auto& f:fields)if(f.key=="factor")f.step=a.n("step",.05);
-        bool report=tool>=hx::Collision&&tool<hx::Challenge;
+        bool report=(tool>=hx::Collision&&tool<hx::Challenge)||tool==hx::Analytics;
+        if(tool==hx::Music||tool==hx::DeathAudio||tool==hx::MenuMusic)
+            button("Import audio",x+w-90,157,81,17,3611,true);
         if(report&&!fields.empty())button(showReport?"Settings":"Report",x+w-78,157,69,17,1108,showReport);
         if(report&&(showReport||fields.empty()))analytics(x,w);
         else{
-            bool extra=tool==hx::Start||tool==hx::Checkpoints||tool==hx::Challenge;
+            bool extra=tool==hx::Start||tool==hx::Checkpoints||tool==hx::Challenge||tool==hx::Fps;
             int per=extra?4:6;int pages=std::max(1,(int(fields.size())+per-1)/per);
             propertyPage=std::clamp(propertyPage,0,pages-1);
             for(int j=0;j<per;++j)fieldCell(x+8+(j%2)*(w-10)/2,131-j/2*26,(w-22)/2,22,propertyPage*per+j);
-            if(pages>1)pager(x+w/2-40,60,80,propertyPage,pages,1102,1103);
+            if(pages>1)pager(extra?x+w-88:x+w/2-40,60,80,propertyPage,pages,1102,1103);
             if(tool==hx::Start){
                 command("hm-left.png"_spr,"Previous",x+8,79,75,18,1109);
                 command("hm-right.png"_spr,"Next",x+88,79,64,18,1110);
@@ -168,14 +196,14 @@
             }
             if(tool==hx::Challenge)label("Consecutive runs   "+std::to_string(lab.stats.successes)+"      Wins   "+std::to_string(mod()->getSavedValue<int>(lab.key+"wins",0)),x+10,83,8,purple,w-20);
             if(tool==hx::Fps){
-                button(lab.showFps?"FPS display on":"FPS display off",x+8,80,104,21,1146,lab.showFps);
+                button(lab.showFps?"FPS display on":"FPS display off",x+8,76,104,21,1146,lab.showFps);
                 fpsReadout=menuFont("Measuring...","hm-ui-bold.fnt"_spr);
                 if(fpsReadout){
-                    fpsReadout->setAnchorPoint({0,.5f});fpsReadout->setPosition({x+122,90});
+                    fpsReadout->setAnchorPoint({0,.5f});fpsReadout->setPosition({x+122,86});
                     fpsReadout->setScale(hypermenu::fontScale(8,fpsReadout->getContentSize().height));
                     canvas->addChild(fpsReadout,2);nextReadout=0;updateFpsReadout();
                 }
-                label("Menu FPS applies while paused. Resume to measure Gameplay FPS.",x+9,60,7.1f,muted,w-18);
+                label("Menu FPS applies while paused. Resume to measure Gameplay FPS.",x+9,60,7.1f,muted,w-96);
             }else if(!extra&&pages==1)label(lab.cfg.suspended[tool]>=0?"Suspended by a conflicting tool":lab.cfg.enabled[tool]&&!lab.cfg.active[tool]?"Waiting for the selected mode":"Tap a value to change it.",x+9,60,7.1f,muted,w-20);
         }
         toolFooter(x,w);
@@ -244,6 +272,41 @@
             }else changeCosmetics(item);
         }
     }
+    CCNodeRGBA* searchResults=nullptr;
+    bool refreshSearch=false;
+    size_t searchActionCount=0,searchPressCount=0;
+    void drawSearch(){
+        if(refreshSearch){toolPage=0;findTool=queryTool;}
+        refreshSearch=false;
+        actions.resize(searchActionCount);pressTargets.resize(searchPressCount);
+        auto saved=canvas;canvas=searchResults;canvas->removeAllChildrenWithCleanup(true);
+        drawTools(22,width-34);canvas=saved;
+    }
+    void drawTools(float x,float w){
+            auto ids=groupedTools();
+            static const std::array<std::pair<char const*,int>,8> links={{{"Settings Profiles",3601},{"Contextual Settings",3601},{"Hyper Themes",3602},{"Level Notes",3603},{"Favourite Level Collections",3603},{"Attempt History",3604},{"Animation Studio",3609},{"Smart Safe Mode",1126}}};
+            if(searching&&!findTool.empty())for(int i=int(links.size())-1;i>=0;--i)
+                if(hx::matchScore(links[i].first,findTool)>=0)ids.insert(ids.begin(),-1-i);
+            int pages=std::max(1,(int(ids.size())+7)/8);toolPage=std::clamp(toolPage,0,pages-1);
+            for(int i=0;i<8&&toolPage*8+i<int(ids.size());++i){
+                auto t=ids[toolPage*8+i];float cw=(w-5)/2,xx=x+i%2*(cw+5),yy=116-i/2*24;
+                if(t<0){
+                    auto& link=links[-1-t];command("hm-right.png"_spr,link.first,xx,yy,cw,21,link.second,true);continue;
+                }
+                bool on=lab.cfg.enabled[t],waiting=on&&!lab.on(t);
+                bool saved=flag(toolKey(t)+"star");
+                auto tile=control(xx+22,yy,cw-70,21,2000+t);
+                roundedAsset(tile,buttonTexture(on),0,0,cw-70,21,5,on?(waiting?ccColor3B{110,76,42}:tint(accent())):white);
+                auto title=hx::specs[t].title;
+                if(waiting)title+="   /   "+lab.cfg.reason(t);
+                caption(tile,hx::specs[t].assist?"hm-shield.png"_spr:nullptr,title,cw-70,21,7.5f);
+                plainIcon(saved?"hm-star-fill.png"_spr:"hm-star.png"_spr,xx+10,yy+10.5f,12,2400+t,20,saved?ccColor3B{255,208,74}:muted);
+                switcher(xx+cw-45,yy+4.5f,2600+t,on);
+                plainIcon("hm-settings.png"_spr,xx+cw-9,yy+10.5f,11,2200+t,18,white);
+            }
+            if(ids.empty())label(searching?"No matching tools":"Tap a star beside a tool to save it here.",x+9,97,8,muted,w-16);
+            pager(x+w-82,29,82,toolPage,pages,1114,1115);
+    }
     void toolGrid(){
         if(tool==hx::Speed){speedDeck();return;}
         if(tool==hx::TouchDots){touchDeck();return;}
@@ -258,8 +321,8 @@
         command("hm-power.png"_spr,"Reset assists",x+w-83,188,83,21,1113,false,7);
         if(searching){
             plate(x,151,w-66,24);
-            searchInput=inputAt(x+6,152,w-78,22,"Search all cheats and settings",queryTool);
-            if(searchInput){searchInput->setMaxCharCount(48);searchInput->setCallback([this](std::string const& value){queryTool=value;});}
+            searchInput=inputAt(x+6,152,w-78,22,"Search features, settings or categories",queryTool);
+            if(searchInput){searchInput->setMaxCharCount(48);searchInput->setCallback([this](std::string const& value){queryTool=value;refreshSearch=true;});}
             button("Find",x+w-61,151,61,24,1741,true);
         }else for(int i=0;i<10;++i){
             float bw=(w-12)/5;
@@ -305,29 +368,17 @@
             }
             pager(x+w-82,29,82,toolPage,pages,1114,1115);
         }else{
-            auto ids=groupedTools();
-            int pages=std::max(1,(int(ids.size())+7)/8);toolPage=std::clamp(toolPage,0,pages-1);
-            for(int i=0;i<8&&toolPage*8+i<int(ids.size());++i){
-                auto t=ids[toolPage*8+i];float cw=(w-5)/2,xx=x+i%2*(cw+5),yy=116-i/2*24;
-                bool on=lab.cfg.enabled[t],waiting=on&&!lab.on(t);
-                bool saved=flag(toolKey(t)+"star");
-                auto tile=control(xx+22,yy,cw-70,21,2000+t);
-                roundedAsset(tile,buttonTexture(on),0,0,cw-70,21,5,on?(waiting?ccColor3B{110,76,42}:tint(accent())):white);
-                auto title=hx::specs[t].title;
-                if(waiting)title+="   /   "+lab.cfg.reason(t);
-                caption(tile,hx::specs[t].assist?"hm-shield.png"_spr:nullptr,title,cw-70,21,7.5f);
-                plainIcon(saved?"hm-star-fill.png"_spr:"hm-star.png"_spr,xx+10,yy+10.5f,12,2400+t,20,saved?ccColor3B{255,208,74}:muted);
-                switcher(xx+cw-45,yy+4.5f,2600+t,on);
-                plainIcon("hm-settings.png"_spr,xx+cw-9,yy+10.5f,11,2200+t,18,white);
-            }
-            if(ids.empty())label(searching?"No matching tools":"Tap a star beside a tool to save it here.",x+9,97,8,muted,w-16);
-            pager(x+w-82,29,82,toolPage,pages,1114,1115);
+            if(searching){
+                searchResults=CCNodeRGBA::create();canvas->addChild(searchResults,2);
+                searchActionCount=actions.size();searchPressCount=pressTargets.size();drawSearch();
+            }else drawTools(x,w);
         }
         auto prefs=safetySettings();
         bool safe=prefs.requested()||(prefs.automatic&&lab.cfg.protect);
         bool local=markedAttempt(lab.owner)||lab.cfg.assisted;
         glyph("hm-shield.png"_spr,x+6,29,11,safe?ccColor3B{116,241,180}:local?ccColor3B{255,204,130}:muted);
         label(safe?"Safe Mode on":local?"Local only":"Normal progress",x+16,29,7.1f,white,88);
+        if(searching)return;
         if(group==1&&!starsOnly&&!searching)
             command("hm-play.png"_spr,"Collision Sandbox",x+104,18,std::min(139.f,w-194),22,3550,true);
         else if(lab.cfg.block[hx::Noclip]==hx::Block::Practice)
@@ -341,7 +392,7 @@
         }
         else if(id>=2600&&id<2600+hx::Tools)toggleTool(id-2600);
         else if(id>=2000&&id<2000+hx::Tools&&(!held||tool>=0))toggleTool(id-2000);
-        else if(id>=2000&&id<2400){tool=(id-2000)%200;if(tool>=hx::Tools){tool=-1;return false;}speedTab=0;propertyPage=0;showReport=tool>=hx::Collision&&tool<hx::Challenge;loadBookmark();revealPage=true;}
+        else if(id>=2000&&id<2400){tool=(id-2000)%200;if(tool>=hx::Tools){tool=-1;return false;}speedTab=0;propertyPage=0;showReport=(tool>=hx::Collision&&tool<hx::Challenge)||tool==hx::Analytics;loadBookmark();revealPage=true;}
         else if(id==1125){page=8;tool=-1;group=0;searching=starsOnly=false;editorChanged();revealPage=true;}
         else if(id>=1120&&id<1130){group=id-1120;gadgetPage=0;searching=false;starsOnly=false;toolPage=0;tool=-1;if(group==7)favourites=false;}
         else if(id==1100){tool=-1;propertyPage=0;revealPage=true;}
@@ -388,7 +439,7 @@
                 if(!l||!lab.on(tool)){toast("Enable this tool and pause a level first",Notice::Info);return false;}
                 if(id==1111){
                     if(l->m_isPracticeMode&&l->m_checkpointArray&&l->m_checkpointArray->count()){
-                        l->removeCheckpoint(false);lab.sectionStarted=false;loadBookmark();toast("Last checkpoint removed",Notice::Info);
+                        l->removeCheckpoint(false);if(!lab.cpHistory.empty())lab.cpHistory.pop_back();lab.sectionStarted=false;loadBookmark();toast("Last checkpoint removed",Notice::Info);
                     }else toast("No practice checkpoints",Notice::Info);
                 }else{
                     auto all=starts();int n=int(all.size());

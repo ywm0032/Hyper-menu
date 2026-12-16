@@ -1,10 +1,10 @@
     void studioModes(float x,float y,float w,float h,bool mobile){
-        static constexpr std::array<char const*,3> titles={"Design","Logic","Code"};
-        static const std::array<char const*,3> icons={"hm-design.png"_spr,"hm-logic.png"_spr,"hm-code.png"_spr};
-        const float gap=mobile?5.f:3.f,bw=(w-gap*2)/3;
-        for(int i=0;i<3;++i){
+        static constexpr std::array<char const*,4> titles={"Design","Logic","Code","Animate"};
+        static const std::array<char const*,4> icons={"hm-design.png"_spr,"hm-logic.png"_spr,"hm-code.png"_spr,"hm-activity.png"_spr};
+        const float gap=mobile?5.f:3.f,bw=(w-gap*3)/4;
+        for(int i=0;i<4;++i){
             const float left=x+(bw+gap)*i;
-            command(icons[i],titles[i],left,y,bw,h,700+i,studio==i,mobile?8.6f:6.8f);
+            command(icons[i],titles[i],left,y,bw,h,i==3?3609:700+i,studio==i,mobile?8.6f:6.8f);
         }
     }
     void studioHeader(bool mobile){
