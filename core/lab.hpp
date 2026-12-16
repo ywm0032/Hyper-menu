@@ -134,7 +134,7 @@ inline const std::array<ToolSpec,Tools> specs=[]{
     a[SessionInfo]={"Session Statistics","Compare this level with local personal records.",{}};
     a[Challenge]={"Personal Challenge","Complete consecutive runs above your targets.",{{"goal","Required runs",3,1,100},{"accuracy","Minimum accuracy",98,0,100,.1},{"progress","Progress goal",75,1,100}}};
     a[Pitch]={"Pitch Shifter","Adjust music pitch by semitones. Combine with speed sync.",{{"shift","Semitones",0,-12,12,.5}},false};
-    a[ClockRate]={"Physics Bypass","Local practice updates only. Lock delta keeps every step the same length.",{{"rate","Steps per second",240,30,480,1},f("lock","Lock delta",true)},true};
+    a[ClockRate]={"Physics Bypass","Fixed updates in normal and practice. Lock delta skips timing corrections. Runs stay local.",{{"rate","Steps per second",240,30,480,1},f("lock","Lock delta",true)},true};
     a[ConfirmRestart]={"Confirm Restart","Repeat a manual restart to confirm.",{{"window","Confirm within (s)",2,1,5,.5}}};
     a[ConfirmPractice]={"Confirm Practice","Repeat a practice switch to confirm.",{{"window","Confirm within (s)",2,1,5,.5}}};
     a[Respawn]={"Respawn Time Customiser","Choose the full wait after a death.",{{"delay","Respawn (ms)",700,0,10000,25}}};
@@ -229,7 +229,7 @@ inline int category(int t){
     if(t>=NoGlow)return 3;
     if(t>=ConfirmRestart)return 0;
     return t<Start?0:t<Fps?1:t<Boxes?2:t<Collision?3:4;}
-inline bool practiceLocked(int t){return t==ClockRate||t==JumpAssist||t==RepeatInput||t==FreezeAttempts||t==Platformer||t==FixedCP||t==Step||t==Section||t==AutoCP||t==Music||t==Freeze||t==TestBox||t==Checkpoints;}
+inline bool practiceLocked(int t){return t==JumpAssist||t==RepeatInput||t==FreezeAttempts||t==Platformer||t==FixedCP||t==Step||t==Section||t==AutoCP||t==Music||t==Freeze||t==TestBox||t==Checkpoints;}
 inline bool conflicting(int a,int b){
     if(a>b)std::swap(a,b);
     return ((a==Restart||a==AutoRestart||a==PauseDeath)&&b==Respawn)||(a==Precise&&b==Classic)||
@@ -241,7 +241,7 @@ inline bool conflicting(int a,int b){
         (a==Restart&&b==AutoRestart)||(a==Noclip&&b==PauseDeath);
 }
 inline bool defaultsToPractice(int tool){
-    return tool==Ghost||tool==Start||tool==AutoRestart||tool==ClockRate;
+    return tool==Ghost||tool==Start||tool==AutoRestart;
 }
 enum class Block { None, Practice, Mode, Players, Dual };
 inline Fields options(int tool){

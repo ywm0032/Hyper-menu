@@ -230,7 +230,8 @@
         bool utilities=group==13;
         iconButton("hm-back.png"_spr,x,186,22,22,utilities?1127:1120);
         heading(utilities?"Unlocks":"Cosmetics",x+29,200,11.5f);
-        label(utilities?"Local to this device":"Local garage choices",x+29,188,7.4f,muted,w-216);
+        label("Local choices",x+29,188,7.4f,muted,w-298);
+        command("hm-palette.png"_spr,"Icon Studio",x+w-262,186,77,22,3700,true);
         if(utilities)command("hm-check.png"_spr,"Unlock all",x+w-181,186,96,22,3562,true);
         else command("hm-eye.png"_spr,"Preview Studio",x+w-181,186,96,22,3540,true);
         command("hm-reset.png"_spr,"Reset All",x+w-80,186,80,22,3501+Cosmetics::Count);
@@ -294,7 +295,7 @@
     }
     void drawTools(float x,float w){
             auto ids=groupedTools();
-            static const std::array<std::pair<char const*,int>,8> links={{{"Settings Profiles",3601},{"Contextual Settings",3601},{"Hyper Themes",3602},{"Level Notes",3603},{"Favourite Level Collections",3603},{"Attempt History",3604},{"Animation Studio",3609},{"Smart Safe Mode",1126}}};
+            static const std::array<std::pair<char const*,int>,9> links={{{"Icon Studio",3700},{"Settings Profiles",3601},{"Contextual Settings",3601},{"Hyper Themes",3602},{"Level Notes",3603},{"Favourite Level Collections",3603},{"Attempt History",3604},{"Animation Studio",3609},{"Smart Safe Mode",1126}}};
             if(searching&&!findTool.empty())for(int i=int(links.size())-1;i>=0;--i)
                 if(hx::matchScore(links[i].first,findTool)>=0)ids.insert(ids.begin(),-1-i);
             int pages=std::max(1,(int(ids.size())+7)/8);toolPage=std::clamp(toolPage,0,pages-1);

@@ -53,9 +53,9 @@
         for(int i=0;i<per&&listPage*per+i<n;++i){
             int id=ids[listPage*per+i];auto p=doc.find(id);
             float y=166-i*21;
-            plate(x+3,y,w-6,18,id==selected,4);
+            if(p->kind!=hx::Label)plate(x+3,y,w-6,18,id==selected,4);
             dot(x+10,y+9,4,p->visible()?ccColor3B{130,248,187}:muted);
-            text(canvas,p->title(),x+16,y+9,6.6f,white,true,w-24,true);
+            text(canvas,p->title(),x+16,y+9,6.6f,p->kind==hx::Label&&id==selected?purple:white,true,w-24,true);
             actions.push_back({CCRect(x+3,y,w-6,18),1530+i});
         }
         if(ids.empty())label("No items yet",x+7,166,6.8f,muted,w-14);
@@ -200,8 +200,10 @@
                 area->addChild(frame,depth);frame->addChild(node);
             }else area->addChild(node,depth);
             placed[item.id]=node;previewItems[item.id]=item;
-            paintWidget(node,item,lab.vars,{},lab.stats.rates);
-            if(item.id==selected){
+            // Label selection lives in the list. Keep the canvas clear without
+            // changing any user-authored in-game backdrop or touch bounds.
+            paintWidget(node,item,lab.vars,{},lab.stats.rates,nullptr,item.kind==hx::Label);
+            if(item.id==selected&&item.kind!=hx::Label){
                 auto ring=CCDrawNode::create();node->addChild(ring,15);
                 rect(ring,-2,-2,b.w+4,b.h+4,4,rgba(.3,.1,.5,.08),ink(0xcd9aff));
                 ring->drawDot({b.w,0},5,ink(0xe1baff));

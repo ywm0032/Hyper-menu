@@ -13,6 +13,7 @@
 #include "controls.hpp"
 #include "quality.hpp"
 #include "cosmetics.hpp"
+#include "icon_studio.hpp"
 #include "touches.hpp"
 #include "preview.hpp"
 #include "format_editor.hpp"
@@ -284,5 +285,6 @@ int main(){
 #include "touches.inc"
 #include "preview.inc"
 #include "quality.inc"
+#include "icon_studio.inc"
  std::cout << "All core checks passed\n";
 }

@@ -451,6 +451,12 @@ struct RenderState {
         for(auto player:{p,l->m_player2}){
             if(!player||(player!=p&&!l->m_gameState.m_isDualMode))continue;
             if(reveal&&!player->m_isDead)show(player);
+            if(iconShelf.worn&&!player->m_isDead&&gameMode(player)==0){
+                if(auto art=wearableSprite(player)){
+                    hide(player->m_iconSprite);hide(player->m_iconSpriteSecondary);
+                    hide(player->m_iconSpriteWhitener);hide(player->m_iconGlow);show(art);
+                }
+            }
             if(enabled(hx::StillPlayer)||(enabled(hx::ShipTilt)&&player->m_isShip)){
                 angles.emplace_back(player,player->getRotation());
                 float angle=enabled(hx::StillPlayer)?float(lab.opt(hx::StillPlayer).n("angle")):

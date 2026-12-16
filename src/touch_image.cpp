@@ -73,3 +73,20 @@ TouchImage decodeTouchImage(std::vector<std::uint8_t> const& data){
     return result;
 }
 } // namespace hypermenu
+
+#define STBI_WRITE_NO_STDIO
+#define STB_IMAGE_WRITE_STATIC
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#include <stb_image_write.h>
+std::vector<std::uint8_t> hypermenu::encodeIconPng(std::vector<std::uint8_t> const& rgba256){
+    using Bytes=std::vector<std::uint8_t>;
+    Bytes png;
+    if(rgba256.size()!=256*256*4)return {};
+    auto append=[](void* out,void* data,int size){
+        auto& bytes=*static_cast<Bytes*>(out);
+        auto first=static_cast<std::uint8_t*>(data);
+        bytes.insert(bytes.end(),first,first+size);
+    };
+    if(!stbi_write_png_to_func(append,&png,256,256,4,rgba256.data(),256*4))return {};
+    return png;
+}

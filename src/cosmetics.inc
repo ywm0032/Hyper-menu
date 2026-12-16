@@ -34,6 +34,16 @@ bool ownsCosmetic(GameManager* gm,size_t i,int id){
     if(i<outfitTypes.size())return id<=0||gm->isIconUnlocked(id,outfitTypes[i]);
     return id<0||gm->isColorUnlocked(id,i==outfitTypes.size()+1?UnlockType::Col2:UnlockType::Col1);
 }
+int wardrobeAccount=-1;
+int localAccount(){
+    auto a=GJAccountManager::sharedState();return a?std::max(0,a->m_accountID):0;
+}
+std::string wardrobeKey(size_t i){
+    return "wardrobe-"+std::to_string(wardrobeAccount)+"-"+std::to_string(i);
+}
+void rememberSelection(size_t i,int id){
+    if(wardrobeAccount>=0)mod()->setSavedValue(wardrobeKey(i),id);
+}
 struct FitSelection {
     GameManager* gm=GameManager::sharedState();
     Outfit before=outfit(gm);
@@ -45,6 +55,7 @@ struct FitSelection {
         for(size_t i=0;i<current.size();++i)if(current[i]!=before[i]){
             bool local=cosmetics.includes(cosmeticSlot(i))&&!ownsCosmetic(gm,i,current[i]);
             fitted[i].change(before[i],current[i],local);
+            rememberSelection(i,local?current[i]:-1);
         }
         garageDepth=depth;
     }
@@ -79,12 +90,50 @@ struct NormalOutfit {
         --nesting;garageDepth=depth;
     }
 };
+// Reapply the user's local garage choices only after the game manager has
+// loaded this account. GD still serialises the actual, earned loadout.
+void restoreSelections(GameManager* gm){
+    if(!gm||NormalOutfit::nesting||garageDepth)return;
+    loadCosmetics();
+    auto fields=outfitFields(gm);
+    int account=localAccount();
+    if(account!=wardrobeAccount){
+        for(size_t i=0;i<fields.size();++i){
+            auto& pick=fitted[i];
+            if(pick.temporary&&int(*fields[i])==pick.local&&!ownsCosmetic(gm,i,pick.local))
+                *fields[i]=pick.original;
+        }
+        fitted={};wardrobeAccount=account;
+    }
+    for(size_t i=0;i<fields.size();++i){
+        if(!cosmetics.includes(cosmeticSlot(i)))continue;
+        int id=mod()->getSavedValue<int>(wardrobeKey(i),-1);
+        if(id<0)continue;
+        if(i<outfitTypes.size()){
+            if(id<1||id>gm->countForType(outfitTypes[i]))continue;
+        }else if(id>106)continue;
+        auto& pick=fitted[i];int current=int(*fields[i]);
+        if(ownsCosmetic(gm,i,id)){
+            // An earned selection no longer needs the local override.
+            rememberSelection(i,-1);pick.temporary=false;
+            if(current!=id)*fields[i]=id;
+            continue;
+        }
+        if(current!=id){
+            pick.change(current,id,true);
+            *fields[i]=id;
+        }
+    }
+}
 void changeCosmetics(int id){
     loadCosmetics();
     if(id==Cosmetics::Count)cosmetics.bits=0;
     else cosmetics.toggle(id);
     mod()->setSavedValue("local-cosmetics",int(cosmetics.bits));
-    {NormalOutfit restore(GameManager::sharedState(),true);}
+    auto gm=GameManager::sharedState();
+    {NormalOutfit restore(gm,true);}
+    restoreSelections(gm);
+    if(id==Cosmetics::Count)for(size_t i=0;i<fitted.size();++i)rememberSelection(i,-1);
     auto scene=CCDirector::sharedDirector()->getRunningScene();
     auto garage=scene?scene->getChildByType<GJGarageLayer>(0):nullptr;
     if(garage&&!garage->m_hasClosed){

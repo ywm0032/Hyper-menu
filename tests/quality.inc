@@ -7,7 +7,12 @@
     indicator.refresh({true,false,0,0},false,c.assisted,true);
     CHECK(indicator.safe&&indicator.local&&!indicator.restricted);
     c.enabled[hx::ClockRate]=true;c.resolve(false,"Cube",false);
+    CHECK(c.active[hx::ClockRate]&&c.assisted&&c.protect);
+    indicator.refresh({false,false,0,0},false,c.assisted,true);
+    CHECK(indicator.restricted&&indicator.local&&!indicator.safe);
+    c.opt[hx::ClockRate].set("practice",1);c.resolve(false,"Cube",false);
     CHECK(!c.active[hx::ClockRate]&&!c.assisted);
+    c.opt[hx::ClockRate].set("practice",0);
     c.resolve(true,"Cube",false);CHECK(c.active[hx::ClockRate]&&c.assisted);
     indicator.refresh({},false,c.assisted);CHECK(indicator.restricted&&indicator.local);
     indicator.refresh({},false,false);CHECK(indicator.restricted&&indicator.local);

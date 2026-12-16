@@ -7,5 +7,6 @@ struct TouchImage {
     std::vector<std::uint8_t> pixels;
     explicit operator bool()const{return !pixels.empty();}
 };
+std::vector<std::uint8_t> encodeIconPng(std::vector<std::uint8_t> const& rgba256);
 TouchImage decodeTouchImage(std::vector<std::uint8_t> const& data);
 }

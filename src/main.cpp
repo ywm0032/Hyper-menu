@@ -64,6 +64,13 @@
 #include "touch_image.hpp"
 #include "touches.hpp"
 #include "preview.hpp"
+#include "icon_studio.hpp"
+#include <Geode/modify/ProfilePage.hpp>
+#include <Geode/modify/CommentCell.hpp>
+#include <Geode/modify/GJScoreCell.hpp>
+#include <Geode/binding/GJComment.hpp>
+#include <Geode/binding/GJUserScore.hpp>
+#include <Geode/binding/TableViewCell.hpp>
 #include "format_editor.hpp"
 #include <Geode/binding/SimplePlayer.hpp>
 #include <cstring>
@@ -331,6 +338,7 @@ bool markedAttempt(PlayLayer* layer);
 #include "notices.inc"
 #include "session.inc"
 #include "cosmetics.inc"
+#include "icon_art.inc"
 #include "demons.inc"
 bool markedAttempt(PlayLayer* layer){
     return layer&&layer==lab.owner&&lab.attempt.local;
@@ -862,6 +870,7 @@ class HyperPanel final:public CCLayer {
 #include "preview.inc"
 #include "quality_files.inc"
 #include "quality_panel.inc"
+#include "icon_panel.inc"
 #include "toolbox.inc"
 #include "formatting.inc"
     void changeProgram(int id){
@@ -1070,7 +1079,7 @@ class HyperPanel final:public CCLayer {
         searchResults=nullptr;refreshSearch=false;
         touchPreview=nullptr;fpsReadout=nullptr;
         outlineInk=nullptr;outlineSpoke=-1;
-        clearPreviews();
+        clearCubeTouch();clearPreviews();
         completionCells={};completionCounter=nullptr;completionCaret=-1;
         rail.jump(rail.selected());
         railDots={};railCards={};railGesture=false;railDragging=false;interrupted=false;
@@ -1119,7 +1128,8 @@ class HyperPanel final:public CCLayer {
         else switch(page){
             case 0:home();break;
             case 1:
-                if(group==14&&tool<0)qualityPage();
+                if(group==15&&tool<0)iconStudio();
+                else if(group==14&&tool<0)qualityPage();
                 else if(group==11&&tool<0)previewStudio();
                 else if(group==12&&tool<0)sandboxPage();
                 else if((group==10||group==13)&&tool<0&&!starsOnly&&!searching)cosmeticGrid();
@@ -1172,6 +1182,8 @@ class HyperPanel final:public CCLayer {
             auto choice=safetyPrompt.finish(id==635);
             setSafety(choice,false);render();return;
         }
+        if(id==3724||id==3725){cubeFile(id==3725);return;}
+        if(id>=3700&&id<=3723){cubeAction(id);render();return;}
         if(id==3611||id==3632||id==3633){pickQualityFile(id);return;}
         if(id>=3600&&id<=3651){qualityAction(id);render();return;}
         if(id==630||id==631){askSafety(id);return;}
@@ -1319,7 +1331,7 @@ public:
         if(rebuildOnEnter&&!closing){rebuildOnEnter=false;render();}
     }
     void onExit()override{
-        active=nullptr;lab.menuOpen=false;rebuildOnEnter=true;
+        clearCubeTouch();active=nullptr;lab.menuOpen=false;rebuildOnEnter=true;
         outlineSpoke=-1;
         pickingFile=pickingAvatar=false;
         releaseInputs();
@@ -1333,6 +1345,8 @@ public:
     void registerWithTouchDispatcher()override{CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this,-2000,true);}
     bool ccTouchBegan(CCTouch* touch,CCEvent*)override{
         if(closing)return true;
+        if(cubeFinger)return true;
+        if(!active&&drawCubeAt(touch)){cubeFinger=touch;return true;}
         if(!active&&!laneFinger&&moveProbe(touch,true))return true;
         if(laneFinger)return true;
         if(touchPreview&&touchPreview->pointer(touch,0))return true;
@@ -1366,6 +1380,7 @@ public:
         return true;
     }
     void ccTouchMoved(CCTouch* touch,CCEvent*)override{
+        if(cubeFinger==touch){drawCubeAt(touch);return;}
         if(moveProbe(touch,false))return;
         if(touchPreview&&touchPreview->pointer(touch,1))return;
         if(active!=touch)return;
@@ -1390,6 +1405,7 @@ public:
         }
     }
     void ccTouchEnded(CCTouch* touch,CCEvent*)override{
+        if(cubeFinger==touch){finishCubeStroke(touch,false);return;}
         if(laneFinger==touch){laneFinger=nullptr;lane.dragging=false;return;}
         if(touchPreview&&touchPreview->pointer(touch,2))return;
         if(active!=touch)return;
@@ -1433,6 +1449,7 @@ public:
         else if(start.x<0||start.y<0||start.x>fullWidth||start.y>height)close();
     }
     void ccTouchCancelled(CCTouch* touch,CCEvent*)override{
+        if(cubeFinger==touch){finishCubeStroke(touch,true);return;}
         if(laneFinger==touch){laneFinger=nullptr;lane.dragging=false;return;}
         if(touchPreview&&touchPreview->pointer(touch,3))return;
         if(active!=touch)return;
@@ -1455,6 +1472,7 @@ public:
         if(page==8&&layoutDraft.ready()){layoutDraft={};render();return;}
         if(page==7&&manualBack()){render();return;}
         if(page==1&&tool>=0){tool=-1;render();return;}
+        if(page==1&&group==15){cubeAction(cubeSharing?3706:3701);render();return;}
         if(page==1&&group==11){previewAction(3541);return;}
         if(page==1&&group==12){previewAction(3551);return;}
         if(page==1&&(group==13||group==14)){group=7;revealPage=true;render();return;}
@@ -1701,7 +1719,7 @@ class $modify(HyperLeaderboardsLayer,LeaderboardsLayer){
     bool init(LeaderboardType type, LeaderboardStat stat){if(!LeaderboardsLayer::init(type, stat))return false;addOrb(this,"browse");return true;}
 };
 class $modify(HyperMainMenu,MenuLayer){
-    bool init(){if(!MenuLayer::init())return false;lab.load();lab.resolve(nullptr);lab.musicSync=true;musicSettings(nullptr);frameLimit(false);addOrb(this,"main");WelcomeDelay::offer(this);return true;}
+    bool init(){if(!MenuLayer::init())return false;restoreSelections(GameManager::sharedState());iconShelf.load();lab.load();lab.resolve(nullptr);lab.musicSync=true;musicSettings(nullptr);frameLimit(false);addOrb(this,"main");WelcomeDelay::offer(this);return true;}
 };
 class $modify(HyperPause,PauseLayer){
     void customSetup(){PauseLayer::customSetup();addOrb(this,"pause");PauseAppearance::mount(this);}

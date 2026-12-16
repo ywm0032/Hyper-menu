@@ -2,6 +2,7 @@
 // the same scene must never add a second touch delegate or reset its attempt.
 void prepareSession(PlayLayer* game){
     if(!game||game==lab.owner||!game->m_player1)return;
+    iconShelf.load();
     lab.demonTrial=bindDemonTrial(game);
     lab.open(game);lab.restart(game);updateProtection(game,true);
 }
@@ -270,7 +271,7 @@ class $modify(HyperProgress,GJGameLevel){
 };
 class $modify(HyperClock,GJBaseGameLayer){
     double getModifiedDelta(float dt){
-        if(physicsOwner&&physicsOwner==static_cast<GJBaseGameLayer*>(this)&&lab.owner==physicsOwner&&physicsOwner->m_isPracticeMode&&
+        if(physicsOwner&&physicsOwner==static_cast<GJBaseGameLayer*>(this)&&lab.owner==physicsOwner&&
            markedAttempt(physicsOwner)&&enabled(hx::ClockRate)&&lab.opt(hx::ClockRate).yes("lock",true)&&
            std::isfinite(dt)&&dt>0)return double(dt);
         return GJBaseGameLayer::getModifiedDelta(dt);
@@ -349,11 +350,11 @@ class $modify(HyperClock,GJBaseGameLayer){
         };
         int before=m_tickIndex;
         auto runAtStart=lab.stats.attempts;
-        if(l->m_isPracticeMode&&markedAttempt(l)&&enabled(hx::ClockRate)&&!enabled(hx::Step)&&!l->m_player1->m_isDead){
+        if(markedAttempt(l)&&enabled(hx::ClockRate)&&!enabled(hx::Step)&&!l->m_player1->m_isDead){
             auto rate=lab.opt(hx::ClockRate).n("rate",240,30,480);
             auto count=lab.clock.take(dt,rate);int done=0;auto attempt=lab.stats.attempts;
             while(done<count){
-                if(done){syncMode(l);if(!enabled(hx::ClockRate)||!l->m_isPracticeMode)break;}
+                if(done){syncMode(l);if(!enabled(hx::ClockRate)||!markedAttempt(l))break;}
                 advance(float(1./rate));++done;
                 if(lab.owner!=l||lab.stats.attempts!=attempt)return;
                 if(l->m_isPaused||!l->m_player1||l->m_player1->m_isDead||l->m_hasCompletedLevel||lab.restartFull)break;
@@ -369,7 +370,7 @@ class $modify(HyperClock,GJBaseGameLayer){
         else readout(l,now);
     }
     void visit(){
-        if(!lab.owner||static_cast<GJBaseGameLayer*>(this)!=lab.owner||!lab.cfg.count){GJBaseGameLayer::visit();return;}
+        if(!lab.owner||static_cast<GJBaseGameLayer*>(this)!=lab.owner||(!lab.cfg.count&&!iconShelf.worn)){GJBaseGameLayer::visit();return;}
         RenderState restore(lab.owner);GJBaseGameLayer::visit();
     }
     void toggleFlipped(bool flipped,bool instant){

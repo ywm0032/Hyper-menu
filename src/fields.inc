@@ -55,6 +55,7 @@
     hx::Bag* inspectBag(){
         if(page==8)return &editorFields;
         if(page==6)return &lab.menu;
+        if(page==1&&tool<0&&group==15)return &cubeFields;
         if(page==1&&tool<0&&group==11)return &look;
         if(page==1&&tool<0&&group==12)return &exercise;
         if(page==1&&tool<0&&group==9)return &lab.shortcuts;
@@ -64,6 +65,7 @@
     }
     bool changed(){
         if(page==8){editorChanged();return true;}
+        if(page==1&&tool<0&&group==15){updateInk();return true;}
         if(page==1&&tool<0&&(group==11||group==12)){previewOptions(true);return true;}
         if(page==6||(page==1&&tool<0&&group==9)){
             lab.preferences(true);

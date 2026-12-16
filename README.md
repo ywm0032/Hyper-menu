@@ -39,6 +39,17 @@ Open **Cheats → Utilities**. **Unlock Demons** makes Clubstep, Theory of Every
 
 **Unlock All Icons** covers all nine forms. **More unlocks** adds individual switches for each form, ship fires, death effects, trails and colours. **All cosmetics** shares the garage settings with Cheats → Cosmetics. **Unlock all** also includes the main Demons. **Reset All** in this panel turns off both groups.
 
+Hyper Menu saves local garage picks separately for each account. Disabling an unlock restores the earned choice. Turning it back on restores the local pick. Reset All clears those picks for the current account. Your GD save and score updates use your earned outfit.
+
+## Icon Studio
+
+Open **Cheats → Cosmetics → Icon Studio** or search for **Icon Studio**. Pick one of four local draft slots. Draw or fill on the 16 × 16 grid, erase, mirror strokes, rotate your work or change any of the three inks. Each completed stroke autosaves. Undo and redo cover up to 32 edits while you stay in a slot.
+
+- **Wear cube** sets a local copy for the garage, your own profile and cube gameplay. To apply later edits, wear it again. **Take off** or selecting a different garage cube brings back the regular appearance. Designs never change collisions.
+- **Share → Copy code** puts a 134-character HMI1 code on the clipboard. To share publicly, paste just that code as a post on your GD profile. Other players with this build see the newest valid design on the first page when they open the profile. They may also see it on subsequently loaded cube comments and leaderboard rows in that session. To unshare, remove the code posts and refresh the profile. Existing viewers may have cached copies. Unmodified clients display the standard GD icon.
+- To share privately, send the code yourself. A friend can open **Share → Paste code** to load it into a draft. The code contains three colours, pixels and a checksum. Hyper Menu never uploads designs or posts messages.
+- **Import** fits a PNG, JPEG or WebP into the three-colour grid (up to 2 MB, 1024 × 1024). **Save PNG** writes a transparent 256 × 256 image.
+
 ## Local previews
 
 - **Cheats → Cosmetics → Preview Studio** lets you choose a frame for each of nine forms, change the colours and preview trails and death effects.
@@ -54,7 +65,7 @@ Open **Cheats → Utilities**. **Unlock Demons** makes Clubstep, Theory of Every
 - Star tools, enable **Quick Access Wheel**, then hold the floating H. Drag onto a shortcut and release. Return to the centre to cancel. The wheel takes the first starred tools in menu order, up to the selected slot count.
 - Search for **Practice Music Bypass**, **Menu Music Changer** or **Death Sound Customiser** to choose a track or import MP3, WAV or OGG. Import accepts up to 32 MB for music and 4 MB for sound effects. Only existing downloaded IDs work. Use Audio Mixer for offset, speed, channel levels, pause playback and fade time. Speed changes use channel pitch.
 - **Hyper Analytics** graphs the last 64 attempts per level. Deaths and attempts use 5% sections. Accuracy measures time clear of contact. Smart Practice recommends a range. Tap **Use section** and enable Section Practice to repeat it locally. Personal Ghost Replay stores a sampled path, independent of official scores.
-- **Physics Bypass** runs in protected practice. Set the update rate and enable Lock delta for fixed deltas. The engine still controls its internal simulation. **Screenshot Mode** clears overlays while playing. Pause to get the controls back.
+- **Physics Bypass** runs in normal and practice mode. Set the update rate and enable **Lock delta** for fixed deltas. Use **Practice only** to limit it to practice. Assisted attempts stay local until a clean restart. **Screenshot Mode** clears overlays while playing. Pause to get the controls back.
 - **Hyper Studio → Animate** opens the shared timeline. In Events, use Scale, Move X, Move Y, Colour, Show, Hide or Play to change a HUD item during play. Reduced Motion disables optional effects.
 - Show Touches is visible in Hyper Menu. The sample pad owns its touches so you get one preview per finger. Advanced uses the same pad and the settings on the right are paged.
 
