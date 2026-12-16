@@ -46,7 +46,7 @@
         auto s=CCDirector::sharedDirector()->getWinSize();
         orbit=std::min(float(prefs.n("radius",74)),std::min(s.width,s.height)*.5f-33);
         if(orbit<40){dismissWheel();return;}
-        wheelCentre={std::clamp(center.x,orbit+32,s.width-orbit-32),std::clamp(center.y,orbit+25,s.height-orbit-25)};
+        wheelCentre=CCPoint(std::clamp(center.x,orbit+32,s.width-orbit-32),std::clamp(center.y,orbit+25,s.height-orbit-25));
         wheel=CCNodeRGBA::create();wheel->setCascadeOpacityEnabled(true);
         wheel->setPosition(convertToNodeSpace(wheelCentre));addChild(wheel,15);drawWheel();
         if(!quietMotion()){

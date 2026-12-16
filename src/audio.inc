@@ -17,7 +17,7 @@ std::string selectedAudio(int tool,PlayLayer* level=nullptr){
     if(source=="Custom file")file=mod()->getSavedValue<std::string>(audioKey(tool),"");
     else if(source=="Downloaded song"||source=="Downloaded SFX"){
         auto dm=MusicDownloadManager::sharedState();if(!dm)return {};
-        file=tool==hx::DeathAudio?dm->pathForSFX(int(a.n("sfx",1))):dm->pathForSong(int(a.n("song",1)));
+        file=tool==hx::DeathAudio?dm->pathForSFX(int(a.n("sfx",1,1,999999999))):dm->pathForSong(int(a.n("song",1,1,999999999)));
     }
     return !file.empty()&&asp::fs::fileSize(asp::fs::Path(file)).isOk()?file:"";
 }

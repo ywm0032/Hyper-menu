@@ -26,6 +26,18 @@
     CHECK(loaded.opt[hx::EndCheats].get("title")==c.opt[hx::EndCheats].get("title"));
     CHECK(loaded.opt[hx::Fps].n("digits")==3);
     CHECK(!hx::unpackTools("schema=1\nschema=2\n",loaded));
+    CHECK(!hx::unpackTools("schema=1\n",loaded)&&loaded.opt[hx::Fps].n("digits")==3);
+    hx::Project doc;
+    auto label=doc.add(hx::Label),event=doc.add(hx::Event);
+    doc.find(label)->set("event",event);
+    auto e=doc.find(event);
+    e->put("action","Move X");e->put("argument","-12");
+    e->put("action2","Move Y");e->put("argument2","23");
+    e->put("action3","Scale");e->put("argument3","1.25");
+    hx::EventBus actions;hx::Bag vars;
+    actions.fire(doc,"onDeath",vars,2);actions.tick(doc,vars,2);
+    auto& patch=actions.state[label].props;
+    CHECK(patch.n("dx")==-12&&patch.n("dy")==23&&patch.n("scale")==1.25);
     hx::ProfileRule rule{"A",4,1};
     CHECK(rule.matches("A",4,true)&&!rule.matches("A",4,false)&&!rule.matches("B",4,true)&&!rule.matches("A",3,true));
     CHECK(!hx::ProfileRule{}.matches("A",0,false));

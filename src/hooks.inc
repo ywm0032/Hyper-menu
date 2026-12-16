@@ -270,7 +270,7 @@ class $modify(HyperProgress,GJGameLevel){
 };
 class $modify(HyperClock,GJBaseGameLayer){
     double getModifiedDelta(float dt){
-        if(physicsOwner&&physicsOwner==this&&lab.owner==physicsOwner&&physicsOwner->m_isPracticeMode&&
+        if(physicsOwner&&physicsOwner==static_cast<GJBaseGameLayer*>(this)&&lab.owner==physicsOwner&&physicsOwner->m_isPracticeMode&&
            markedAttempt(physicsOwner)&&enabled(hx::ClockRate)&&lab.opt(hx::ClockRate).yes("lock",true)&&
            std::isfinite(dt)&&dt>0)return double(dt);
         return GJBaseGameLayer::getModifiedDelta(dt);
@@ -543,11 +543,16 @@ void measuredFpsLabel(CCScene* scene){
     if(!scene)return;
     constexpr char id[]="ywm0032.hyper-menu/measured-fps";
     auto old=scene->getChildByID(id);
+    constexpr char plateID[]="ywm0032.hyper-menu/fps-backdrop";
+    auto plate=scene->getChildByID(plateID);
     if(cleanCapture()||!lab.showFps||lab.frames.rate<=0){
         if(old)old->removeFromParent();
+        if(plate)plate->removeFromParent();
         return;
     }
     auto value=measuredRate();
+    bool showTarget=lab.cap.target>0&&lab.opt(hx::Fps).yes("showTarget",true);
+    if(showTarget)value+="   /   Target "+hx::decimal(1./lab.cap.target,0);
     auto label=static_cast<CCLabelBMFont*>(old);
     if(!label){
         label=menuFont(value.c_str(),"hm-ui-bold.fnt"_spr);
@@ -559,8 +564,20 @@ void measuredFpsLabel(CCScene* scene){
     auto where=lab.opt(hx::Fps).get("corner");
     bool top=where.starts_with("Top"),right=where.ends_with("right");
     auto size=CCDirector::sharedDirector()->getWinSize();
-    label->setAnchorPoint({float(right),float(top)});
-    label->setPosition({right?size.width-6:6,top?size.height-5:5});
+    float w=showTarget?124.f:69.f;
+    float y=top?size.height-13:13;
+    if(top&&!right&&lab.owner&&lab.on(hx::LiveCheats)&&lab.opt(hx::LiveCheats).n("y",13)<27&&lab.opt(hx::LiveCheats).n("x",13)<w+10)y-=20;
+    float x=right?size.width-5-w*.5f:5+w*.5f;
+    if(plate&&plate->getTag()!=int(w)){plate->removeFromParent();plate=nullptr;}
+    if(!plate){
+        auto bg=roundedAsset(scene,"hm-accent.png"_spr,x,y,w,16,5,{9,6,14},9949);
+        if(bg){bg->setID(plateID);bg->setOpacity(198);bg->setTag(int(w));plate=bg;}
+    }
+    if(plate)plate->setPosition({x,y});
+    label->setAnchorPoint({.5f,.5f});
+    auto box=label->getContentSize();
+    label->setScale(std::min(hypermenu::fontScale(9,box.height),(w-7)/std::max(1.f,box.width)));
+    label->setPosition({x,y});
 }
 class $modify(HyperFrames,CCDirector){
     void pause(){

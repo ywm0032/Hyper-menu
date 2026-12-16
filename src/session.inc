@@ -91,7 +91,7 @@ struct Workspace {
         }
         if(events.until>now){toast(events.notice,Notice::Info);events.until=0;}
     }
-    auto const& opt(int i)const{return cfg.opt[i];}
+    hx::Bag const& opt(int i)const{return cfg.opt[i];}
     bool on(int i)const{return cfg.active[i];}
     void persist(int i){
         if(i==hx::TouchDots||i==hx::PaintInput||i==hx::Performance)++touchRevision;
@@ -251,7 +251,7 @@ struct Workspace {
         fire("onAttempt");if(stats.attempts>1)fire("onRestart");
     }
     void resetAll(){
-        if(contextSlot>=0){rules[contextSlot]={};storeRule(contextSlot);context(false);}
+        suspendRules=true;context(false);
         for(int i=0;i<hx::Tools;++i){
             cfg.enabled[i]=false;cfg.suspended[i]=-1;cfg.opt[i].data.clear();
             for(auto const& f:hx::options(i))cfg.opt[i].put(f.key,f.initial);

@@ -6,6 +6,7 @@
     std::string levelName;
     hx::Budget detailBudget,performanceBudget;
     int contextSlot=-1;
+    bool suspendRules=false;
     std::optional<hx::Config> base;
     std::array<hx::ProfileRule,4> rules{};
     std::array<std::string,4> profiles{};
@@ -33,7 +34,7 @@
     }
     void context(bool playing){
         int pick=-1;
-        if(playing)for(int i=0;i<4;++i)if(!profiles[i].empty()&&rules[i].matches(key,mode,inPractice)){pick=i;break;}
+        if(playing&&!suspendRules)for(int i=0;i<4;++i)if(!profiles[i].empty()&&rules[i].matches(key,mode,inPractice)){pick=i;break;}
         if(pick==contextSlot)return;
         if(base){cfg=std::move(*base);base.reset();}
         contextSlot=-1;
@@ -47,6 +48,7 @@
         budget=false;performanceBudget={};detailBudget={};
     }
     void beginQuality(){
+        suspendRules=false;
         levelName=owner&&owner->m_level?std::string(owner->m_level->m_levelName):"Untitled";
         mod()->setSavedValue("qol-last-key",key);mod()->setSavedValue("qol-last-level",levelName);
         history.load(mod()->getSavedValue<std::string>(key+"runs",""));

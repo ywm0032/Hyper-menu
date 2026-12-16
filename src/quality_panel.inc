@@ -113,7 +113,7 @@
             }else if(id==3623)rule.mode=rule.mode==7?-1:rule.mode+1;
             else if(id==3624)rule.practice=rule.practice==1?-1:rule.practice+1;
             else rule={};
-            lab.storeRule(bankIndex);applySettings(lab.owner);
+            lab.suspendRules=false;lab.storeRule(bankIndex);applySettings(lab.owner);
         }else if(id==3630||id==3631){
             auto path=mod()->getSaveDir()/("theme-"+std::to_string(bankIndex)+".hmtheme");
             auto ok=id==3630?writeTheme(path):readTheme(path);

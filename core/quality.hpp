@@ -79,7 +79,7 @@ inline Attempt loadPath(View source){
     return path;
 }
 inline string clockText(double seconds,bool tenths){
-    int ticks=int(std::clamp(seconds,0.,1e7)*10);
+    int ticks=std::isfinite(seconds)?int(std::clamp(seconds,0.,1e7)*10):0;
     int s=ticks/10%60;
     return std::to_string(ticks/600)+":"+(s<10?"0":"")+std::to_string(s)+(tenths?"."+std::to_string(ticks%10):"");
 }
@@ -128,8 +128,11 @@ inline bool unpackTools(View data,Config& cfg){
     Config next;
     for(int i=0;i<Tools;++i){
         auto base=std::to_string(i)+".";
-        next.enabled[i]=fields.yes(base+"onFlag");
-        next.suspended[i]=int(fields.n(base+"blocker",-1,-1,Tools-1));
+        auto enabled=fields.get(base+"onFlag");
+        double blocker=-1;
+        if((enabled!="0"&&enabled!="1")||!numeric(fields.get(base+"blocker"),blocker)||
+           blocker< -1||blocker>=int(Tools)||std::floor(blocker)!=blocker||blocker==i)return false;
+        next.enabled[i]=enabled=="1";next.suspended[i]=int(blocker);
         for(auto& f:options(i))next.opt[i].put(f.key,f.restored(fields.get(base+f.key,f.initial)));
         if(next.enabled[i])for(int j=0;j<i;++j)if(next.enabled[j]&&conflicting(i,j))return false;
     }

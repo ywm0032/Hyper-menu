@@ -414,6 +414,7 @@ struct RenderState {
         }
         bool photo=cleanCapture();
         if(photo){
+            hide(l->m_debugDrawNode);
             for(auto id:{PLAY_INK,PLAY_REPORT,HUD_ID,SAFE_ID,"ywm0032.hyper-menu/indicator","ywm0032.hyper-menu/overlay"})
                 hide(l->getChildByID(id));
             if(l->m_objectLayer)hide(l->m_objectLayer->getChildByID(WORLD_INK));

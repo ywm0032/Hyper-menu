@@ -62,7 +62,7 @@ Open **Cheats → Utilities**. **Unlock Demons** makes Clubstep, Theory of Every
 
 Open **Cheats → Performance → FPS Bypass**. Enable the switch and set Gameplay FPS and Menu FPS separately. The game uses Menu FPS during level pauses. The live readout shows measured FPS beside the active target. Switch on **FPS display** to keep measuring after you close the panel.
 
-Try 30 then 144 without restarting the attempt. Choose zero to four decimal places and move the label to a free corner. The frame timer waits only for unused time in each frame. On Android, a high refresh request keeps the surface available for fast switches while the frame timer handles lower targets. On Windows, enabling **VSync Control** takes priority over automatic VSync handling. Turning off FPS Bypass restores the previous timing settings. Screen refresh, driver limits and rendering load can still limit the result.
+Try 30 then 144 without restarting the attempt. Choose zero to four decimal places and move the label to a free corner. The counter has a dark backing. Turn off **Show target** for the measured rate alone. The frame timer waits only for unused time in each frame. On Android, a high refresh request keeps the surface available for fast switches while the frame timer handles lower targets. On Windows, enabling **VSync Control** takes priority over automatic VSync handling. Turning off FPS Bypass restores the previous timing settings. Screen refresh, driver limits and rendering load can still limit the result.
 
 ## Hitboxes and practice tools
 
