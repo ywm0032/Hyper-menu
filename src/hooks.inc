@@ -44,6 +44,10 @@ public:
         // Only invalidate the matching owner. Never call the engine here.
         ~Fields(){if(session)lab.forget(session);}
     };
+    bool init(GJGameLevel* level,bool dontCreateObjects){
+        restoreSelections(GameManager::sharedState());
+        return PlayLayer::init(level,dontCreateObjects);
+    }
     bool shouldDrawDebugHitboxes(){
         return (lab.owner==this&&nativeBoxes())||PlayLayer::shouldDrawDebugHitboxes();
     }
@@ -370,8 +374,10 @@ class $modify(HyperClock,GJBaseGameLayer){
         else readout(l,now);
     }
     void visit(){
-        if(!lab.owner||static_cast<GJBaseGameLayer*>(this)!=lab.owner||(!lab.cfg.count&&!iconShelf.worn)){GJBaseGameLayer::visit();return;}
-        RenderState restore(lab.owner);GJBaseGameLayer::visit();
+        if(!lab.owner||static_cast<GJBaseGameLayer*>(this)!=lab.owner||(!lab.cfg.count&&!iconShelf.worn&&!lab.budget)){GJBaseGameLayer::visit();return;}
+        ParticleFrame particles(lab.owner);
+        RenderState restore(lab.owner,particles.filter);
+        GJBaseGameLayer::visit();
     }
     void toggleFlipped(bool flipped,bool instant){
         if(static_cast<GJBaseGameLayer*>(this)==lab.owner&&enabled(hx::Mirror))flipped=false;
@@ -398,7 +404,9 @@ class $modify(HyperPlayer,PlayerObject){
     void animatePlatformerJump(float scale){if(!enabled(hx::NoJumpAnim))PlayerObject::animatePlatformerJump(scale);}
     void playSpiderDashEffect(CCPoint from,CCPoint to){if(!enabled(hx::SpiderFlash))PlayerObject::playSpiderDashEffect(from,to);}
     void playDeathEffect(){
-        if(enabled(hx::NoDeath)&&lab.opt(hx::NoDeath).yes("parts"))return;
+        auto game=lab.owner;
+        if(game&&(game->m_player1==this||game->m_player2==this)&&
+           (particleSettings().death||(enabled(hx::DeathFX)&&lab.deadAt>=0&&!lab.reduced)))return;
         PlayerObject::playDeathEffect();
     }
 };

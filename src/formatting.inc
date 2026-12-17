@@ -4,6 +4,7 @@
     float paneLeft=0,paneWidth=0;
     double nextPreview=0;
     CCNodeRGBA* previewRoot=nullptr;
+    CCDrawNode* stageGuides=nullptr;
     CCNode* playhead=nullptr;
     std::string query,scriptText,searchNeedle,replaceWith,activeDraft;
     std::deque<std::string> draftUndo,draftRedo;
@@ -47,15 +48,15 @@
         auto& doc=lab.journal.project;
         auto ids=doc.list(kind);int n=int(ids.size()),pages=std::max(1,(n+per-1)/per);
         listPage=std::clamp(listPage,0,pages-1);
-        surface(x,14,w,193);
+        if(kind!=hx::Label)surface(x,14,w,193);
         heading(hx::pages[kind],x+6,196,7.6f,white,w-26);
         plainIcon("hm-plus.png"_spr,x+w-10,196,11,1520,18);
         for(int i=0;i<per&&listPage*per+i<n;++i){
             int id=ids[listPage*per+i];auto p=doc.find(id);
             float y=166-i*21;
-            if(p->kind!=hx::Label)plate(x+3,y,w-6,18,id==selected,4);
+            if(!p->textLabel())plate(x+3,y,w-6,18,id==selected,4);
             dot(x+10,y+9,4,p->visible()?ccColor3B{130,248,187}:muted);
-            text(canvas,p->title(),x+16,y+9,6.6f,p->kind==hx::Label&&id==selected?purple:white,true,w-24,true);
+            text(canvas,p->title(),x+16,y+9,6.6f,p->textLabel()&&id==selected?purple:white,true,w-24,true);
             actions.push_back({CCRect(x+3,y,w-6,18),1530+i});
         }
         if(ids.empty())label("No items yet",x+7,166,6.8f,muted,w-14);
@@ -114,7 +115,10 @@
         plainIcon("hm-close.png"_spr,x+w-14,192,11,1560,20);
         for(int i=0;i<12&&templatePage*12+i<count;++i){
             float bw=(w-29)/3,xx=x+10+(bw+4)*(i%3),yy=147-(i/3)*29;
-            command(formatIcon(templateChoice),names[templatePage*12+i],xx,yy,bw,24,1600+i,false,7.3f);
+            if(label){
+                auto item=control(xx,yy,bw,24,1600+i);
+                caption(item,formatIcon(templateChoice),names[templatePage*12+i],bw,24,7.3f);
+            }else command(formatIcon(templateChoice),names[templatePage*12+i],xx,yy,bw,24,1600+i,false,7.3f);
         }
         pager(x+w/2-45,37,90,templatePage,pages,1561,1562);
     }
@@ -144,7 +148,7 @@
     void refreshPreview(){
         if(!previewRoot)return;
         auto& doc=lab.journal.project;auto p=selectedItem();if(!p)return;
-        previewRoot->removeAllChildrenWithCleanup(true);placed.clear();previewItems.clear();
+        stageGuides=nullptr;previewRoot->removeAllChildrenWithCleanup(true);placed.clear();previewItems.clear();
         float cx=paneLeft,w=paneWidth;
         if(p->kind==hx::Animation){
             stageNode=CCNodeRGBA::create();previewRoot->addChild(stageNode,3);
@@ -174,7 +178,11 @@
         auto area=CCNode::create();area->setPosition(stage.origin);area->setScale(stageScale);root->addChild(area);
         auto grid=CCDrawNode::create();area->addChild(grid,-70);
         auto view=displayGeometry();
-        rect(grid,0,0,view.w,view.h,9,rgba(.04,.03,.065,.93));
+        if(p->textLabel()){
+            // The canvas stays transparent while reading a label. Show only
+            // alignment guides while dragging, never a bounding rectangle.
+            stageGuides=grid;grid->setVisible(false);
+        }else rect(grid,0,0,view.w,view.h,9,rgba(.04,.03,.065,.93));
         for(int i=1;i<12;++i){
             auto guide=rgba(.60,.42,.86,i==6?.58f:.19f);
             float x=view.w*i/12;grid->drawSegment({x,0},{x,view.h},.52f,guide);
@@ -202,8 +210,9 @@
             placed[item.id]=node;previewItems[item.id]=item;
             // Label selection lives in the list. Keep the canvas clear without
             // changing any user-authored in-game backdrop or touch bounds.
-            paintWidget(node,item,lab.vars,{},lab.stats.rates,nullptr,item.kind==hx::Label);
-            if(item.id==selected&&item.kind!=hx::Label){
+            if(item.textLabel())richText(node,formatWidget(item,lab.vars),b.w,b.h,{});
+            else paintWidget(node,item,lab.vars,{},lab.stats.rates);
+            if(item.id==selected&&!item.textLabel()){
                 auto ring=CCDrawNode::create();node->addChild(ring,15);
                 rect(ring,-2,-2,b.w+4,b.h+4,4,rgba(.3,.1,.5,.08),ink(0xcd9aff));
                 ring->drawDot({b.w,0},5,ink(0xe1baff));
@@ -211,8 +220,9 @@
         }
     }
     void stagePanel(float x,float w){
-        paneLeft=x;paneWidth=w;surface(x,14,w,193);
+        paneLeft=x;paneWidth=w;
         auto p=selectedItem();
+        if(!p||!p->textLabel())surface(x,14,w,193);
         heading(p?(p->kind==hx::Event?"Event flow":"Live preview"):"Workspace",x+8,196,8,white,w-43);
         plainIcon("hm-columns.png"_spr,x+w-13,196,10,1515,18,previewOnly?purple:white);
         if(!p){
@@ -311,9 +321,10 @@
         surface(x,14,nav,193);
         for(int i=0;i<8;++i){
             float y=181-i*23;
-            if(i==kind)plate(x+3,y,nav-6,20,true,5);
-            glyph(formatIcon(i),x+13,y+10,mobile?12:10,i==kind?white:muted);
-            if(!mobile)text(canvas,hx::pages[i],x+23,y+10,7.2f,i==kind?white:muted,true,nav-27,i==kind);
+            if(i==kind&&i!=hx::Label)plate(x+3,y,nav-6,20,true,5);
+            auto selectedInk=i==hx::Label?purple:white;
+            glyph(formatIcon(i),x+13,y+10,mobile?12:10,i==kind?selectedInk:muted);
+            if(!mobile)text(canvas,hx::pages[i],x+23,y+10,7.2f,i==kind?selectedInk:muted,true,nav-27,i==kind);
             actions.push_back({CCRect(x+1,y,nav-2,20),1500+i});
         }
         float start=x+nav+4;
@@ -645,6 +656,7 @@
         auto const& original=it->second;auto b=hudBox(original);
         float dx=(p.x-start.x)/stageScale,dy=(p.y-start.y)/stageScale;
         auto node=placed.at(dragging);
+        if(stageGuides)stageGuides->setVisible(!finish);
         bool moved=std::hypot(p.x-start.x,p.y-start.y)>2;
         const float scale=float(original.n("scale",1,.1,4)),angle=float(original.n("rotation"));
         const auto view=previewLayout.view;

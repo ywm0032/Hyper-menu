@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.00 — Garage, particle and label fixes
+
+- Save local cosmetic changes immediately and reapply them when opening the garage and starting a level.
+- Filter particle systems and batches, including landing dust, level effects, temporary effects and player flames. Advanced No Particles now includes separate level and death options.
+- Remove boxes from label and text previews. Show alignment guides while moving a label. Keep saved HUD designs intact.
+
 ## v1.00 — Utilities and touch controls
 
 - Added local access to the three main Demons and shared garage controls in Utilities. Added ship fires to cosmetic choices.

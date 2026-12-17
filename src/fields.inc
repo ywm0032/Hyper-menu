@@ -109,7 +109,8 @@
         auto bag=inspectBag();if(!bag)return;
         auto& f=fields[index];auto v=fieldValue(f,*bag);bool state=f.options=="bool";
         auto item=control(x,y,w,h,1200+index);
-        roundedAsset(item,buttonTexture(false),0,0,w,h,4,white,1);
+        if(page!=3||kind!=hx::Label||(f.key!="name"&&f.key!="text"))
+            roundedAsset(item,buttonTexture(false),0,0,w,h,4,white,1);
         auto start=-w*.5f;
         if(state){
             text(item,localised(f.name),start+5,0,dense?6.6f:7.3f,white,true,w-34);
@@ -171,7 +172,7 @@
         heading(editing.name,x+13,192,11,white,creating?w*.34f:w-45);
         if(creating){
             float left=x+w*.38f;
-            plate(left,182,w*.62f-30,20);
+            separator(left,182,w*.62f-30);
             searchInput=inputAt(left+2,183,w*.62f-34,18,"Label name",newLabelName);
             if(searchInput)searchInput->setCallback([this](std::string const& s){newLabelName=s;});
         }
@@ -204,7 +205,9 @@
         }else{
             bool multi=creating||editing.key=="text"||editing.key=="condition"||editing.key=="value"||editing.key.starts_with("argument");
             const float bottom=multi?114:148;
-            plate(x+12,bottom,w-24,177-bottom);
+            if(creating||(page==3&&editing.key=="text"&&selectedItem()&&selectedItem()->textLabel()))
+                separator(x+12,bottom,w-24);
+            else plate(x+12,bottom,w-24,177-bottom);
             editorPitch=10;
             nameInput=inputAt(x+14,bottom+1,w-28,175-bottom,creating?"Your format, e.g. FPS: {fps:0}":"Enter a value",fieldDraft,multi);
             if(nameInput){

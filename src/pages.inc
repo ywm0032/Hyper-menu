@@ -108,7 +108,7 @@
         const float x=22.5f,w=width-x-12,c=(w-7)/2,rx=x+c+7;
         pageHeading("hm-type.png"_spr,"Formatting","Choose what the built-in attempt counter displays.");
         const auto pattern=mod()->getSavedValue<std::string>("native-label-format","Retries: {resets}");
-        surface(x,21,c,154);surface(rx,21,c,154);
+        surface(x,21,c,154);
         heading("Label format",x+10,157,10);
         label("Counter presets",x+10,142,7,muted);
         for(int i=0;i<2;++i){
@@ -120,7 +120,6 @@
         preference("Compact HUD",x,37,c,301,flag("compact"));
         glyph("hm-eye.png"_spr,rx+15,157,11,purple);
         heading("Live preview",rx+26,157,10);
-        plate(rx+9,83,c-18,56,false,7);
         text(canvas,hypermenu::formatLabel(pattern,{0,static_cast<std::uint64_t>(retries()),0}),rx+c/2,111,
              flag("compact")?9:13,purple,false,c-33,true);
         label("Counts resets observed on this device.",rx+10,64,7,muted,c-20);

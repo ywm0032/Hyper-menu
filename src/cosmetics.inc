@@ -41,25 +41,81 @@ int localAccount(){
 std::string wardrobeKey(size_t i){
     return "wardrobe-"+std::to_string(wardrobeAccount)+"-"+std::to_string(i);
 }
+// A normal exit is not guaranteed on mobile. Commit changes during the
+// garage action itself, without waiting for GD to save the account.
+bool wardrobeDirty=false;
+void writeWardrobe(std::string const& key,int value){
+    if(mod()->getSavedValue<int>(key,-1)==value)return;
+    mod()->setSavedValue(key,value);
+    wardrobeDirty=true;
+}
+void flushWardrobe(){
+    if(!wardrobeDirty)return;
+    wardrobeDirty=false;
+    if(!mod()->saveData().isOk()){
+        wardrobeDirty=true;
+        log::warn("Could not save the local garage. Retrying on the next change.");
+    }
+}
 void rememberSelection(size_t i,int id){
-    if(wardrobeAccount>=0)mod()->setSavedValue(wardrobeKey(i),id);
+    if(wardrobeAccount>=0)writeWardrobe(wardrobeKey(i),id);
+}
+constexpr size_t glowSlot=15,formSlot=16;
+struct GarageLook {
+    Outfit ids{};
+    int glow=0,form=0;
+};
+GarageLook garageLook(GameManager* gm){
+    return gm?GarageLook{outfit(gm),int(gm->m_playerGlow),int(gm->m_playerIconType)}:GarageLook{};
+}
+std::optional<GarageLook> lastGarage;
+void restoreSelections(GameManager*);
+struct OwnershipScope {
+    unsigned depth=garageDepth;
+    OwnershipScope(){garageDepth=0;}
+    ~OwnershipScope(){garageDepth=depth;}
+};
+void captureChanges(GameManager* gm,GarageLook const& before){
+    if(!gm||wardrobeAccount<0||wardrobeAccount!=localAccount())return;
+    OwnershipScope real;
+    auto current=garageLook(gm);
+    for(size_t i=0;i<current.ids.size();++i){
+        int id=current.ids[i];
+        if(id==before.ids[i])continue;
+        bool active=cosmetics.includes(cosmeticSlot(i));
+        bool local=active&&!ownsCosmetic(gm,i,id);
+        auto& pick=fitted[i];
+        pick.change(before.ids[i],id,local);
+        // Store the requested ID even if a temporary ownership check
+        // returns true. Only the native save guard depends on ownership.
+        rememberSelection(i,active?id:-1);
+        writeWardrobe(wardrobeKey(i)+"-base",local?pick.original:-1);
+    }
+    if(current.glow!=before.glow)
+        rememberSelection(glowSlot,cosmetics.includes(Cosmetics::Colours)?current.glow:-1);
+    if(current.form!=before.form)
+        rememberSelection(formSlot,current.form>=0&&current.form<9&&cosmetics.includes(current.form)?current.form:-1);
+    lastGarage=current;
+    flushWardrobe();
 }
 struct FitSelection {
     GameManager* gm=GameManager::sharedState();
-    Outfit before=outfit(gm);
+    GarageLook before;
     GarageScope scope;
-    ~FitSelection(){
-        if(!gm)return;
-        auto current=outfit(gm);
-        auto depth=garageDepth;garageDepth=0;
-        for(size_t i=0;i<current.size();++i)if(current[i]!=before[i]){
-            bool local=cosmetics.includes(cosmeticSlot(i))&&!ownsCosmetic(gm,i,current[i]);
-            fitted[i].change(before[i],current[i],local);
-            rememberSelection(i,local?current[i]:-1);
+    FitSelection(){
+        if(wardrobeAccount!=localAccount()){
+            OwnershipScope real;restoreSelections(gm);
         }
-        garageDepth=depth;
+        before=garageLook(gm);
     }
+    ~FitSelection(){if(garageDepth==1)captureChanges(gm,before);}
 };
+void finishGarage(){
+    auto gm=GameManager::sharedState();
+    if(lastGarage&&gm)captureChanges(gm,*lastGarage);
+    lastGarage.reset();
+    flushWardrobe();
+}
 // Temporary equipment stays out of GD's save stream and account score updates.
 struct NormalOutfit {
     GameManager* gm;
@@ -90,8 +146,14 @@ struct NormalOutfit {
         --nesting;garageDepth=depth;
     }
 };
-// Reapply the user's local garage choices only after the game manager has
-// loaded this account. GD still serialises the actual, earned loadout.
+bool validOutfitID(GameManager* gm,size_t slot,int id){
+    if(id<0)return false;
+    if(slot>=outfitTypes.size())return id<=106;
+    if(!id)return slot>=9;
+    return id<=gm->countForType(outfitTypes[slot]);
+}
+// Repeat this at scene boundaries. GD may validate an outfit between
+// loading the menu and creating the actual player.
 void restoreSelections(GameManager* gm){
     if(!gm||NormalOutfit::nesting||garageDepth)return;
     loadCosmetics();
@@ -103,44 +165,47 @@ void restoreSelections(GameManager* gm){
             if(pick.temporary&&int(*fields[i])==pick.local&&!ownsCosmetic(gm,i,pick.local))
                 *fields[i]=pick.original;
         }
-        fitted={};wardrobeAccount=account;
+        fitted={};lastGarage.reset();wardrobeAccount=account;
     }
     for(size_t i=0;i<fields.size();++i){
         if(!cosmetics.includes(cosmeticSlot(i)))continue;
         int id=mod()->getSavedValue<int>(wardrobeKey(i),-1);
-        if(id<0)continue;
-        if(i<outfitTypes.size()){
-            if(id<1||id>gm->countForType(outfitTypes[i]))continue;
-        }else if(id>106)continue;
+        if(!validOutfitID(gm,i,id))continue;
         auto& pick=fitted[i];int current=int(*fields[i]);
         if(ownsCosmetic(gm,i,id)){
-            // An earned selection no longer needs the local override.
-            rememberSelection(i,-1);pick.temporary=false;
-            if(current!=id)*fields[i]=id;
-            continue;
-        }
-        if(current!=id){
+            pick.temporary=false;
+        }else if(current!=id){
             pick.change(current,id,true);
-            *fields[i]=id;
+        }else if(!pick.temporary||pick.local!=id){
+            // An earlier scene may already have applied the borrowed icon.
+            // Never use that same unearned icon as the native save fallback.
+            int base=mod()->getSavedValue<int>(wardrobeKey(i)+"-base",-1);
+            if(!validOutfitID(gm,i,base)||!ownsCosmetic(gm,i,base)||base==id)
+                base=i<outfitTypes.size()?1:0;
+            pick={base,id,true};
         }
+        if(current!=id)*fields[i]=id;
     }
+    int glow=mod()->getSavedValue<int>(wardrobeKey(glowSlot),-1);
+    if((glow==0||glow==1)&&cosmetics.includes(Cosmetics::Colours))gm->m_playerGlow=glow!=0;
+    int form=mod()->getSavedValue<int>(wardrobeKey(formSlot),-1);
+    if(form>=0&&form<9&&cosmetics.includes(form))gm->m_playerIconType=IconType(form);
+    if(lastGarage)lastGarage=garageLook(gm);
 }
-void changeCosmetics(int id){
+void setCosmeticAccess(int id){
     loadCosmetics();
+    auto gm=GameManager::sharedState();
+    if(wardrobeAccount!=localAccount())restoreSelections(gm);
     if(id==Cosmetics::Count)cosmetics.bits=0;
     else cosmetics.toggle(id);
-    mod()->setSavedValue("local-cosmetics",int(cosmetics.bits));
-    auto gm=GameManager::sharedState();
+    writeWardrobe("local-cosmetics",int(cosmetics.bits));
     {NormalOutfit restore(gm,true);}
-    restoreSelections(gm);
-    if(id==Cosmetics::Count)for(size_t i=0;i<fitted.size();++i)rememberSelection(i,-1);
-    auto scene=CCDirector::sharedDirector()->getRunningScene();
-    auto garage=scene?scene->getChildByType<GJGarageLayer>(0):nullptr;
-    if(garage&&!garage->m_hasClosed){
-        GarageScope scope;
-        if(garage->m_iconType==IconType::Special)garage->setupSpecialPage();
-        else if(garage->m_iconPages.contains(garage->m_iconType))
-            garage->setupPage(garage->m_iconPages.at(garage->m_iconType),garage->m_iconType);
-        garage->updatePlayerColors();
+    if(id==Cosmetics::Count){
+        for(size_t i=0;i<=formSlot;++i){
+            rememberSelection(i,-1);
+            if(i<fitted.size())writeWardrobe(wardrobeKey(i)+"-base",-1);
+        }
     }
+    restoreSelections(gm);
+    flushWardrobe();
 }

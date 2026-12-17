@@ -9,6 +9,7 @@ struct Item : Bag {
     bool visible()const{return yes("enabled",true);}
     string title()const{return get("name",keyword[kind]+" "+std::to_string(id));}
     string type()const{return kind==Image?"Image":kind==Label?"Text":get("type","Panel");}
+    bool textLabel()const{return kind==Label||(kind==Component&&type()=="Text");}
     bool drawable()const{return kind==Image||kind==Component||kind==Label;}
     double defaultBackdrop()const{return type()=="Text"?0.:.86;}
     int link(View key)const{return int(n(key));}

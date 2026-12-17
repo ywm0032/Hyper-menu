@@ -2,6 +2,7 @@ constexpr char PLAY_INK[]="ywm0032.hyper-menu/play-ink";
 constexpr char WORLD_INK[]="ywm0032.hyper-menu/world-ink";
 constexpr char PLAY_REPORT[]="ywm0032.hyper-menu/readout";
 inline bool enabled(int t){return lab.owner&&lab.on(t)&&!(lab.menuOpen&&lab.menu.yes("suspend",true));}
+#include "particles.inc"
 void sendClicks(PlayLayer* l,double dt,bool allow){
     auto& a=lab.opt(hx::RepeatInput);
     bool on=allow&&enabled(hx::RepeatInput)&&l->m_isPracticeMode&&markedAttempt(l)&&
@@ -125,7 +126,7 @@ void worldFeatures(PlayLayer* l,double now){
     bool boxes=!syncDebugDraw(l)&&live;
     bool players=live||enabled(BoxTrail)||enabled(InputMarks)||enabled(Guides)||enabled(GroundState)||pause;
     bool guides=enabled(hx::GravityGuide)||enabled(hx::PathGuide)||enabled(hx::Coins)||enabled(hx::GhostOn)||enabled(hx::AlwaysTrail);
-    bool death=enabled(DeathFX)&&lab.deadAt>=0;
+    bool death=enabled(DeathFX)&&lab.deadAt>=0&&!particleSettings().death;
     if(!guides&&!players&&!enabled(Trail)&&!wave&&!enabled(Ghost)&&!death){
         if(auto old=parent->getChildByID(WORLD_INK))old->removeFromParent();
         return;
@@ -386,7 +387,7 @@ struct RenderState {
     Ref<CCNode> zoomLayer;CCPoint savedOrigin{};float zoomX=1,zoomY=1;
     void hide(CCNode* n){if(n&&n->isVisible()){hidden.emplace_back(n,true);n->setVisible(false);}}
     void color(CCSprite* n,ccColor3B c){if(n){tints.emplace_back(n,n->getColor());n->setColor(c);}}
-    explicit RenderState(PlayLayer* game){
+    RenderState(PlayLayer* game,hx::ParticleFilter const& filter){
         auto l=game;
         using namespace hx;
         if(!game||game!=lab.owner||!game->m_player1)return;
@@ -444,10 +445,21 @@ struct RenderState {
         if(enabled(FloorTint))for(auto g:{l->m_groundLayer,l->m_groundLayer2})if(g){
             auto c=colour(lab.opt(FloorTint).color("color"));color(g->m_ground1Sprite,c);color(g->m_ground2Sprite,c);
         }
-        auto& particle=lab.opt(hx::SelectParticles);
-        bool all=enabled(Particles)||(photo&&lab.opt(Photo).yes("particles"))||lab.budget||(enabled(Performance)&&lab.opt(Performance).yes("particles",true));
-        auto suppress=[&](char const* key){return all||(enabled(hx::SelectParticles)&&particle.yes(key));};
-        if(suppress("temp")&&l->m_temporaryParticles)for(auto n:CCArrayExt<CCNode>(l->m_temporaryParticles))hide(n);
+        // GD also renders particles through sprite batches which bypass
+        // CCParticleSystemQuad::draw altogether.
+        if(filter.level){
+            for(auto layer:{l->m_particleLayerB5,l->m_particleLayerB4,l->m_particleLayerB3,
+                l->m_particleLayerB2,l->m_particleLayerB1,l->m_particleLayerT1,l->m_particleLayerT2,
+                l->m_particleLayerT3,l->m_particleLayerT4,l->m_particleBlendingLayerB5,
+                l->m_particleBlendingLayerB4,l->m_particleBlendingLayerB3,l->m_particleBlendingLayerB2,
+                l->m_particleBlendingLayerB1,l->m_particleBlendingLayerB0,l->m_particleBlendingLayerT1,
+                l->m_particleBlendingLayerT2,l->m_particleBlendingLayerT3,l->m_particleBlendingLayerT4,
+                l->m_particleBlendingLayerT5})hide(layer);
+        }
+        if(filter.temp){
+            hide(l->m_glitterParticles);
+            if(l->m_temporaryParticles)for(auto n:CCArrayExt<CCNode>(l->m_temporaryParticles))hide(n);
+        }
         for(auto player:{p,l->m_player2}){
             if(!player||(player!=p&&!l->m_gameState.m_isDualMode))continue;
             if(reveal&&!player->m_isDead)show(player);
@@ -487,17 +499,26 @@ struct RenderState {
                 blends.emplace_back(streak,streak->getBlendFunc());
                 streak->setBlendFunc({GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA});
             }
-            if(all&&player->m_particleSystems)for(auto n:CCArrayExt<CCNode>(player->m_particleSystems))hide(n);
-            if(suppress("land")){hide(player->m_playerGroundParticles);hide(player->m_vehicleGroundParticles);}
-            if(suppress("move"))hide(player->m_trailingParticles);
-            if(suppress("robot")||enabled(hx::RobotFire))hide(player->m_robotBurstParticles);
-            if(suppress("ship")||enabled(hx::ShipFire)){
-                hide(player->m_shipClickParticles);if(player->m_isShip)hide(player->m_trailingParticles);
+            if(filter.all&&player->m_particleSystems)
+                for(auto n:CCArrayExt<CCNode>(player->m_particleSystems))hide(n);
+            if(filter.land){
+                hide(player->m_playerGroundParticles);hide(player->m_vehicleGroundParticles);
+                hide(player->m_landParticles0);hide(player->m_landParticles1);
             }
-            if(suppress("ufo"))hide(player->m_ufoClickParticles);
-            if(suppress("swing")){hide(player->m_swingBurstParticles1);hide(player->m_swingBurstParticles2);}
-            if(suppress("dash")||enabled(hx::DashFire))hide(player->m_dashParticles);
-            if(enabled(hx::DashFire)){hide(player->m_dashFireSprite);hide(player->m_dashSpritesContainer);}
+            if(filter.trailing(player->m_isShip))hide(player->m_trailingParticles);
+            if(filter.robot){hide(player->m_robotBurstParticles);hide(player->m_robotFire);}
+            if(filter.ship){
+                hide(player->m_shipClickParticles);
+                if(player->m_isShip){hide(player->m_shipStreak);hide(player->m_vehicleGroundParticles);}
+            }
+            if(filter.ufo)hide(player->m_ufoClickParticles);
+            if(filter.swing){
+                hide(player->m_swingBurstParticles1);hide(player->m_swingBurstParticles2);
+                hide(player->m_swingFireTop);hide(player->m_swingFireMiddle);hide(player->m_swingFireBottom);
+            }
+            if(filter.dash){
+                hide(player->m_dashParticles);hide(player->m_dashFireSprite);hide(player->m_dashSpritesContainer);
+            }
         }
     }
     ~RenderState(){

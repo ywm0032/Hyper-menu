@@ -9,7 +9,7 @@
 namespace hypermenu::studio {
 inline constexpr int slots=8;
 inline constexpr std::size_t maxSource=2048;
-inline constexpr std::string_view starter="# HyperScript UI\npanel on\ncolor #c5a8ff\nsize 12\nlabel Attempts: {attempts}\nlabel Retries: {resets}\nbar attempts 100\non reset";
+inline constexpr std::string_view starter="# HyperScript UI\npanel off\ncolor #c5a8ff\nsize 12\nlabel Attempts: {attempts}\nlabel Retries: {resets}\nbar attempts 100\non reset";
 struct Program{
  std::vector<std::string> labels; unsigned color=0xc5a8ff; int size=12;
  bool panel=true,bar=false,onReset=true; std::string stat="attempts"; int maximum=100;

@@ -39,7 +39,7 @@ Open **Cheats → Utilities**. **Unlock Demons** makes Clubstep, Theory of Every
 
 **Unlock All Icons** covers all nine forms. **More unlocks** adds individual switches for each form, ship fires, death effects, trails and colours. **All cosmetics** shares the garage settings with Cheats → Cosmetics. **Unlock all** also includes the main Demons. **Reset All** in this panel turns off both groups.
 
-Hyper Menu saves local garage picks separately for each account. Disabling an unlock restores the earned choice. Turning it back on restores the local pick. Reset All clears those picks for the current account. Your GD save and score updates use your earned outfit.
+Hyper Menu saves local garage picks immediately for each account, including on Android. Keep the corresponding unlock switch enabled to restore the pick on the next launch. Disabling an unlock restores the earned choice. Turning it back on restores the local pick. Reset All clears those picks for the current account. Your GD save and score updates use your earned outfit.
 
 ## Icon Studio
 
@@ -49,6 +49,11 @@ Open **Cheats → Cosmetics → Icon Studio** or search for **Icon Studio**. Pic
 - **Share → Copy code** puts a 134-character HMI1 code on the clipboard. To share publicly, paste just that code as a post on your GD profile. Other players with this build see the newest valid design on the first page when they open the profile. They may also see it on subsequently loaded cube comments and leaderboard rows in that session. To unshare, remove the code posts and refresh the profile. Existing viewers may have cached copies. Unmodified clients display the standard GD icon.
 - To share privately, send the code yourself. A friend can open **Share → Paste code** to load it into a draft. The code contains three colours, pixels and a checksum. Hyper Menu never uploads designs or posts messages.
 - **Import** fits a PNG, JPEG or WebP into the three-colour grid (up to 2 MB, 1024 × 1024). **Save PNG** writes a transparent 256 × 256 image.
+
+## Labels and particles
+
+- The label canvas has no backing box or selection border. Alignment guides appear while dragging. Text components and the classic counter preview are also frameless. Explicit panels in a saved HUD still work during play.
+- **No Particles** hides gameplay emitters and fire effects for both players. To hide selected effects, turn off the master switch and use **Advanced No Particles**. Ground includes landing dust. Level and trigger effects covers particle objects. Temporary FX includes glitter. Death effects includes custom bursts. Performance Mode and Screenshot Mode have their own particle switches.
 
 ## Local previews
 

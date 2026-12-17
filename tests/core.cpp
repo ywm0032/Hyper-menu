@@ -14,6 +14,7 @@
 #include "quality.hpp"
 #include "cosmetics.hpp"
 #include "icon_studio.hpp"
+#include "particles.hpp"
 #include "touches.hpp"
 #include "preview.hpp"
 #include "format_editor.hpp"
@@ -22,7 +23,9 @@
 #include <limits>
 #include <iostream>
 #define CHECK(x) do { if (!(x)) { std::cerr << "Failed at line " << __LINE__ << ": " #x << '\n'; return 1; } } while(false)
+#include "garage_test.hpp"
 int main(){
+ CHECK(garage_test::exercise()==0);
  hypermenu::Preferences p;
  CHECK(p.practiceOnly && p.fps==240 && p.speed==1);
  CHECK(p.setFPS(360)); CHECK(p.fps==360);
@@ -286,5 +289,6 @@ int main(){
 #include "preview.inc"
 #include "quality.inc"
 #include "icon_studio.inc"
+#include "particle_test.inc"
  std::cout << "All core checks passed\n";
 }

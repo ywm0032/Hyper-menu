@@ -71,7 +71,7 @@ inline const std::array<ToolSpec,Tools> specs=[]{
     a[Rotation]={"No Camera Rotation","Hold camera rotation at zero.",{}};
     a[Offset]={"No Camera Offset","Clear scripted camera offsets.",{}};
     a[Flash]={"No Screen Flash","Hide the gameplay flash layer.",{}};
-    a[Particles]={"No Particles","Stop player and triggered particles.",{}};
+    a[Particles]={"No Particles","Hide player, level, trigger and death particles during play.",{}};
     a[Pulse]={"No Pulse","Suppress colour pulse effects.",{}};
     a[WavePulse]={"No Wave Pulse","Keep the wave streak width stable.",{}};
     a[Transition]={"Instant Mirror Portal","Skip portal flip transitions.",{}};
@@ -162,7 +162,8 @@ inline const std::array<ToolSpec,Tools> specs=[]{
     a[NoGlow]={"No Glow","Hide glow on objects and icons independently.",{f("objects","Object glow",true),f("player","Icon glow",true)}};
     a[SkipShaders]={"No Shaders","Draw the level without the shader pass.",{}};
     a[SelectParticles]={"Advanced No Particles","Choose particle emitters to hide.",{
-        f("land","Ground",true),f("move","Movement",true),f("ship","Ship"),f("robot","Robot"),f("ufo","UFO"),f("dash","Dash"),f("swing","Swing"),f("temp","Temporary FX")}};
+        f("land","Ground",true),f("move","Movement",true),f("ship","Ship"),f("robot","Robot"),f("ufo","UFO"),f("dash","Dash"),f("swing","Swing"),f("temp","Temporary FX"),
+        f("level","Level and trigger effects"),f("death","Death effects")}};
     a[Lightning]={"No Lightning","Skip level lightning bolts.",{}};
     a[Circles]={"No Circles","Hide expanding circle waves.",{}};
     a[OrbPulse]={"No Orb Pulse","Suppress orb activation circles.",{}};

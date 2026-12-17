@@ -250,7 +250,7 @@
         if(studio==3){
             if(program.error.empty()){
                 const float units=12.f+program.labels.size()*(program.size+5.f)+(program.bar?18.f:0.f);
-                drawProgram(canvas,program,liveValues(),x+9,top-7,w-18,std::min(.9f,(h-39)/units));
+                drawProgram(canvas,program,liveValues(),x+9,top-7,w-18,std::min(.9f,(h-39)/units),true);
             }else{
                 heading("Fix the source before preview",x+10,top-18,9,white,w-20);
                 label(validation,x+10,top-36,7.5f,{255,140,158},w-20);
@@ -294,7 +294,7 @@
         else {inspector(l);desktopControls(l);}
         const float top=mobile?l.top:198,bottom=mobile?l.bottom:55;
         const float strip=mobile?22.f:16.f;
-        surface(l.centre,bottom,l.editorWidth,top-bottom);
+        if(studio!=3||pane!=StudioPane::Editor)surface(l.centre,bottom,l.editorWidth,top-bottom);
         openTabs(l.centre,top-strip,l.editorWidth,mobile);
         separator(l.centre+3,top-strip-2,l.editorWidth-6);
         workPane(l.centre,bottom,l.editorWidth,top-strip-3-bottom,mobile,p);

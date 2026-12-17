@@ -6,6 +6,10 @@
 #include <Geode/modify/GJEffectManager.hpp>
 #include <Geode/modify/PlayerObject.hpp>
 #include <Geode/modify/GameObject.hpp>
+#include <Geode/modify/CCParticleSystemQuad.hpp>
+#include <Geode/modify/CCParticleBatchNode.hpp>
+#include <Geode/binding/PlayerFireBoostSprite.hpp>
+#include "particles.hpp"
 #include <Geode/modify/CCKeyboardDispatcher.hpp>
 #include <Geode/modify/CCTouchDispatcher.hpp>
 #include <Geode/modify/UILayer.hpp>
@@ -298,10 +302,10 @@ CCNode* text(CCNode* parent,std::string const& value,float x,float y,float size,
 }
 hypermenu::LabelValues liveValues(){return {static_cast<std::uint64_t>(totalAttempts()),static_cast<std::uint64_t>(retries()),static_cast<std::uint64_t>(std::max(0,GameStatsManager::sharedState()?GameStatsManager::sharedState()->getStat("4"):0))};}
 ccColor3B scriptColor(unsigned c){return {static_cast<GLubyte>((c>>16)&255),static_cast<GLubyte>((c>>8)&255),static_cast<GLubyte>(c&255)};}
-void drawProgram(CCNode* parent,hypermenu::studio::Program const& p,hypermenu::LabelValues v,float x,float top,float w,float fit=1.f){
+void drawProgram(CCNode* parent,hypermenu::studio::Program const& p,hypermenu::LabelValues v,float x,float top,float w,float fit=1.f,bool preview=false){
     auto d=CCDrawNode::create();parent->addChild(d);
     float row=(p.size+5)*fit,h=(p.labels.size()*row+(p.bar?18*fit:0)+12*fit);
-    if(p.panel)rect(d,x,top-h,w,h,6,rgba(.075f,.08f,.12f,.86f),accent());
+    if(p.panel&&!preview)rect(d,x,top-h,w,h,6,rgba(.075f,.08f,.12f,.86f),accent());
     float y=top-6*fit-row/2;
     for(auto const& l:p.labels){text(parent,hypermenu::formatLabel(l,v),x+6*fit,y,p.size*fit,scriptColor(p.color),true,w-12*fit);y-=row;}
     if(p.bar){float by=top-h+7*fit;rect(d,x+6*fit,by,w-12*fit,5*fit,2.5f,rgba(.25f,.25f,.34f));float fill=(w-12*fit)*hypermenu::studio::fraction(p,v);if(fill>0)rect(d,x+6*fit,by,fill,5*fit,2.5f,accent());}
@@ -1086,7 +1090,7 @@ class HyperPanel final:public CCLayer {
         reduced=quietMotion();
         heldControl=nullptr;heldId=-1;pressTargets.clear();
         actions.clear();editorInputs.clear();
-        sliderKnob=nullptr;sliderPreview=nullptr;sliderDrag=false;stageNode=nullptr;previewRoot=nullptr;playhead=nullptr;placed.clear();dragging=-1;divider=0;
+        sliderKnob=nullptr;sliderPreview=nullptr;sliderDrag=false;stageNode=nullptr;previewRoot=nullptr;stageGuides=nullptr;playhead=nullptr;placed.clear();dragging=-1;divider=0;
         releaseInputs();
         resetEditorView();
         picker={};
@@ -1719,7 +1723,11 @@ class $modify(HyperLeaderboardsLayer,LeaderboardsLayer){
     bool init(LeaderboardType type, LeaderboardStat stat){if(!LeaderboardsLayer::init(type, stat))return false;addOrb(this,"browse");return true;}
 };
 class $modify(HyperMainMenu,MenuLayer){
-    bool init(){if(!MenuLayer::init())return false;restoreSelections(GameManager::sharedState());iconShelf.load();lab.load();lab.resolve(nullptr);lab.musicSync=true;musicSettings(nullptr);frameLimit(false);addOrb(this,"main");WelcomeDelay::offer(this);return true;}
+    bool init(){
+        auto gm=GameManager::sharedState();
+        restoreSelections(gm);
+        if(!MenuLayer::init())return false;
+        restoreSelections(gm);iconShelf.load();lab.load();lab.resolve(nullptr);lab.musicSync=true;musicSettings(nullptr);frameLimit(false);addOrb(this,"main");WelcomeDelay::offer(this);return true;}
 };
 class $modify(HyperPause,PauseLayer){
     void customSetup(){PauseLayer::customSetup();addOrb(this,"pause");PauseAppearance::mount(this);}
@@ -1733,4 +1741,5 @@ class $modify(HyperEditor,EditorUI){
 };
 #include "audio_hooks.inc"
 #include "hooks.inc"
+#include "particle_hooks.inc"
 $execute {log::info("Hyper Menu v1.00 development build loaded");}

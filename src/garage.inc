@@ -15,21 +15,35 @@ class $modify(HyperCosmeticChecks,GameManager){
 class $modify(HyperColourChoices,CharacterColorPage){
     bool init(){restoreSelections(GameManager::sharedState());GarageScope scope;return CharacterColorPage::init();}
     void createColorMenu(){GarageScope scope;CharacterColorPage::createColorMenu();}
-    void onMode(CCObject* sender){GarageScope scope;CharacterColorPage::onMode(sender);}
+    void onMode(CCObject* sender){FitSelection select;CharacterColorPage::onMode(sender);}
     void onPlayerColor(CCObject* sender){FitSelection select;CharacterColorPage::onPlayerColor(sender);}
     void onClose(CCObject* sender){FitSelection select;CharacterColorPage::onClose(sender);}
 };
 class $modify(HyperGJGarageLayer,GJGarageLayer){
-    bool init(){restoreSelections(GameManager::sharedState());GarageScope scope;if(!GJGarageLayer::init())return false;iconShelf.load();garageCube(this);addOrb(this,"browse");return true;}
+    bool init(){
+        auto gm=GameManager::sharedState();restoreSelections(gm);
+        {GarageScope scope;if(!GJGarageLayer::init())return false;}
+        restoreSelections(gm);lastGarage=garageLook(gm);
+        iconShelf.load();garageCube(this);addOrb(this,"browse");return true;
+    }
+    void onToggleItem(CCObject* sender){FitSelection select;GJGarageLayer::onToggleItem(sender);}
+    void onBack(CCObject* sender){finishGarage();GJGarageLayer::onBack(sender);}
     void setupPage(int page,IconType type){GarageScope scope;GJGarageLayer::setupPage(page,type);}
     void setupSpecialPage(){GarageScope scope;GJGarageLayer::setupSpecialPage();}
-    void onSelectTab(CCObject* sender){showStaticCube(m_playerObject,nullptr);GarageScope scope;GJGarageLayer::onSelectTab(sender);garageCube(this);}
+    void onSelectTab(CCObject* sender){
+        showStaticCube(m_playerObject,nullptr);
+        {FitSelection select;GJGarageLayer::onSelectTab(sender);}
+        garageCube(this);
+    }
     void onSelect(CCObject* sender){
         showStaticCube(m_playerObject,nullptr);
         auto gm=GameManager::sharedState();
         int before=gm?int(gm->m_playerFrame):0;
-        {FitSelection select;GJGarageLayer::onSelect(sender);}
-        if(gm&&before!=int(gm->m_playerFrame)&&iconShelf.worn)iconShelf.wear(std::nullopt);
+        {
+            FitSelection select;GJGarageLayer::onSelect(sender);
+            if(garageDepth==1&&gm&&before!=int(gm->m_playerFrame)&&iconShelf.worn)
+                iconShelf.wear(std::nullopt);
+        }
         garageCube(this);
     }
     void onSpecial(CCObject* sender){FitSelection select;GJGarageLayer::onSpecial(sender);}

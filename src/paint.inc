@@ -144,18 +144,18 @@ hx::Rich formatWidget(hx::Item const& it,hx::Bag const& vars){
     return hx::format(source,vars,std::move(copy));
 }
 void paintWidget(CCNode* root,hx::Item const& it,hx::Bag const& vars,hx::Pose const& pose,
-                 std::deque<double> const& series,hx::Rich const* prepared=nullptr,bool plainLabel=false){
+                 std::deque<double> const& series,hx::Rich const* prepared=nullptr){
     auto bounds=hudBox(it);float w=bounds.w,h=bounds.h;
     auto t=it.type();auto d=CCDrawNode::create();root->addChild(d,0);
     int c=pose.tint<0?it.color("color",t=="Text"?0xffffff:0xa855f7):pose.tint;
     float radius=float(it.n("radius",5,0,30));
     auto bg=ink(it.color("background",0x0c0912),it.n("bgOpacity",it.defaultBackdrop(),0,1));
-    if(!plainLabel&&bg.a>0&&t!="Image"&&t!="Icon"&&t!="Divider"&&t!="Spacer")rect(d,0,0,w,h,radius,bg);
+    if(bg.a>0&&t!="Image"&&t!="Icon"&&t!="Divider"&&t!="Spacer")rect(d,0,0,w,h,radius,bg);
     if(t=="Text"||t=="Button"){
         hx::Rich local;
         if(!prepared){local=formatWidget(it,vars);prepared=&local;}
         auto const& value=*prepared;
-        if(!plainLabel&&!value.spans.empty()&&value.spans.front().style.yes("panel")){
+        if(!value.spans.empty()&&value.spans.front().style.yes("panel")){
             auto& a=value.spans.front().style;rect(d,0,0,w,h,float(a.n("radius",5,0,30)),ink(a.color("background",0x141418),a.n("bgOpacity",.85,0,1)));
         }
         richText(root,value,w,h,pose);

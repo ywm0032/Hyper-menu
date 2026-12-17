@@ -19,6 +19,8 @@ struct IconShelf {
         if(worn==next)return;
         worn=next;++revision;
         mod()->setSavedValue(key("wear"),worn?pixel::encode(*worn):std::string{});
+        wardrobeDirty=true;
+        if(!garageDepth)flushWardrobe();
     }
     pixel::Cube const* lookup(int id)const{
         if(id<=0)return nullptr;
@@ -88,6 +90,18 @@ void showStaticCube(SimplePlayer* player,pixel::Cube const* design){
 void garageCube(GJGarageLayer* garage){
     if(garage&&!garage->m_hasClosed)
         showStaticCube(garage->m_playerObject,garage->m_iconType==IconType::Cube&&iconShelf.worn?&*iconShelf.worn:nullptr);
+}
+void changeCosmetics(int id){
+    setCosmeticAccess(id);
+    auto scene=CCDirector::sharedDirector()->getRunningScene();
+    auto garage=scene?scene->getChildByType<GJGarageLayer>(0):nullptr;
+    if(garage&&!garage->m_hasClosed){
+        GarageScope scope;
+        if(garage->m_iconType==IconType::Special)garage->setupSpecialPage();
+        else if(garage->m_iconPages.contains(garage->m_iconType))
+            garage->setupPage(garage->m_iconPages.at(garage->m_iconType),garage->m_iconType);
+        garage->updatePlayerColors();garageCube(garage);
+    }
 }
 void refreshGarageArt(){
     auto scene=CCDirector::sharedDirector()->getRunningScene();
